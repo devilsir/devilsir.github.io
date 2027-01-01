@@ -2,6 +2,37 @@
 // grandeza plausíveis. Para expandir: acrescente uma linha; nada mais precisa mudar.
 // GPU: vram GB · bw GB/s (memória) · tf TFLOPS em 16 bits · w watts · link GB/s entre GPUs
 export const PARTS = {
+
+  g8: { t:'gpu',n:'Íon G8',cls:'consumo',vram:8,mem:'GDDR6',bw:224,tf:14,w:115,link:16,price:220,from:'2021-01-01',lead:2,tag:'Entrada econômica, VRAM limitada.' },
+  g16: { t:'gpu',n:'Íon G16',cls:'consumo',vram:16,mem:'GDDR6',bw:420,tf:34,w:180,link:16,price:650,from:'2023-05-01',lead:5,tag:'Mais memória sem consumo de uma GPU topo de linha.' },
+  g48: { t:'gpu',n:'Íon Studio G48',cls:'consumo',vram:48,mem:'GDDR7',bw:1480,tf:125,w:450,link:24,price:5400,from:'2025-08-01',lead:10,tag:'Estação profissional voltada à geração de mídia.' },
+  l16: { t:'gpu',n:'Kuarta Eco L16',cls:'inferencia',vram:16,mem:'GDDR6',bw:240,tf:40,w:60,link:16,price:1450,from:'2022-01-01',lead:5,tag:'Inferência leve, baixo consumo.' },
+  l64: { t:'gpu',n:'Kuarta L64',cls:'inferencia',vram:64,mem:'GDDR7',bw:1250,tf:310,w:285,link:32,price:10500,from:'2025-04-01',lead:14,tag:'Equilíbrio entre memória, velocidade e potência.' },
+  t128: { t:'gpu',n:'Tupã T128',cls:'inferencia',vram:128,mem:'HBM3e',bw:2650,tf:650,w:450,link:100,price:17500,from:'2026-05-01',lead:20,local:true,tag:'Alternativa regional para modelos maiores.' },
+  a40: { t:'gpu',n:'Boreal A40',cls:'datacenter',vram:40,mem:'HBM2',bw:1550,tf:190,w:260,link:300,price:7900,from:'2020-06-01',lead:10,ctrl:true,tag:'Acelerador de treino de geração anterior.' },
+  b96: { t:'gpu',n:'Boreal B96',cls:'datacenter',vram:96,mem:'HBM3e',bw:4200,tf:1600,w:650,link:1200,price:23500,from:'2025-07-01',lead:25,ctrl:true,tag:'Treinamento modular em menores densidades.' },
+  c4: { t:'cpu',n:'Meridian 4 núcleos',w:55,price:130,from:'2020-01-01',lead:2,sock:'desk' },
+  c16: { t:'cpu',n:'Meridian 16 núcleos',w:170,price:660,from:'2022-10-01',lead:4,sock:'desk' },
+  c24: { t:'cpu',n:'Meridian Pro 24',w:180,price:1800,from:'2021-03-01',lead:4,sock:'srv' },
+  c64: { t:'cpu',n:'Meridian Pro 64',w:320,price:4900,from:'2023-03-01',lead:6,sock:'srv' },
+  c128: { t:'cpu',n:'Meridian Titan 128',w:430,price:12600,from:'2025-05-01',lead:9,sock:'srv' },
+  r16: { t:'ram',n:'RAM 16 GB',gb:16,w:4,price:45,from:'2020-01-01',lead:2,sock:'desk' },
+  r48: { t:'ram',n:'RAM 48 GB',gb:48,w:7,price:160,from:'2023-04-01',lead:3,sock:'desk' },
+  r96: { t:'ram',n:'RAM 96 GB',gb:96,w:11,price:310,from:'2025-05-01',lead:4,sock:'desk' },
+  r32e: { t:'ram',n:'RAM ECC 32 GB',gb:32,w:5,price:125,from:'2020-01-01',lead:2,sock:'srv' },
+  r256: { t:'ram',n:'RAM ECC 256 GB',gb:256,w:16,price:1550,from:'2025-01-01',lead:8,sock:'srv' },
+  s1: { t:'ssd',n:'SSD 1 TB',tb:1,w:5,price:75,from:'2020-01-01',lead:2 },
+  s4: { t:'ssd',n:'SSD 4 TB',tb:4,w:10,price:270,from:'2022-01-01',lead:3 },
+  s8: { t:'ssd',n:'SSD 8 TB',tb:8,w:14,price:660,from:'2024-01-01',lead:5 },
+  s30: { t:'ssd',n:'SSD datacenter 30 TB',tb:30,w:22,price:2500,from:'2024-06-01',lead:7 },
+  s60: { t:'ssd',n:'SSD datacenter 60 TB',tb:60,w:28,price:4200,from:'2026-03-01',lead:9 },
+  bws4: { t:'board',n:'Estação profissional 4 GPUs',gpus:4,rams:8,ssds:6,sock:'desk',cls:['consumo','inferencia'],w:125,price:1650,from:'2024-09-01',lead:5 },
+  bsv2: { t:'board',n:'Chassi compacto 2 GPUs',gpus:2,rams:12,ssds:6,sock:'srv',cls:['inferencia','datacenter'],w:120,price:2500,from:'2022-01-01',lead:6 },
+  p500: { t:'psu',n:'Fonte 500 W',out:500,eff:.87,w:0,price:75,from:'2020-01-01',lead:2 },
+  p1200: { t:'psu',n:'Fonte 1,2 kW',out:1200,eff:.91,w:0,price:245,from:'2022-11-01',lead:3 },
+  p2400: { t:'psu',n:'Fonte 2,4 kW',out:2400,eff:.94,w:0,price:650,from:'2024-01-01',lead:4 },
+  p6k: { t:'psu',n:'Fontes redundantes 6,4 kW',out:6400,eff:.955,w:0,price:2300,from:'2024-04-01',lead:6 },
+
   // ---- GPUs de consumo
   g12:  { t: 'gpu', n: 'Íon G12', cls: 'consumo', vram: 12, mem: 'GDDR6', bw: 360, tf: 25, w: 200, link: 16, price: 420, from: '2021-01-01', lead: 3, tag: 'Entrada: roda modelos pequenos quantizados.' },
   g24:  { t: 'gpu', n: 'Íon G24', cls: 'consumo', vram: 24, mem: 'GDDR6X', bw: 1000, tf: 80, w: 450, link: 16, price: 1900, from: '2022-10-01', lead: 5, tag: 'Topo de consumo: muito cálculo, pouca memória.' },

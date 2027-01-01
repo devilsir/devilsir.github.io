@@ -95,6 +95,11 @@ export function planSpec(o) {
 }
 /** FLOPs de treino ≈ 6 × parâmetros ativos × tokens */
 export const flops = (a, tokB, epochs = 1) => 6 * a * 1e9 * tokB * 1e9 * epochs;
+export function trainingEstimate(S,o,tokens) {
+  const sp=planSpec(o),pool=trainPool(S,o.where||'all'),epochs=clamp(+o.epochs||1,1,8),batch=+o.batch||512,prec=o.prec||'bf16';
+  const fl=flops(sp.a,tokens,epochs),mem=trainMem(sp.p,prec,'full',batch),factor=(prec==='fp8'?1.55:prec==='fp32'?.5:1)*(batch<128?.7:batch>4096?.9:1),hrs=pool.eff?fl/(pool.eff*factor*3600):Infinity;
+  return {sp,pool,epochs,batch,prec,fl,mem,hrs};
+}
 
 // ---------- treinamento
 export function startTraining(S, o) {

@@ -1,5 +1,6 @@
 // Ícones de traço único em grade de 24 px, para toda a interface falar a mesma língua visual.
 const T = {
+  carrinho: 'M3 3h2l3 13h11l3-9H6 M9 21h.01 M18 21h.01',
   empresa: 'M4 20V6l8-3v17M12 9l8 2v9M3 20h18M8 9v.01M8 13v.01M8 17v.01M16 14v.01M16 17v.01',
   trabalho: 'M4 8h16v11H4zM9 8V5h6v3M4 13h16',
   ia: 'M12 4v3M12 17v3M4 12h3M17 12h3M7 7h10v10H7zM10.5 10.5h3v3h-3z',

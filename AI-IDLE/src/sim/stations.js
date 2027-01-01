@@ -1,6 +1,16 @@
 import { MODULES } from '../data/hardware.js';
 import { andares, nivelDe } from './niveis.js';
 
+export const upgradeLevel=m=>Math.max(1,Math.min(3,Math.floor(m?.level||1)));
+export const stationMultiplier=m=>[1,1.12,1.25][upgradeLevel(m)-1];
+export const researchMultiplier=m=>[1,1.25,1.5][upgradeLevel(m)-1];
+export function memberStationBonus(S,id,isAgent=false){
+  const index=isAgent?Math.floor(S.agents.findIndex(x=>x.id===id)/2):S.staff.findIndex(x=>x.id===id);
+  if(index<0)return 1;
+  const slot=stationSlots(S)[index];if(!slot)return 1;
+  const m=S.sites.find(s=>s.id===slot.siteId)?.mods.find(m=>m.id===slot.moduleId);
+  const bonus=stationMultiplier(m);return isAgent?1+(bonus-1)*.4:bonus;
+}
 export function stationSlots(S) {
   const slots = [];
   for (const site of S.sites) {

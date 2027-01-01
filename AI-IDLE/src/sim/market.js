@@ -49,6 +49,11 @@ export function onTaskDone({ S, t }) {
 export function setProduct(S, id, o) { const p = S.products.find(x => x.id === id); if (!p) return no('Produto inexistente.'); if (o.ref !== undefined && o.ref) { const m = getModel(S, o.ref); if (!m) return no('Modelo inválido.'); const P = PRODUCTS[p.kind]; if (!acceptsProductModel(P,m)) return no('Modelo sem a modalidade ou finalidade exigida.'); } if (o.support !== undefined && !Object.hasOwn(SUPPORT_LEVELS, o.support)) return no('Nível de suporte inválido.'); if (o.rag && !has(S, 'rag')) return no('Pesquise RAG.'); Object.assign(p, o); return yes('Produto atualizado.'); }
 export function closeProduct(S, id) { const p = S.products.find(x => x.id === id); if (!p) return no('Produto inexistente.'); const u = totalUsers(p); S.products = S.products.filter(x => x !== p); if (u > 500) { S.rep.trust = clamp(S.rep.trust - 2, 0, 100); } return yes('Produto descontinuado.'); }
 export const totalUsers = p => p.users.free + p.users.basic + p.users.pro;
+export function fame(S){
+  const u=currentUsers(S),jobs=(S.stat.jobsOk||0)+(S.stat.jobsBad||0),pub=S.models.filter(m=>m.published),dl=sum(pub,m=>m.dl||0),campaign=sum(S.products,p=>p.mk||0);
+  const factors={users:Math.min(55,Math.log10(1+u/100)*11),tasks:Math.min(15,Math.log10(1+jobs)*5),models:Math.min(15,pub.length*3+Math.log10(1+dl/100)*2),research:Math.min(5,(S.research.pubs||0)*1.25),marketing:Math.min(10,campaign*1.1)};
+  return {score:clamp(sum(Object.values(factors),x=>x),0,100),factors};
+}
 export const currentUsers = S => sum(S.products.filter(p=>p.state==='ativo'),p=>['gpu','api'].includes(PRODUCTS[p.kind]?.kind)?p.ent:totalUsers(p));
 export const SUPPORT_LEVELS = Object.freeze({ '0.5': { name: 'mínimo', cost: .02 }, '1': { name: 'padrão', cost: .06 }, '1.5': { name: 'premium', cost: .18 } });
 export const supportMonthlyCost = (p, level = p.support) => totalUsers(p) * (SUPPORT_LEVELS[level] || SUPPORT_LEVELS[1]).cost;

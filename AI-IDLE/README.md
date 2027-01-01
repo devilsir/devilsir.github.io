@@ -81,3 +81,10 @@ Veja [docs/FORMULAS.md](docs/FORMULAS.md) e [docs/FONTES.md](docs/FONTES.md).
 - `src/sim/market.js`: franquias de consumo por plano, janelas de 5 h, 24 h, 7 dias ou 730 h, limites extras simultâneos; médias por usuário.
 - `src/sim/benchmarks.js`: relatórios comparativos simulados a cada 28 dias e em lançamentos, avaliação interna opcional incluindo modelos privados.
 - `src/data/market.js` e `src/sim/lab.js`: finalidades e produtos distintos para síntese de voz, geração de imagem e vídeo; modelos próprios compatíveis.
+
+### Ajuda do laboratório e progressão de estações
+
+- `src/ui/training-help.js`: definições, efeitos e exemplos para todas as configurações de treinamento. Estimativa em `src/sim/lab.js` usa a seleção de infraestrutura e o tamanho de lote. Atalhos para hardware, nuvem e dados no treinamento.
+- `src/data/hardware.js`: 29 novos componentes fictícios, com disponibilidade por data; `src/sim/infra.js` avisa lançamentos e permite melhorar estações e bancadas de pesquisa.
+- `src/sim/stations.js`: benefícios por nível, sem alterar posição ou vagas. `src/sim/work.js`: procura, ocupação, atividades departamentais; `src/sim/market.js` calcula fama separada da confiança.
+- `src/render/workflow-screen.js`: sete animações por departamento, além de etapas de projeto, e identificação opcional das pessoas no cenário.

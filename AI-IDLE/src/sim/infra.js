@@ -9,6 +9,7 @@ import { PORTES, porteDe } from '../data/geo.js';
 import { disponivel, usar } from './agua.js';
 import { idxP, moratoria } from './geo.js';
 import { dayLight, weatherAt, strikeLightning } from './daylight.js';
+import { upgradeLevel,stationMultiplier,researchMultiplier } from './stations.js';
 import { limites, nivelDe, nomeNivel, tamanho, desloca, impedido, ganho, subida, areaPaga } from './niveis.js';
 
 /** Parâmetros da instalação: escritório ou o porte do datacenter */
@@ -36,6 +37,17 @@ export function place(S, st, t, x, y, r = 0, f = 0) {
   if (M.lead) m.wait = Math.round(M.lead * idx(S, 'trafo') * (protest(S, st.region) ? 1.6 : 1)) * 24;
   st.mods.push(m); st._l = null; S.stat.placed++; emit('site', st.id); emit('sfx', 'place');
   return yes(m.wait ? `${M.n} encomendado: ${m.wait / 24} dias até energizar.` : `${M.n} instalado.`);
+}
+export function upgradeInfo(S,st,m){
+  const M=MODULES[m?.t];if(!M||(!M.desk&&!M.lab))return null;
+  const level=upgradeLevel(m),cost=level<3?Math.round(modPrice(S,m.t,st.region)*(level===1?.65:1.05)):0;
+  return {level,cost,max:level===3,now:M.desk?stationMultiplier(m):researchMultiplier(m),next:M.desk?stationMultiplier({level:level+1}):researchMultiplier({level:level+1}),kind:M.desk?'produtividade':'pesquisa'};
+}
+export function upgradeModule(S,st,id){
+  const m=st.mods.find(q=>q.id===id),info=upgradeInfo(S,st,m);
+  if(!info||info.max||st.building||m.wait>0)return no('Melhoria indisponível.');
+  if(!can(S,info.cost))return no('Caixa insuficiente.');
+  post(S,'obras',-info.cost);m.level=info.level+1;st._l=null;emit('site',st.id);return yes('Melhoria concluída: nível '+m.level+'.');
 }
 const protest = (S, reg) => S.society[reg].protests.length > 0;
 const siteGrid = (S, reg) => sum(S.sites.filter(s => s.region === reg), s => layout(S, s).kw);
@@ -109,7 +121,7 @@ export function layout(S, st) {
   for (const m of st.mods) {
     const gn = ganho(m), M = gn === 1 ? MODULES[m.t] : { ...MODULES[m.t], ...(MODULES[m.t].cool ? { cool: MODULES[m.t].cool * gn } : { solar: MODULES[m.t].solar * gn }) }; if (m.wait > 0) continue;
     if (M.kwCap) L.kw += M.kwCap; if (M.desk) L.desks++; if (M.ups) L.ups += M.ups; if (M.gen) L.gen += M.gen; if (M.batt) L.batt += M.batt; if (M.solar) L.solar += M.solar;
-    for (const k of ['lab', 'holo', 'rest', 'joy', 'meet', 'learn', 'data', 'noc', 'tb', 'fiber', 'fire', 'guard', 'heatrec', 'tank', 'reuso']) if (M[k]) L[k] += M[k];
+    for (const k of ['lab', 'holo', 'rest', 'joy', 'meet', 'learn', 'data', 'noc', 'tb', 'fiber', 'fire', 'guard', 'heatrec', 'tank', 'reuso']) if (M[k]) L[k] += M[k] * (k==='lab'?researchMultiplier(m):1);
     if (M.pw) L.pw += M.pw; if (M.ports) sw.push({ m, left: M.ports, fast: M.gbps >= 400 });
     if (M.cool) (M.liq ? L.liq : L.air).push({ m, M, left: M.cool }); if (M.slots) racks.push(m);
   }
@@ -127,6 +139,10 @@ export function layout(S, st) {
 }
 
 // ---------- mercado de peças
+export function dailyHardwareReleases(S) {
+  const today=now(S), releases=Object.entries(PARTS).filter(([id,p])=>Date.parse(p.from)>today-864e5 && Date.parse(p.from)<=today && !p.need);
+  if(releases.length)note(S,'info','Novas peças no mercado: '+releases.map(([,p])=>p.n).join(', ')+'.','hardware',{tab:'Comprar'});
+}
 export const available = (S, id) => now(S) >= Date.parse(PARTS[id].from) && (!PARTS[id].need || has(S, PARTS[id].need));
 export function partPrice(S, id, sup = 'global', reg = S.company.region) {
   const P = PARTS[id], U = SUPPLIERS.find(u => u.id === sup), R = REGIONS[reg], age = Math.max(0, (now(S) - Date.parse(P.from)) / (365 * DAY));

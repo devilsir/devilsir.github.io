@@ -115,3 +115,10 @@ assert.ok(hardware.render(gl,'Comprar').textContent.includes('Modalidade de entr
 assert.ok(laboratorio.render(gl,'Dados').textContent.includes('Categoria de dados'));
 assert.ok(mercado.render(gl,'Benchmarks').textContent.includes('Avaliação interna'));
 console.log('Painéis reais (DOM simulado): produtos, frete, dados e benchmarks renderizam; valores atualizam com foco preservado: OK.');
+
+const helpGame={S:sLive,form:{},rerender(){},go(...args){this.destination=args;}};
+let training=laboratorio.render(helpGame,'Treinar');
+assert.ok(training.textContent.includes('Comprar GPU'));assert.ok(training.textContent.includes('Eficiência de comunicação'));
+const question=training.querySelectorAll('button').find(b=>b.attrs['aria-label']==='Ajuda: Parâmetros totais (bilhões)');assert.ok(question);question.click();assert.equal(helpGame.form['help.parametros'],true);
+const cart=training.querySelectorAll('button').find(b=>b.textContent.includes('Comprar GPU'));cart.click();assert.deepEqual(helpGame.destination,['hardware','Comprar']);assert.equal(helpGame.form['hw.t'],'gpu');
+console.log('Ajuda interativa de treinamento e atalho de compra: OK.');

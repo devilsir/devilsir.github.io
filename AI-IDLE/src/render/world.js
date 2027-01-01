@@ -9,14 +9,15 @@ import { montarCenario, assarLuz, letreiro, carro } from './cenario.js';
 import { pessoa, animar, guardaChuva, agente, animarAgente } from './pessoas.js';
 import { criarPos, criarReflexo } from './pos.js';
 import { MODULES } from '../data/hardware.js';
-import { ROLES, AGENT_ROLES } from '../data/people.js';
+import { ROLES, AGENT_ROLES, DEPTS } from '../data/people.js';
 import { layout, dims, fits, center } from '../sim/infra.js';
-import { ST } from '../sim/work.js';
+import { ST, departmentActivity } from '../sim/work.js';
 import { stationRoster } from '../sim/stations.js';
 import { incoming, mailbox } from '../sim/deliveries.js';
 import { createDeliveryProps, updateDeliveryProps } from './delivery-scene.js';
 import { deliveryFrame } from './delivery-sequence.js';
-import { monitorTask } from './workflow-screen.js';
+import { monitorTask, monitorDepartment } from './workflow-screen.js';
+import { meetingAccess,routeClear } from './seat-access.js';
 import { createGlobe } from './globe.js';
 import { Nav } from './nav.js';
 import { corpo, subsolo, elevador, laje, ALT } from './blocos.js';
@@ -154,10 +155,10 @@ export function createWorld(el, getS, opts) {
     };
     for (const w of walkers.values()) {
       if (w.kind === 'a') {
-        const a = agents.get(w.id); if (a?.task && a.st === 'trabalhando') acender(w.station, monitorTask(tasks.get(a.task)), 1);
+        const a = agents.get(w.id); if (a?.task && a.st === 'trabalhando') acender(w.station, monitorTask(tasks.get(a.task)), 1); else if(a?.role==='suporte'&&S.products.some(p=>p.state==='ativo'))acender(w.station,monitorDepartment('suporte',true,(S.hour%24)/24),1);else if(a?.role==='infra'&&S.sites.some(s=>s.servers.length))acender(w.station,monitorDepartment('infra',true,(S.hour%24)/24),1);
       } else {
         const p = people.get(w.id);
-        if (w.lugar && !w.path.length && !w.trans) acender(w.lugar, monitorTask(p && !p.off && !S.strike ? tasks.get(p.task) : null), 2);
+        if (w.lugar && !w.path.length && !w.trans) { const task=monitorTask(p && !p.off && !S.strike ? tasks.get(p.task) : null), dept=p&&!p.task?departmentActivity(S,p):null;acender(w.lugar,task.stage?task:dept?monitorDepartment(p.dept,true,(S.hour%24)/24):task,2); }
       }
     }
     const D = U.tPosto.value.image.data;
@@ -300,7 +301,7 @@ export function createWorld(el, getS, opts) {
   // ---------- atores (pessoas, agentes, técnicos, manifestantes)
   const ocupado = (x, z, eu, r = .5) => { for (const w of walkers.values()) if (w !== eu && w.kind !== 'a' && Math.hypot(w.g.position.x - x, w.g.position.z - z) < r) return true; return false; };
   const lugarLivre = (x, z, eu) => nav.perto(x, z, (a, b) => ocupado(a, b, eu) || [...walkers.values()].some(w => w !== eu && w.fim && Math.hypot(w.fim[0] - a, w.fim[1] - b) < .5));
-  const tira = w => { root.remove(w.g); soltar(w.g); w.lbl?.remove(); const i = pickables.indexOf(w.g); if (i >= 0) pickables.splice(i, 1); };
+  const tira = w => { root.remove(w.g); soltar(w.g); w.lbl?.remove(); w.deptLabel?.remove(); const i = pickables.indexOf(w.g); if (i >= 0) pickables.splice(i, 1); };
   function syncActors() {
     const S = getS(), st = S.sites.find(s => s.id === siteId); if (!st || st.building) return; const home = st.id === S.sites[0].id, ids = new Set(); let novo = false;
     const entra = (id, mk, kind, rid, pick, extra) => { ids.add(id); let w = walkers.get(id); if (!w) { const g = mk(); if (pick) { g.userData.pick = pick; pickables.push(g); } root.add(g); w = { g, kind, id: rid, path: [], st: 'parado', t: Math.random() * .6, h: hash(rid) }; walkers.set(id, w); novo = true; if (kind !== 'a') { const [x, z] = nivel === 0 ? lugarLivre((w.h % 5) * .7 - 1.4, H / 2 - .5, w) : lugarLivre(W / 2 - 1, -H / 2 + .8, w); g.position.set(x, 0, z); g.rotation.y = Math.PI; } } Object.assign(w, extra); if (kind === 'a' && !w.pos && w.station) { const d = w.station, p = V(w.lane ? .63 : -.63, 1.90, -.72).applyAxisAngle(EIXO_Y, d.ry + Math.PI).add(d.p); p.x = Math.max(-W/2+.36,Math.min(W/2-.36,p.x)); p.z = Math.max(-H/2+.36,Math.min(H/2-.36,p.z)); w.g.position.copy(p); w.g.rotation.y = d.ry + Math.PI; w.pos = 1; } };
@@ -327,16 +328,17 @@ export function createWorld(el, getS, opts) {
   }
   /** Como chegar a um assento: p = onde se para em pé, q = ponto entre o assento e a saída em que o corpo sobe ou desce */
   function acesso(a) {
-    if (a.ac) return a.ac; const fx = Math.sin(a.ry), fz = Math.cos(a.ry), macio = a.pose === 'relaxa', k = macio ? .38 : a.pose === 'bebe' ? -.3 : .14, q = [a.p.x + fx * k, a.p.z + fz * k]; let m = null, mn = 1e9;
+    if (a.ac) return a.ac; if(a.pose==='reuniao'){const m=meetingAccess(nav,a);if(m)return a.ac=m;} const fx = Math.sin(a.ry), fz = Math.cos(a.ry), macio = a.pose === 'relaxa', k = macio ? .38 : a.pose === 'bebe' ? -.3 : .14, q = [a.p.x + fx * k, a.p.z + fz * k]; let m = null, mn = 1e9;
     for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) { const x = a.p.x + i * .25, z = a.p.z + j * .25, n = nav.i(x, z); if (n < 0 || nav.c[n] === 90) continue; const c = nav.centro(n), f = (c[0] - a.p.x) * fx + (c[1] - a.p.z) * fz, d = Math.hypot(c[0] - q[0], c[1] - q[1]), v = d + (nav.c[n] > 1 ? .12 : 0) + (macio ? (f < .25 ? 1.5 : 0) : f > .3 ? 1.5 : f < -.55 ? .25 : 0); if (v < mn) { mn = v; m = c; } }
     return a.ac = { p: m || nav.perto(a.p.x, a.p.z), q };
   }
   function decidir(w, p, S, st) { // próxima ação a partir do estado real da simulação: [x, z, pose, assento?]
-    const vago = l => { const u = new Set([...walkers.values()].filter(q => q !== w).map(q => q.lugar)); return l.filter(a => !u.has(a)); }, vai = a => { w.lugar = a; return [a.p.x, a.p.z, a.pose, 1]; }, em = (x, z, pose) => [...lugarLivre(x, z, w), pose], antes = w.lugar; w.lugar = null; w.olha = null;
+    const vago = l => { const u = new Set([...walkers.values()].filter(q => q !== w).map(q => q.lugar)); return l.filter(a => !u.has(a) && (a.pose!=='reuniao'||(meetingAccess(nav,a)&&routeClear(nav,antes?acesso(antes).p:[w.g.position.x,w.g.position.z],acesso(a).p)))); }, vai = a => { w.lugar = a; return [a.p.x, a.p.z, a.pose, 1]; }, em = (x, z, pose) => [...lugarLivre(x, z, w), pose], antes = w.lugar; w.lugar = null; w.olha = null;
     if (w.kind === 't') { const racks = [...new Set(st.servers.filter(v => v.state === 'falha').map(v => v.mod))], n = [...walkers.values()].filter(q => q.kind === 't').indexOf(w), bad = racks[n] ? modG.get(racks[n]) : null, noc = !bad && n < 1 ? vago(assentos.desk.filter(a => ![...walkers.values()].some(q => q.kind === 'p' && q.mesa === a))) : []; if (noc.length) return vai(noc.includes(antes) ? antes : noc[0]); const g = bad || [...modG.values()][Math.floor(Math.random() * modG.size)]; if (!g) return null; const [, h] = dims(g.userData.mod.t, 0), f = V(0, 0, h / 2 + .4).applyMatrix4(g.matrixWorld); w.olha = bad ? g.position : Math.random() < .5 ? g.position : null; return em(f.x, f.z, bad ? 'conserta' : 'parado'); }
     if (p.off || S.strike) return em((w.h % 7 - 3) * .7, H / 2 - .6, S.strike ? 'protesta' : 'parado');
-    if (p.energy < 35) { const l = vago(assentos.rest); if (l.length) return vai(l.includes(antes) ? antes : l[w.h % l.length]); }
-    const task = S.tasks.find(x => x.id === p.task); if (task && (task.st === 0 || task.st === 3)) { const l = vago(assentos.meet); if (l.length) return vai(l.includes(antes) ? antes : l[w.h % l.length]); }
+    const hour=S.hour%24, coffee=hour>=10+w.h%2&&hour<12+w.h%2,breakTime=hour>=15+w.h%2&&hour<17+w.h%2;
+    if(p.energy<35||coffee||breakTime){const l=vago(assentos.rest),preferred=l.filter(a=>coffee?a.pose==='bebe':a.pose==='relaxa'),choices=preferred.length?preferred:l;if(choices.length)return vai(choices.includes(antes)?antes:choices[w.h%choices.length]);}
+    const task = S.tasks.find(x => x.id === p.task); if ((task && (task.st === 0 || task.st === 3)) || (!task&&['gestao','comercial','pesquisa'].includes(p.dept)&&departmentActivity(S,p)&&hour>=9&&hour<11)) { const l = vago(assentos.meet); if (l.length) return vai(l.includes(antes) ? antes : l[w.h % l.length]); }
     if (w.mesa) return vai(w.mesa); const l = assentos.desk; if (l.length) { const a = l[w.ordem % l.length]; w.olha = a.p; return em(a.p.x + (w.h % 2 ? .8 : -.8), a.p.z + .5, 'observa'); } return em((w.h % Math.max(1, W - 3)) + 1.5 - W / 2, ((w.h >> 3) % Math.max(1, H - 3)) + 1.5 - H / 2, 'parado');
   }
   const vira = (g, alvo, dt, k = 8) => { let d = alvo - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * Math.min(1, dt * k); };
@@ -382,6 +384,19 @@ export function createWorld(el, getS, opts) {
     }
     for (const c of crowd) { animar(c.g, 'protesta', t, dt, { cartaz: c.cz }); sombra(c.g.position, .66, -.03); if (c.lbl) project(c.lbl, v2.copy(c.g.position).setY(2.15)); }
     animarRua(dt, t, sombra); manchas.count = nm; manchas.instanceMatrix.needsUpdate = true;
+  }
+  function departmentLabels(S) {
+    const staff=new Map(S.staff.map(p=>[p.id,p]));
+    for(const w of walkers.values()){
+      if(w.kind==='a')continue;
+      const p=staff.get(w.id),show=!!opts.departments&&!!p;
+      if(!show){if(w.deptLabel)w.deptLabel.style.display='none';continue;}
+      const label=DEPTS[p.dept]?.n||'Equipe',active=!!departmentActivity(S,p);
+      if(!w.deptLabel)w.deptLabel=lbl(label,'dept-label');
+      if(w.deptLabel.textContent!==label)w.deptLabel.textContent=label;
+      w.deptLabel.dataset.active=String(active);w.deptLabel.style.display='';
+      project(w.deptLabel,v2.copy(w.g.position).setY(w.sentado?1.75:2.12));
+    }
   }
   function pacote(p) { const i = packets.count++; (packets.userData.list ||= [])[i] = p; }
 
@@ -477,6 +492,7 @@ export function createWorld(el, getS, opts) {
       for (const w of walkers.values()) if (w.lbl) project(w.lbl, v2.copy(w.g.position).setY(w.g.position.y + .42));
       for (const c of crowd) if (c.lbl) project(c.lbl, v2.copy(c.g.position).setY(2.15));
     }
+    if(!noMenu) departmentLabels(getS());
     if (!noMenu) presentDeliveries(activeDt); animarMarcas(activeDt);
     skyCycle.mesh.position.copy(camera.position);
     if (reflexo && cen && root) reflexo.render(camera, [cen.piso, bloco?.piso, manchas].filter(Boolean)); if (pos) pos.render(); else renderer.render(scene, camera);

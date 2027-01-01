@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Lote } from './lote.js';
 import { P, luz, tinta } from './models3d.js';
 import { AMBIENTE } from './predios.js';
+import { patioDoor,patioDoorCenter,overlapsDoor } from './patio-door.js';
 
 export const ALT = 3.1;
 const LADOS = (W, H) => [[0, -H / 2, Math.PI, W], [-W / 2, 0, -Math.PI / 2, H], [0, H / 2, 0, W], [W / 2, 0, Math.PI / 2, H]]; // frente local = +z, para fora
@@ -14,7 +15,8 @@ export function corpo(R, S, st, y0, n, teto) {
   for (let i = 0; i < n; i++) {
     const y = y0 + i * ALT; k.caixa(W + .5, .16, H + .5, P.grafite, 0, y + ALT - .17, 0, { b: .02 }); k.caixa(W + .52, .03, H + .52, { c: cor, e: 1.1 }, 0, y + ALT - .24, 0, { b: 0 });
     for (const [x, z, ry, L] of LADOS(W + .3, H + .3)) k.em(x, y, z, ry, 0, 0, k => {
-      const q = Math.max(2, Math.round(L / 2.4)), p = L / q; for (let j = 0; j < q; j++) { const px = -L / 2 + (j + .5) * p, terreo = Math.abs(y) < .01 && ry === 0, porta = terreo && j === q >> 1, acesa = Math.abs(Math.sin(j * 12.9 + y * 3.1 + ry * 7)) > .35;
+      const extDoor=st.patio&&Math.abs(y)<.01&&ry===Math.PI/2?-patioDoorCenter(H):null;if(extDoor!=null)patioDoor(k,extDoor,.07);const q = Math.max(2, Math.round(L / 2.4)), p = L / q; for (let j = 0; j < q; j++) { const px = -L / 2 + (j + .5) * p, terreo = Math.abs(y) < .01 && ry === 0, porta = terreo && j === q >> 1, acesa = Math.abs(Math.sin(j * 12.9 + y * 3.1 + ry * 7)) > .35;
+        if(overlapsDoor(px-p/2,px+p/2,extDoor))continue;
         if (porta) { k.caixa(1.7, 2.3, .1, P.grafite, px, 0, .02); for (const s of [-1, 1]) k.caixa(.74, 2.1, .06, { c: 0xffd9a0, e: .8 }, px + s * .39, .06, .06, { b: 0 }); k.caixa(2.3, .09, 1.1, { c: cor, r: .5 }, px, 2.42, .5); continue; }
         if (dc) { k.caixa(.12, ALT - .2, .1, P.grafite, px - p / 2, 0, .03); if ((j + i) % 2) { k.caixa(p * .6, .8, .06, P.escuro, px, 1.3, .02); for (let m = 0; m < 6; m++) k.caixa(p * .56, .07, .05, P.aco, px, 1.36 + m * .12, .05, { rx: .6, b: 0 }); } else k.caixa(p * .5, .035, .05, luz(0xcfe6ff, 2.5), px, 2.45, .04, { b: 0 }); continue; }
         k.caixa(p * .74, 1.5, .06, P.grafite, px, .78, .01); for (const s of [-1, 1]) k.caixa(p * .33, 1.38, .05, acesa ? { c: 0xffcf96, e: .55, r: .2 } : { c: 0x22303f, r: .12, m: .2 }, px + s * p * .175, .84, .03, { b: 0 }); k.caixa(p * .8, .06, .16, P.claro, px, .72, .05); }

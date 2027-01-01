@@ -18,7 +18,7 @@ import * as Ag from '../src/sim/agua.js';
 import * as Ge from '../src/sim/geo.js';
 import * as Cl from '../src/sim/clima.js';
 import { FENOMENOS, TELE, TEMPO, NOME_FENOMENO } from '../src/data/clima.js';
-import { stationSlots, stationRoster } from '../src/sim/stations.js';
+import { stationSlots, stationRoster, memberStationBonus } from '../src/sim/stations.js';
 import { monitorTask, WORKFLOW_VARIANTS, workflowVariant } from '../src/render/workflow-screen.js';
 import { Nav } from '../src/render/nav.js';
 import { TIMELINE } from '../src/data/timeline.js';
@@ -401,6 +401,22 @@ t('benchmarks: lançamentos, periodicidade, ranking por domínio, privacidade',(
   S.hour=90*24;dailyBenchmarks(S);ok(S.benchmarks[0].rows.length>initial);
   const m={id:'priv',n:'Privado',ver:'v1',s:{ling:90,mat:95},a:1,sp:{purpose:'geral'},published:false};S.models.push(m);
   ok(!benchmarkScores(S).some(r=>r.id==='own:priv'));const before=S.cash;const report=runBenchmark(S,'teste interno',true);ok(report.ok&&S.cash===before-1200);ok(report.report.rows.some(r=>r.id==='own:priv'&&r.private));ok(!benchmarkScores(S).some(r=>r.id==='own:priv'));
+});
+t('melhorias de estação preservam posição, ocupação e aumentam produtividade',()=>{
+ const S=fresh(),st=S.sites[0],p=S.staff[0],slot=stationRoster(S).stations[0],m=st.mods.find(x=>x.id===slot?.moduleId);ok(!!m);
+ const before=W.personRate(S,p),x=m.x,y=m.y,id=m.id,c=S.cash,info=I.upgradeInfo(S,st,m);ok(I.upgradeModule(S,st,id).ok);ok(S.cash===c-info.cost&&m.x===x&&m.y===y&&m.level===2);ok(Math.abs(W.personRate(S,p)/before-1.12)<1e-6);
+ ok(I.upgradeModule(S,st,id).ok);ok(!I.upgradeModule(S,st,id).ok);ok(stationRoster(S).stations[0].moduleId===id);ok(Math.abs(memberStationBonus(S,p.id)-1.25)<1e-9);
+});
+t('hardware adicional: categorias, data de liberação, saldo e compra avulsa',()=>{
+ const S=fresh(),st=S.sites[0];ok(Object.keys(PARTS).length===58);ok(!I.available(S,'s60'));S.hour=4*365*24;ok(I.available(S,'s60'));const before=S.cash;ok(I.buyPart(S,'s60',1,'global',st.region,st.id,'caminhao').ok);ok(S.orders.at(-1).part==='s60'&&S.cash<before);
+});
+t('estimativa respeita nuvem ou servidores próprios',()=>{
+ const S=fresh();I.rent(S,'a80',2);const o={p:1,epochs:2,prec:'bf16',batch:512};const a=L.trainingEstimate(S,{...o,where:'all'},10),b=L.trainingEstimate(S,{...o,where:'own'},10),c=L.trainingEstimate(S,{...o,where:'cloud'},10);
+ ok(a.pool.n>0&&b.pool.n===0&&c.pool.n===a.pool.n);ok(a.hrs===c.hrs&&b.hrs===Infinity);
+});
+t('fama e procura aumentam com alcance, departamentos explicam ocupação',()=>{
+ const S=fresh(),b=M.fame(S).score,d=W.offerDemand(S).rate;S.stat.jobsOk=100;ok(M.fame(S).score>b);ok(W.offerDemand(S).rate>d);
+ const p=S.staff[0];p.dept='pesquisa';ok(!W.departmentActivity(S,p));S.research.active={id:'atencao',pts:0};ok(W.departmentActivity(S,p).label==='Pesquisa tecnológica');p.dept='projetos';ok(W.staffingStatus(S).waiting>=1);
 });
 console.log(out.join('\n')); console.log(`\n${pass} ok, ${fail} falhas`); process.exit(fail ? 1 : 0);
 

@@ -62,10 +62,10 @@ export const BUILD = {
     d.slots.push([0, .65, -.02, .26, .5, .52, 'torre']); k.caixa(.24, .012, .15, P.escuro, .28, .645, .22, { ry: -.4 }); k.tubo([[-.1, .7, -.3], [-.2, .66, -.36], [-.3, .3, -.34], [-.3, .02, -.3]], .009, P.borracha);
   },
   reuniao(k, d) {
-    k.cil(1, 1, .035, P.nogueira, 0, .61, 0, 36, { b: .012 }); k.em(0, 0, 0, 0, 0, 0, k => { k.cil(.09, .11, .58, P.grafite, -.45, .03, 0, 14); k.cil(.09, .11, .58, P.grafite, .45, .03, 0, 14); k.cil(.3, .32, .03, P.grafite, -.45, 0, 0, 18); k.cil(.3, .32, .03, P.grafite, .45, 0, 0, 18); });
+    k.caixa(1.32,.045,.62,P.nogueira,0,.675,0,{b:.055}); k.em(0, 0, 0, 0, 0, 0, k => { k.cil(.09, .11, .65, P.grafite, -.45, .03, 0, 14); k.cil(.09, .11, .65, P.grafite, .45, .03, 0, 14); k.cil(.3, .32, .03, P.grafite, -.45, 0, 0, 18); k.cil(.3, .32, .03, P.grafite, .45, 0, 0, 18); });
     k.chao(-1.46, -.94, 1.46, .96, .008, { c: 0x46536e, r: 1, l: 'tapete' });
-    for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + .52, x = Math.cos(a) * 1.02, z = Math.sin(a) * .74; cadeira(k, x, z, Math.atan2(-x, -z), 0x5a4a78); d.assentos.push([x, z, Math.atan2(-x, -z), .47, 'reuniao']); }
-    k.caixa(.24, .012, .17, P.aco, .3, .645, .2, { ry: .3 }); k.tela(.22, .14, 'texto', .32, .73, .1, .3, -.3); caneca(k, -.35, .645, -.2, 0xe3ded2); caneca(k, -.1, .645, .3, 0xc0553f); k.cil(.09, .1, .03, P.escuro, 0, .645, 0, 18); k.toro(.075, .004, luz(0x59d39a, 3), 0, .676, 0, { rx: Math.PI / 2, s1: 4 });
+    for(const [x,z,ry] of [[-.44,.72,Math.PI],[.44,.72,Math.PI],[-1.06,-.08,Math.PI/2],[1.06,-.08,-Math.PI/2]]) {cadeira(k,x,z,ry,0x5a4a78);d.assentos.push([x,z,ry,.43,'reuniao']);}
+    k.caixa(.24, .012, .17, P.aco, .3, .72, .15, { ry: .3 }); k.tela(.22, .14, 'texto', .32, .80, .1, .3, -.3); caneca(k, -.35, .72, -.15, 0xe3ded2); caneca(k, -.1, .72, .17, 0xc0553f); k.cil(.09, .1, .03, P.escuro, 0, .72, 0, 18); k.toro(.075, .004, luz(0x59d39a, 3), 0, .751, 0, { rx: Math.PI / 2, s1: 4 });
     k.tela(1.5, .84, 'graficos', 0, 1.42, -.93); d.luzes.push([0, 0, 1.7, 0xffe2b8, .5], [0, -.7, 1.2, 0x7fb4ff, .3]);
     for (const [x, z, w, e] of [[0, -.98, 3, .025], [-1.48, 0, .025, 1.96], [1.48, 0, .025, 1.96]]) { k.caixa(w, 2.1, e, P.vidro, x, .05, z, { b: 0 }); k.caixa(w + .02, .05, e + .02, P.grafite, x, 0, z); k.caixa(w + .02, .05, e + .02, P.grafite, x, 2.14, z); } for (const x of [-1.48, 1.48]) for (const z of [-.98, .97]) k.caixa(.05, 2.19, .05, P.grafite, x, 0, z);
     k.quad(2.9, .1, { c: 0xe8eef6, r: .9 }, 0, .95, -.964);

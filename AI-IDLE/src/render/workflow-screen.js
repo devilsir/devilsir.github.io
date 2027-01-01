@@ -9,6 +9,8 @@ export function monitorTask(task) {
   const full = task.u?.[task.st], left = task.left?.[task.st];
   return { stage: task.st + 1, progress: full > 0 && Number.isFinite(left) ? Math.max(0, Math.min(1, 1 - left / full)) : 0 };
 }
+export const DEPARTMENT_SCREEN = {comercial:5,gestao:6,pesquisa:7,modelos:8,qualidade:9,infra:10,suporte:11};
+export function monitorDepartment(dept,active,progress=0){return {stage:active?(DEPARTMENT_SCREEN[dept]||0):0,progress:Math.max(0,Math.min(1,progress))};}
 export const workflowVariant = (seed, elapsed) => (Math.floor(Math.max(0, elapsed) / 8) + Math.floor(Math.min(.999999, Math.max(0, seed)) * 6)) % 6;
 export const workflowScreenGLSL = `
 float wfBox(vec2 p,vec2 a,vec2 b){vec2 d=min(p-a,b-p);return smoothstep(-.004,.004,min(d.x,d.y));}
@@ -26,7 +28,32 @@ void wfRows(inout vec3 c,vec2 p,float t,vec3 ink,float x0,float x1,float y0,floa
 void wfSpark(inout vec3 c,vec2 p,vec2 a,vec2 b,vec3 ink,float t,float seed){
  for(int i=0;i<12;i++){float j=float(i);float v=j/12.;float x=mix(a.x,b.x,v);float y=mix(a.y,b.y,.5+.34*sin(v*12.+t*.8+seed)+.10*cos(v*32.-t));float z=(j+1.)/12.;float x2=mix(a.x,b.x,z);float y2=mix(a.y,b.y,.5+.34*sin(z*12.+t*.8+seed)+.10*cos(z*32.-t));wfPaint(c,ink,wfLine(p,vec2(x,y),vec2(x2,y2),.010));}
 }
+vec3 departmentScreen(vec2 p,float stage,float progress,float tm,float seed){
+ vec3 bg=vec3(.035,.064,.11),panel=vec3(.075,.13,.2),blue=vec3(.22,.73,.97),green=vec3(.26,.9,.62),amber=vec3(.99,.68,.23),red=vec3(.99,.36,.36),violet=vec3(.62,.48,.98),faint=vec3(.16,.24,.35),white=vec3(.72,.85,.96),c=bg;
+ float q=fract(tm*.20+seed);
+ wfRect(c,p,vec2(.03,.84),vec2(.97,.97),panel);
+ wfRect(c,p,vec2(.07,.89),vec2(.62,.93),stage<6.?green:stage<7.?amber:stage<9.?violet:stage<10.?blue:stage<11.?green:amber);
+ if(stage<5.5){
+  for(int i=0;i<6;i++){float j=float(i),x=.1+j*.13,v=.18+.46*wfHash(j+floor(tm*.25));wfRect(c,p,vec2(x,.18),vec2(x+.09,.18+v),mix(blue,green,j/5.));}
+  wfSpark(c,p,vec2(.08,.25),vec2(.94,.77),green,tm,2.);
+ }else if(stage<6.5){
+  for(int i=0;i<7;i++){float y=.74-float(i)*.085;wfRect(c,p,vec2(.055,y),vec2(.94,y+.055),panel);wfRect(c,p,vec2(.08,y+.015),vec2(.42,y+.035),white);wfRect(c,p,vec2(.67,y+.013),vec2(.67+.2*wfHash(float(i)+floor(tm*.3)),y+.038),amber);}
+ }else if(stage<7.5){
+  for(int i=0;i<4;i++){float j=float(i);wfPaint(c,faint,wfLine(p,vec2(.1,.2+j*.15),vec2(.9,.2+j*.15),.005));}
+  wfSpark(c,p,vec2(.08,.20),vec2(.94,.77),violet,tm,4.);wfSpark(c,p,vec2(.08,.22),vec2(.94,.58),blue,tm,1.);
+ }else if(stage<8.5){
+  for(int i=0;i<4;i++)for(int j=0;j<4;j++){vec2 a=vec2(.1+float(i)*.26,.19+float(j)*.18);wfPaint(c,violet,wfDot(p,a,.026));if(i<3){vec2 b=a+vec2(.26,.1*sin(float(j)*3.));wfPaint(c,faint,wfLine(p,a,b,.005));wfPaint(c,blue,wfDot(p,mix(a,b,fract(q+float(j)*.16)),.018));}}
+ }else if(stage<9.5){
+  for(int i=0;i<6;i++){float y=.74-float(i)*.09;wfPaint(c,float(i)<q*7.?green:faint,wfDot(p,vec2(.1,y),.025));wfRect(c,p,vec2(.2,y-.01),vec2(.83,y+.015),i==3?red:white*.55);}
+ }else if(stage<10.5){
+  for(int i=0;i<4;i++){float j=float(i);wfTrack(c,p,vec2(.08,.19+j*.15),vec2(.92,.27+j*.15),j==2.?amber:green,.35+.4*sin(tm*.6+j)*.5);wfPaint(c,green,wfDot(p,vec2(.09,.30+j*.15),.016));}
+ }else{
+  for(int i=0;i<5;i++){float j=float(i),y=.73-j*.12,x=mod(j,2.)<.5?.08:.37;wfRect(c,p,vec2(x,y-.04),vec2(x+.52,y+.037),mod(j,2.)<.5?blue*.4:amber*.42);wfRows(c,p,tm,white,x+.035,x+.45,y+.005,.012,2.);}
+ }
+ wfTrack(c,p,vec2(.06,.051),vec2(.94,.082),blue,progress);return c;
+}
 vec3 workflowScreen(vec2 p,float stage,float progress,float tm,float seed){
+ if(stage>4.5)return departmentScreen(p,stage,progress,tm,seed);
  float variant=mod(floor(tm/8.)+floor(seed*6.),6.), t=mod(tm,8.), q=fract(t*.36+seed), cycle=fract(t*.19);
  vec3 bg=vec3(.035,.064,.11), panel=vec3(.075,.12,.19), faint=vec3(.16,.24,.35), white=vec3(.72,.85,.96), blue=vec3(.22,.73,.97), green=vec3(.26,.90,.62), amber=vec3(.99,.68,.23), red=vec3(.99,.36,.36), violet=vec3(.62,.48,.98);
  vec3 accent=stage<1.5?blue:stage<2.5?violet:stage<3.5?green:amber;

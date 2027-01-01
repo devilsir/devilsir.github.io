@@ -7,6 +7,7 @@ import { arvore, moita, tufo, copa, CEL } from './flora.js';
 import { Nav } from './nav.js';
 import { predio, marcos, AMBIENTE } from './predios.js';
 import { patio } from './blocos.js';
+import { patioDoor,patioDoorCenter,wallSegments,overlapsDoor,PATIO_DOOR_WIDTH } from './patio-door.js';
 import { areaLago, bacia, captacao, galpao, linhaAlta, guarita } from './paisagem.js';
 
 /** Clima visual por região: chão, vegetação e tom do entardecer */
@@ -35,11 +36,12 @@ const lixeira = (k, x, z) => { for (const [i, c] of [[0, 0x2f7f6e], [1, 0x3f5f9a
 /** Transformações dos quatro lados: 0 = fundo (-z), 1 = esquerda (-x), 2 = frente (+z), 3 = direita (+x) */
 const LADO = (W, H) => [[0, -H / 2, 0, W], [-W / 2, 0, Math.PI / 2, H], [0, H / 2, Math.PI, W], [W / 2, 0, -Math.PI / 2, H]];
 
-function paredeEscritorio(k, d, L, lado, cor, luzes, I) {
+export function paredeEscritorio(k, d, L, lado, cor, luzes, I,door=null) {
   const h = 2.6, m = { c: I.p, r: .92, l: 'reboco' }, m2 = { c: I.q, r: .92, l: 'reboco' }, z = -.09, vaos = Math.max(1, Math.floor(L / 3)), pas = L / vaos;
-  k.caixa(L, .09, .035, P.nogueira, 0, 0, .012, { b: .008 }); k.caixa(L + .3, .07, .24, P.grafite, 0, h, z, { b: .015 });
+  for(const [a,b] of wallSegments(-L/2,L/2,door))k.caixa(b-a,.09,.035,P.nogueira,(a+b)/2,0,.012,{b:.008}); k.caixa(L + .3, .07, .24, P.grafite, 0, h, z, { b: .015 });
   for (let i = 0; i < vaos; i++) {
     const x = -L / 2 + (i + .5) * pas, janela = lado === 0 || lado === 2 ? i % 3 !== 1 || vaos < 3 : i % 2 === 0, w = Math.min(2.3, pas - .6), pr = (pas - w) / 2;
+    if(overlapsDoor(x-pas/2,x+pas/2,door)){for(const [a,b] of wallSegments(x-pas/2,x+pas/2,door))k.caixa(b-a,h,.18,m,(a+b)/2,0,z,{b:0});const a=Math.max(x-pas/2,door-PATIO_DOOR_WIDTH/2),b=Math.min(x+pas/2,door+PATIO_DOOR_WIDTH/2);k.caixa(b-a,h-2.14,.18,m,(a+b)/2,2.14,z,{b:0});continue;}
     if (janela) {
       k.caixa(pas, .82, .18, m, x, 0, z, { b: 0 }); k.caixa(pas, .32, .18, m, x, h - .32, z, { b: 0 }); for (const s of [-1, 1]) k.caixa(pr, h - 1.14, .18, m, x + s * (w + pr) / 2, .82, z, { b: 0 });
       k.caixa(w + .1, .04, .27, P.carvalho, x, .81, .015); for (const s of [-1, 0, 1]) k.caixa(.045, h - 1.14, .07, P.grafite, x + s * (w / 2 - .02), .82, z); for (const y of [.84, h - .36]) k.caixa(w, .045, .07, P.grafite, x, y, z); k.caixa(w, h - 1.2, .012, P.vidro, x, .86, z, { b: 0 });
@@ -52,12 +54,12 @@ function paredeEscritorio(k, d, L, lado, cor, luzes, I) {
     }
   }
 }
-function paredeDC(k, d, L, lado, cor, luzes, I) {
-  const h = 3.1, m = { c: new THREE.Color(0x8f98a6).lerp(new THREE.Color(I.q), .3).getHex(), m: .3, r: .55, l: 'canelado' }; k.caixa(L, h, .16, m, 0, 0, -.09, { b: 0 }); k.caixa(L, .32, .05, { c: 0x2c333e, r: .6, m: .3 }, 0, 0, .01, { b: .01 }); k.caixa(L + .3, .1, .26, P.escuro, 0, h, -.09, { b: .02 });
-  const n = Math.max(2, Math.round(L / 4)); for (let i = 0; i <= n; i++) { const x = -L / 2 + i * L / n; k.caixa(.16, h, .06, P.grafite, x, 0, .02); k.caixa(.05, h, .1, P.grafite, x, 0, .05); if (i < n) { const c = x + L / n / 2; k.caixa(L / n - .7, .05, .06, P.grafite, c, 2.62, .05); k.caixa(L / n - .8, .022, .035, luz(0xcfe6ff, 5.5), c, 2.606, .055, { b: 0 }); luzes.push([c, 'tubo']); } }
-  k.caixa(L, .05, .05, { c: cor, r: .4, e: .5 }, 0, .42, .02, { b: .01 }); for (const [y, c] of [[2.86, 0x2f74c0], [2.98, 0xb93a2a]]) k.cil(.035, .035, L - .2, tinta(c, .4, .3), 0, y - (L - .2) / 2, .11, 10, { rz: Math.PI / 2 });
-  if (lado === 1 || lado === 3) { const x = L * .28; k.caixa(1.9, 2.3, .05, P.claro, x, 0, .03, { b: .01 }); for (let j = 0; j < 11; j++) k.caixa(1.76, .17, .03, P.chapa, x, .06 + j * .2, .06, { b: .02 }); for (const s of [-1, 1]) k.caixa(.08, 2.36, .1, P.amarelo, x + s * .97, 0, .05); k.caixa(.32, .12, .03, luz(0x3fdc7f, 1.8), x, 2.42, .05); }
-  for (let i = 0; i < n; i += 2) { const x = -L / 2 + (i + .5) * L / n; if ((lado === 1 || lado === 3) && Math.abs(x - L * .28) < 1.8) continue; k.caixa(1.3, .72, .04, P.escuro, x, 1.35, .02); for (let j = 0; j < 7; j++) k.caixa(1.2, .06, .03, P.aco, x, 1.39 + j * .094, .045, { rx: .6, b: .004 }); }
+export function paredeDC(k, d, L, lado, cor, luzes, I,door=null) {
+  const h = 3.1, m = { c: new THREE.Color(0x8f98a6).lerp(new THREE.Color(I.q), .3).getHex(), m: .3, r: .55, l: 'canelado' }; for(const [a,b] of wallSegments(-L/2,L/2,door)){k.caixa(b-a,h,.16,m,(a+b)/2,0,-.09,{b:0});k.caixa(b-a,.32,.05,{c:0x2c333e,r:.6,m:.3},(a+b)/2,0,.01,{b:.01});}if(door!=null)k.caixa(PATIO_DOOR_WIDTH,h-2.14,.16,m,door,2.14,-.09,{b:0}); k.caixa(L + .3, .1, .26, P.escuro, 0, h, -.09, { b: .02 });
+  const n = Math.max(2, Math.round(L / 4)); for (let i = 0; i <= n; i++) { const x = -L / 2 + i * L / n; if(!overlapsDoor(x-.08,x+.08,door)){k.caixa(.16,h,.06,P.grafite,x,0,.02);k.caixa(.05,h,.1,P.grafite,x,0,.05);} if (i < n) { const c = x + L / n / 2; k.caixa(L / n - .7, .05, .06, P.grafite, c, 2.62, .05); k.caixa(L / n - .8, .022, .035, luz(0xcfe6ff, 5.5), c, 2.606, .055, { b: 0 }); luzes.push([c, 'tubo']); } }
+  for(const [a,b] of wallSegments(-L/2,L/2,door))k.caixa(b-a,.05,.05,{c:cor,r:.4,e:.5},(a+b)/2,.42,.02,{b:.01}); for (const [y, c] of [[2.86, 0x2f74c0], [2.98, 0xb93a2a]]) k.cil(.035, .035, L - .2, tinta(c, .4, .3), 0, y - (L - .2) / 2, .11, 10, { rz: Math.PI / 2 });
+  if ((lado === 1 || lado === 3)&&door==null) { const x = L * .28; k.caixa(1.9, 2.3, .05, P.claro, x, 0, .03, { b: .01 }); for (let j = 0; j < 11; j++) k.caixa(1.76, .17, .03, P.chapa, x, .06 + j * .2, .06, { b: .02 }); for (const s of [-1, 1]) k.caixa(.08, 2.36, .1, P.amarelo, x + s * .97, 0, .05); k.caixa(.32, .12, .03, luz(0x3fdc7f, 1.8), x, 2.42, .05); }
+  for (let i = 0; i < n; i += 2) { const x = -L / 2 + (i + .5) * L / n; if (overlapsDoor(x-.7,x+.7,door)||((lado===1||lado===3)&&door==null&&Math.abs(x-L*.28)<1.8))continue; k.caixa(1.3, .72, .04, P.escuro, x, 1.35, .02); for (let j = 0; j < 7; j++) k.caixa(1.2, .06, .03, P.aco, x, 1.39 + j * .094, .045, { rx: .6, b: .004 }); }
 }
 
 export function montarCenario(R, S, st) {
@@ -89,12 +91,12 @@ export function montarCenario(R, S, st) {
   if (!dc) { const t = P.nogueira, y = .004, o = .3, l = .09; for (const q of [[-a + o, -b + o, a - o, -b + o + l], [-a + o, b - o - l, a - o, b - o]]) rodape.chao(...q, y, t); for (const q of [[-a + o, -b + o, -a + o + l, b - o], [a - o - l, -b + o, a - o, b - o]]) rodape.chao(...q, y, { ...t, gira: 1 }); entrada.chao(-.9, b - .95, .9, b - .12, .009, { c: 0x3a3d44, r: 1, l: 'tapete' }); entrada.chao(-.8, b - .85, .8, b - .22, .011, { c: 0x4c5059, r: 1, l: 'tapete' }); }
   // lados: paredes completas, prédios e árvores altas
   const lados = LADO(W, H).map(([x, z, ry, L], i) => {
-    const k = new Lote(), pr = new Lote(), g = new THREE.Group(), gf = new THREE.Group(), li = [], marca = (lx, lz, rx, rz, h) => { const v = new THREE.Vector3(lx, 0, lz).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry), [p, q] = i % 2 ? [rz, rx] : [rx, rz]; longas.push([x + v.x - p, z + v.z - q, x + v.x + p, z + v.z + q, h]); }; pr.em(x, 0, z, ry, 0, 0, k => (dc ? paredeDC : paredeEscritorio)(k, d, L, i, cor, li, I)); k.em(x, 0, z, ry, 0, 0, k => {
+    const k = new Lote(), pr = new Lote(), g = new THREE.Group(), gf = new THREE.Group(), li = [], marca = (lx, lz, rx, rz, h) => { const v = new THREE.Vector3(lx, 0, lz).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry), [p, q] = i % 2 ? [rz, rx] : [rx, rz]; longas.push([x + v.x - p, z + v.z - q, x + v.x + p, z + v.z + q, h]); }; pr.em(x,0,z,ry,0,0,k=>{const door=ext&&i===3?patioDoorCenter(L):null;(dc?paredeDC:paredeEscritorio)(k,d,L,i,cor,li,I,door);if(door!=null)patioDoor(k,door,-.01);}); k.em(x, 0, z, ry, 0, 0, k => {
       if (i !== 2) { const n = Math.ceil((L + 26) / 7.5); for (let j = 0; j < n; j++) { const px = -(L + 26) / 2 + (j + .5) * 7.5 + (d.r() - .5) * 1.5; if (grande && i < 2) { if (j % 2) continue; const w = porte === 'hiper' ? 13 : 11, e = 7.5, h = porte === 'hiper' ? 4.1 : 3.4, gx = px + 3.7; galpao(k, d, gx, -13.5, w, h, e, cor); marca(gx, -13.5, w / 2, e / 2, h); continue; } if (d.r() > .14) { const pz = -11.5 - d.r() * 4 - (i === 3 ? 12 + ext : 0), [w, h, e] = predio(k, d, px, pz, 4.5 + d.r() * 1.5, 4 + d.r() * 1.5, B, st.region, dc ? 4 : 9); marca(px, pz, w / 2, e / 2, h); } } for (let j = 0; j < L / 2.6 + 4; j++) { const ax = -(L + 14) / 2 + j * 2.7 + d.r(), az = -4.4 - d.r() * 3 - (i === 3 ? 16 + ext : 0); if ((i === 1 && (-ax > b + 2.4 || Math.abs(-ax - b * .3) < 3)) || (i === 3 && ax > b + 3.4) || (dc && i === 0 && ax > a + .5) || (grande && i < 2 && j % 3)) continue; const [r, h] = arvore(k, d, B.arv[j % B.arv.length], ax, az, B, .85 + d.r() * .4); marca(ax, az, r * .85, r * .85, h); } if (grande && i === 0) linhaAlta(k, porte === 'hiper' ? [-a - 20, -a - 4, a * .2, a + 12, a + 30] : [-a - 14, 0, a + 14], -7.8); } });
     for (const [lx, t] of li) { const v = new THREE.Vector3(lx, 0, t === 'jan' ? .7 : .35).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry); luzes.push([x + v.x, z + v.z, t === 'jan' ? 1.9 : t === 'tubo' ? 2.6 : 1.3, t === 'jan' ? 0x7fa8ff : t === 'tubo' ? 0xdce9ff : 0xffb46a, t === 'jan' ? .32 : t === 'tubo' ? .5 : .75]); }
     pr.malhas(R, g, 1, 2); k.malhas(R, gf, 0, 3, true); g.userData.fora = gf; dentro.add(g); fora.add(gf); return g;
   });
-  if (ext) for (const s of [0, .2]) { entrada.caixa(.06, 2.05, 1.25, P.grafite, a + .02 + s, 0, b * .35); entrada.caixa(.08, 1.9, .5, { c: 0xffe0b0, e: .5 }, a + .02 + s, .06, b * .35 - .28, { b: 0 }); entrada.caixa(.08, 1.9, .5, { c: 0xffe0b0, e: .5 }, a + .02 + s, .06, b * .35 + .28, { b: 0 }); }
+
   if (grande) { guarita(carros, -a + 1.6, b + 1.6, cor); for (const q of [-1, 1]) { const x = q * (a + 1.42) + (q > 0 ? ext : 0); for (let z = -b - 1.2; z < b + 1; z += 2.1) base.cil(.03, .03, 1.5, P.aco, x, -.05, z, 6, { b: 0 }); for (const y of [.3, .85, 1.4]) base.caixa(.018, .018, H + 2.4, P.aco, x, y, 0, { b: 0 }); } }
   // praça em frente: onde dá para ficar de pé sem atravessar mesas, canteiros, árvores e bancos
   const praca = new Nav(W + 7, frente - .9, 0, b + .35 + (frente - .9) / 2); const calcada = new Nav(W + 80, 2.25, 0, rz + rl + 1.1); for (const k of ['op', 'vd', 'fo']) for (const l of [base, carros]) { if (!l.buf[k]) continue; if (k !== 'fo') praca.rasterizar(l.buf[k]); calcada.rasterizar(l.buf[k]); } praca.folga(); calcada.folga();

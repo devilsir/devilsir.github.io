@@ -3,7 +3,7 @@ import { TECH, TECHMAP } from '../data/research.js';
 import { GOALS, CHALLENGES, MODES } from '../data/market.js';
 import { MODELS } from '../data/models.js';
 import { rnd, rr, uid, post, can, no, yes, note, emit, has, now, day, clamp, sum, inflation, on, DAY } from './core.js';
-import { tickInfra, dailyInfra, layout } from './infra.js';
+import { tickInfra, dailyInfra, layout, dailyHardwareReleases } from './infra.js';
 import { tickWork, dailyStaff, dailyOffers, deptPower, monthlyApis } from './work.js';
 import { tickTraining, tickPost, dailyData, dailyModels } from './lab.js';
 import { tickProducts, dailyProducts, dailyDeals, tickSales, dailyRivals, onTaskDone, currentUsers } from './market.js';
@@ -51,7 +51,7 @@ function hourly(S) {
   for (const c of S.cloud) if (c.role === 'inf') { const h = H[c.model]; c.util = h?.cap ? clamp((h.used || 0) / h.cap, 0, 1) : 0; }
 }
 function daily(S) {
-  dailyInfra(S); dailyAgua(S); dailyGeo(S); dailyStaff(S); dailyOffers(S); dailyData(S); dailyModels(S); dailyProducts(S); dailyDeals(S); dailyRivals(S); dailyEvents(S); dailySociety(S); dailyResearch(S); dailyBenchmarks(S); S.stat.users=currentUsers(S); dailyFinance(S);
+  dailyInfra(S); dailyHardwareReleases(S); dailyAgua(S); dailyGeo(S); dailyStaff(S); dailyOffers(S); dailyData(S); dailyModels(S); dailyProducts(S); dailyDeals(S); dailyRivals(S); dailyEvents(S); dailySociety(S); dailyResearch(S); dailyBenchmarks(S); S.stat.users=currentUsers(S); dailyFinance(S);
   S.marketing = Math.max(0, S.marketing * .96); for (const p of S.products) p.mk = (p.mk || 0) * .95;
   S.stat.devs = sum(S.models.filter(m => m.published && m.access.includes('pesos')), m => m.dl || 0) / 1000;
   S.stat.hype = clamp((S.stat.hype || 1) + (1 - (S.stat.hype || 1)) * .02, .8, 1.3);

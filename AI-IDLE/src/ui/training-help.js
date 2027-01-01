@@ -1,0 +1,30 @@
+import { h } from './dom.js';
+
+export const TRAIN_HELP = {
+  nome:['É o nome comercial do seu modelo.','Mudar o nome não altera qualidade, memória ou custo.','Ex.: Aurora Voz para um modelo que sintetiza fala.'],
+  finalidade:['Define a tarefa para a qual o modelo será otimizado.','Escolher um domínio aumenta o foco nele; dados compatíveis são necessários para geração de mídia.','Programação favorece código, enquanto síntese de voz exige dados de áudio.'],
+  arquitetura:['Define como os parâmetros se organizam e calculam.','Denso usa todos os pesos por token. MoE ativa uma fração, reduz cálculo, mas mantém a memória dos pesos totais. Especializado favorece o domínio escolhido; multimodal usa imagem ou áudio conforme pesquisa.','Para começar com poucas GPUs, um modelo denso pequeno é mais simples.'],
+  parametros:['Pesos ajustáveis que armazenam padrões. B = bilhão.','Mais parâmetros tendem a aumentar capacidade, mas exigem mais computação, memória e dados; menos reduz custo e permite treinar em máquinas menores.','De 1 B para 2 B, com os mesmos dados e arquitetura densa, o FLOP estimado dobra.'],
+  ativos:['Fração dos parâmetros que participa de cada token em MoE.','Aumentar ativa mais especialistas e aumenta o cálculo; diminuir reduz o custo por token, mas pode limitar capacidade. A memória ainda considera os parâmetros totais.','10 B com fração 0,2 = 2 B ativos por token.'],
+  contexto:['Número de tokens que podem ser considerados de uma vez.','Aumentar permite documentos mais longos; em modelos reais também aumenta memória e custo de atenção. Reduzir economiza recursos. O jogo simplifica esse custo no treino.','4 mil tokens é uma janela menor que 32 mil; acima de 32 mil exige pesquisa.'],
+  epocas:['Uma época é uma passagem pelos dados selecionados.','Mais épocas multiplicam cálculo e tempo e podem causar sobreajuste; menos poupa recursos, mas o modelo pode aprender menos.','2 épocas com 10 bilhões de tokens processam 20 bilhões, não criam dados novos.'],
+  lr:['Tamanho do passo de ajuste dos pesos. O valor está em unidades de 10⁻⁴.','Maior pode acelerar inicialmente, mas exagerar causa divergência. Menor é mais conservador e pode aprender devagar.','3 significa 0,0003. No jogo, valores acima de 8 aumentam o risco de instabilidade.'],
+  lote:['Quantidade de sequências processadas juntas.','Lotes maiores usam mais VRAM; muito pequenos reduzem a vazão, e lotes acima de 4096 também têm penalidade na simulação.','512 é um ponto inicial equilibrado.'],
+  precisao:['Formato numérico usado no cálculo.','FP32 é mais estável, lento e ocupa mais memória. BF16 é equilibrado. FP8 acelera, mas eleva o risco de divergência; a pesquisa de quantização ajuda.','No jogo, FP8 aumenta a vazão em 55%, BF16 é a referência e FP32 reduz a vazão pela metade.'],
+  checkpoint:['Cópia do estado do treinamento que permite retomar após falhas.','Percentual menor salva mais frequentemente e perde menos progresso em uma falha. Maior salva menos e pode perder mais trabalho.','5% cria até vinte pontos de retomada em um treino completo.'],
+  onde:['Escolhe as GPUs de treino usadas: suas máquinas, alugadas ou ambas.','Próprias exigem investimento, energia e manutenção; nuvem tem aluguel recorrente; combinar aumenta a capacidade, mas a comunicação entre nós pode reduzir a eficiência.','Selecione só nuvem para estimar a execução usando as GPUs alugadas.'],
+  gpus:['GPUs instaladas ou alugadas, operacionais e configuradas na função Treino.','Mais GPUs podem aumentar VRAM e vazão, mas o ganho é limitado pela comunicação. Menos GPUs podem não comportar o modelo.','GPU de inferência não conta até você trocar sua função para Treino.'],
+  pflops:['Um PFLOPS equivale a um quadrilhão de operações de ponto flutuante por segundo.','Maior vazão executa o mesmo treinamento mais depressa; menor aumenta o tempo. É velocidade de cálculo, enquanto FLOPs é o trabalho total.','Dobrar PFLOPS mantendo todo o resto fixo reduz o tempo estimado pela metade.'],
+  comunicacao:['Fração da capacidade preservada ao coordenar nós de treino.','Percentual alto indica menos perdas. Percentual baixo significa que parte do tempo se perde na troca de informações; interligação rápida e pesquisa de paralelismo ajudam.','80% preserva 80% da capacidade antes dos demais fatores de eficiência; 40% preserva 40%.'],
+  dados:['Tokens são unidades numéricas de texto ou outra modalidade. Tokens únicos estimados descontam duplicatas.','Mais dados úteis e variados podem melhorar generalização, mas aumentam tempo e custo. Repetir a mesma fonte tem benefício menor.','10 bilhões brutos com 20% de duplicatas dão cerca de 8 bilhões de tokens únicos.'],
+  estimativa:['Prevê cálculo, memória e duração para o conjunto escolhido.','Aumentar parâmetros ativos, tokens ou épocas aumenta FLOPs. Mais vazão reduz a duração; pouca VRAM impede iniciar.','A estimativa não inclui falhas, interrupções e toda a complexidade de um treinamento real.'],
+  loss:['Erro durante treino e validação em dados separados.','Perda menor costuma indicar melhor ajuste; quando validação piora e treino melhora, pode haver sobreajuste.','Experimente mais dados variados, menos épocas ou retornar ao checkpoint.']
+};
+export function helpHeading(G,key,label) {
+  const text=TRAIN_HELP[key],id='training-help-'+key;
+  if(!text)return h('span',label);
+  const content=h('div.training-help-copy',{id,hidden:!G.form['help.'+key]},h('p',text[0]),h('p',h('b','O que muda: '),text[1]),h('p',h('b','Exemplo: '),text[2]));
+  const button=h('button.training-help-button',{type:'button','aria-label':'Ajuda: '+label,'aria-expanded':String(!content.hidden),'aria-controls':id,onclick:e=>{content.hidden=!content.hidden;G.form['help.'+key]=!content.hidden;e.currentTarget?.setAttribute('aria-expanded',String(!content.hidden));}},'?');
+  return h('div.training-help',h('div.training-help-heading',h('span',label),button),content);
+}
+export function helpField(G,key,label,control){control.setAttribute('aria-label',label);return h('div.training-field',helpHeading(G,key,label),control);}

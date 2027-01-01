@@ -1,4 +1,4 @@
-import { stationSlots } from './stations.js';
+import { stationSlots, memberStationBonus } from './stations.js';
 // Trabalho: contratos de IA, agentes, encomendas, fluxo planejar→implementar→testar→revisar e RH.
 import { AGENT_ROLES, ROLES, TRAITS, DEPTS } from '../data/people.js';
 import { PLANS, API_TIERS, MODEL, LIC } from '../data/models.js';
@@ -9,6 +9,7 @@ import { makePerson } from './state0.js';
 import { rnd, rr, pick, uid, post, can, no, yes, note, emit, idx, has, now, day, clamp, sum, sig, inflation, frontier } from './core.js';
 import { getModel, hosting, canHost } from './compute.js';
 import { layout } from './infra.js';
+import { fame } from './market.js';
 
 // ======================= APIs e assinaturas
 export const apiPrice = (S, id, dir) => MODEL[id][dir === 'in' ? 'pin' : 'pout'] * idx(S, 'apiPrice') * Math.pow(.9, Math.max(0, (now(S) - MODEL[id].t) / 31536e6));
@@ -70,7 +71,7 @@ export const TOK_UNIT = { in: .22, out: .035 };
 
 /** Um agente trabalha uma hora: consome tokens e devolve o esforço realizado */
 function agentHour(S, a, task) {
-  const m = getModel(S, a.ref); if (!m) return 0; const speed = clamp(Math.sqrt((m.own || !m.m.tps ? hosting(S)[a.ref]?.single || 0 : m.m.tps) / 60), .35, 1.4), u = .85 * speed, reuse = a.mem ? .82 : 1;
+  const m = getModel(S, a.ref); if (!m) return 0; const speed = clamp(Math.sqrt((m.own || !m.m.tps ? hosting(S)[a.ref]?.single || 0 : m.m.tps) / 60), .35, 1.4), u = .85 * speed * memberStationBonus(S,a.id,true), reuse = a.mem ? .82 : 1;
   const i = TOK_UNIT.in * u * reuse * (a.rag ? 1.25 : 1) * (a.sup ? 1.05 : 1), o = TOK_UNIT.out * u, f = askModel(S, a.ref, i, o), c0 = f.cost;
   if (!f.f) { a.st = 'sem modelo'; return 0; } a.tok += (i + o) * f.f; a.cost += c0; S.stat.agentsCost += c0; if (task) task.spent += c0; a.st = 'trabalhando'; return u * f.f;
 }
@@ -82,8 +83,8 @@ export function askModel(S, ref, inM, outM, o) {
 }
 
 // ======================= pessoas
-export const personRate = (S, p) => { if (S.strike) return 0; const T = TRAITS[p.trait]; return 8 / 24 * 5 / 7 * clamp(.35 + p.energy / 130, .3, 1.1) * clamp(.55 + p.mood / 160, .5, 1.1) * T.v * (1 + subBoost(S)) * (S._deskOk ?? 1); };
-export function deptPower(S, dept, skill) { return sum(S.staff.filter(p => p.dept === dept), p => p.sk[skill || DEPTS[dept].sk] / 60 * clamp(.4 + p.energy / 140, .3, 1.1) * clamp(.55 + p.mood / 160, .5, 1.1) * (S.strike ? 0 : 1) * (S._deskOk ?? 1) * (1 + subBoost(S))); }
+export const personRate = (S, p) => { if (S.strike) return 0; const T = TRAITS[p.trait]; return 8 / 24 * 5 / 7 * clamp(.35 + p.energy / 130, .3, 1.1) * clamp(.55 + p.mood / 160, .5, 1.1) * T.v * (1 + subBoost(S)) * (S._deskOk ?? 1) * memberStationBonus(S,p.id); };
+export function deptPower(S, dept, skill) { return sum(S.staff.filter(p => p.dept === dept), p => p.sk[skill || DEPTS[dept].sk] / 60 * clamp(.4 + p.energy / 140, .3, 1.1) * clamp(.55 + p.mood / 160, .5, 1.1) * (S.strike ? 0 : 1) * (S._deskOk ?? 1) * (1 + subBoost(S)) * memberStationBonus(S,p.id)); }
 export function refreshPool(S) {
   const roles = Object.keys(ROLES).filter(r => r !== 'fundador'); S.pool = [];
   for (let i = 0; i < 9 + (S.staff.some(p => p.role === 'rh') ? 5 : 0); i++) { const k = rnd(S), p = makePerson(S, pick(S, roles), S.rep.trust / 60 + (S.staff.some(p => p.role === 'rh') ? .4 : 0), k < .68 ? 'fixo' : k < .86 ? 'temp' : 'terceiro'); p.sal = Math.round(p.sal * REGIONS[S.company.region].labor * idx(S, 'talento') * inflation(S) * S.diff.cost / 50) * 50; S.pool.push(p); }
@@ -106,7 +107,7 @@ export function dailyStaff(S) {
   for (const p of S.staff) {
     if (p.role !== 'fundador') post(S, 'salarios', -p.sal / 30);
     if (p.off > 0) { p.off--; p.energy = Math.min(100, p.energy + 9); p.mood = Math.min(100, p.mood + 1.5); continue; }
-    const busy = p.task || p.dept !== 'projetos' ? 1 : .3, load = busy * 2.3 * (TRAITS[p.trait].calm || 1); p.energy = clamp(p.energy - load + 1.9 + Math.min(2.4, rest * .8) + (p.energy < 25 ? .8 : 0), 5, 100);
+    const busy = departmentActivity(S,p) ? 1 : .3, load = busy * 2.3 * (TRAITS[p.trait].calm || 1); p.energy = clamp(p.energy - load + 1.9 + Math.min(2.4, rest * .8) + (p.energy < 25 ? .8 : 0), 5, 100);
     const pay = p.role === 'fundador' ? 0 : (p.sal / (ROLES[p.role].sal * REGIONS[S.company.region].labor * idx(S, 'talento') * inflation(S)) - .85) * 14, tgt = 58 + joy * 2 + pay + (p.energy - 55) * .4 + (S.rep.trust - 50) * .2 - (S._deskOk < 1 ? 9 : 0) - (hot ? 12 : 0); p.mood += (clamp(tgt, 5, 100) - p.mood) * .05;
     if (busy === 1) { p.xp += .55; const k = Object.entries(ROLES[p.role].sk).sort((a, b) => b[1] - a[1])[0][0]; p.sk[k] = Math.min(98, p.sk[k] + .018 * learn * mentor * (TRAITS[p.trait].learn || 1)); }
     if (p.course && --p.course.left <= 0) { p.sk[p.course.skill] = Math.min(98, p.sk[p.course.skill] + 7); note(S, 'bom', `${p.n} concluiu a formação.`, 'pessoas'); p.course = null; }
@@ -129,9 +130,31 @@ export function makeOffer(S) {
   const dif = Math.round(J.dif + rr(S, -4, 4) + Math.max(0, frontier(S) - 50) * .25), pay = Math.round(U * (38 + J.dif * .75) * rr(S, .88, 1.18) * inflation(S) * (.8 + S.rep.trust / 250) / 10) * 10;
   return { id: uid(S, 'j'), t: J.t.replace('{cli}', pick(S, CLIENTS)), k: J.k, dom: J.dom, u, dif, pay, days: Math.round(10 + U * .7 * rr(S, .9, 1.4)), exp: S.hour + Math.round(rr(S, 9, 20)) * 24, soc: J.soc || 0, priv: J.priv || 0 };
 }
+export function offerDemand(S){
+  const com=deptPower(S,'comercial','neg'),recognition=fame(S).score;
+  const rate=clamp((.5+com*.55+S.rep.trust/260)*(1+recognition/100)*(S.specBonus.jobs||1)*idx(S,'demanda')*S.diff.demand,0,12);
+  return {rate,cap:Math.ceil(6+com*2+recognition/10),com,recognition};
+}
+export function departmentActivity(S,p){
+  if(p.off||S.strike)return null;
+  if(p.task)return {label:'Tarefa de projeto',stage:1};
+  const d=p.dept, activeProducts=S.products.some(x=>x.state==='ativo');
+  if(d==='comercial')return {label:'Buscando clientes',stage:1};
+  if(d==='gestao')return {label:'Gestão administrativa',stage:1};
+  if(d==='pesquisa'&&S.research.active)return {label:'Pesquisa tecnológica',stage:3};
+  if(d==='modelos'&&(S.trainings.some(t=>t.status==='rodando')||S.datasets.some(x=>x.work)||S.models.some(x=>x.job)))return {label:'Dados e treinamento',stage:2};
+  if(d==='qualidade'&&(S.tasks.length||activeProducts))return {label:'Auditoria e supervisão',stage:4};
+  if(d==='infra'&&S.sites.some(s=>s.servers.length))return {label:'Monitorando servidores',stage:3};
+  if(d==='suporte'&&activeProducts)return {label:'Atendimento ao cliente',stage:2};
+  return null;
+}
+export function staffingStatus(S){
+  const project=S.staff.filter(p=>p.dept==='projetos'),off=S.staff.filter(p=>p.off||S.strike),active=project.filter(p=>p.task&&!p.off&&!S.strike),waiting=project.filter(p=>!p.task&&!p.off&&p.energy>12&&!S.strike),passive=S.staff.filter(p=>p.dept!=='projetos'&&departmentActivity(S,p)),idleDepart=S.staff.filter(p=>p.dept!=='projetos'&&!p.off&&!S.strike&&!departmentActivity(S,p)),tired=project.filter(p=>!p.task&&!p.off&&!S.strike&&p.energy<=12);
+  return {project:project.length,active:active.length,waiting:waiting.length,passive:passive.length,idleDepart:idleDepart.length,off:off.length,tired:tired.length,agentsBusy:S.agents.filter(a=>a.task).length,offers:S.offers.length,work:S.tasks.length,blocked:S.tasks.filter(t=>t.wait||!t.by.length).length};
+}
 export function dailyOffers(S) {
-  S.offers = S.offers.filter(o => o.exp > S.hour); const com = deptPower(S, 'comercial', 'neg'), rate = (.5 + com * .55 + S.rep.trust / 260) * (S.specBonus.jobs || 1) * idx(S, 'demanda') * S.diff.demand;
-  for (let i = 0; i < 4; i++) if (rnd(S) < rate / 4 && S.offers.length < 6 + com * 2) S.offers.push(makeOffer(S));
+  S.offers = S.offers.filter(o => o.exp > S.hour); const {rate,cap}=offerDemand(S), trials=Math.max(4,Math.ceil(rate));
+  for (let i = 0; i < trials; i++) if (rnd(S) < rate / trials && S.offers.length < cap) S.offers.push(makeOffer(S));
   if (S.flow.auto) for (const o of [...S.offers]) if (S.tasks.filter(t => t.kind === 'job').length < Math.max(2, S.agents.length + S.staff.filter(p => p.dept === 'projetos').length)) acceptOffer(S, o.id);
 }
 export function makeTask(S, o) { return { id: uid(S, 't'), kind: o.kind, t: o.t, k: o.k, dom: o.dom, dif: o.dif, u: o.u.slice(), left: o.u.slice(), st: 0, by: [], round: 0, bugs: 0, spent: 0, spentH: 0, start: S.hour, pay: o.pay || 0, due: o.days ? S.hour + o.days * 24 : 0, soc: o.soc, priv: o.priv, ref: o.ref, log: [], wait: null, cfg: { ...S.flow, who: { ...S.flow.who } }, sk: [], files: 0 }; }
