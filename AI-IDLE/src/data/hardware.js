@@ -123,6 +123,8 @@ export const MODULES = {
   reuniao:  { n: 'Sala de reunião', g: 'Escritório', w: 3, h: 2, price: 4200, meet: 1, d: 'Equipes complementares rendem mais nos projetos.' },
   cafe:     { n: 'Copa', g: 'Escritório', w: 2, h: 1, price: 1800, rest: 5, d: 'Recupera energia da equipe.' },
   sofa:     { n: 'Área de descanso', g: 'Escritório', w: 2, h: 2, price: 2600, rest: 9, d: 'Reduz estresse e rotatividade.' },
+  leitura:  { n:'Cantinho de leitura', g:'Escritório', w:2,h:2,price:2100,rest:3,joy:1.5,learn:1,d:'Dois lugares para ler e relaxar; melhora aprendizado e bem-estar com retorno decrescente.' },
+  lazer:    { n:'Mesa de jogos', g:'Escritório', w:2,h:2,price:2400,rest:4,joy:2.5,d:'Dois lugares de lazer para recuperar energia e aliviar estresse, sem exigir móveis por profissão.' },
   planta:   { n: 'Planta', g: 'Escritório', w: 1, h: 1, price: 90, joy: .6, d: 'Bem-estar (com retorno decrescente).' },
   arte:     { n: 'Escultura luminosa', g: 'Escritório', w: 1, h: 1, price: 1500, joy: 2.5, d: 'Bem-estar e identidade da empresa.' },
   estante:  { n: 'Biblioteca técnica', g: 'Escritório', w: 2, h: 1, price: 1400, learn: 1, d: 'Acelera o aprendizado da equipe.' },

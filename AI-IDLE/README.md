@@ -253,3 +253,17 @@ Quatro visitantes alternam calçadas, aproximação, fila, atendimento, saída e
 - `src/render/street-models.js`, `street-life.js`: fachadas, portas e atendimento.
 - `src/render/cenario.js`, `predios.js`: exclusão de vegetação e edificações sobre os acessos, guias, pequenas conexões residenciais e proteção de manancial/pátio.
 - `tests/city-polished.mjs`: 144 percursos em nove regiões e quatro dimensões, com rasterização das geometrias reais, compra, fila, entrada/saída, tráfego e montagem completa em nove sementes/regiões. O conjunto praça e lojas tem aproximadamente 7.200 triângulos, em lotes, sem recursos externos.
+
+## Rotinas persistentes de funcionários e lazer funcional
+
+O trabalhador agora tem um registro visual único por ID, com instalação, andar, posição, orientação, percurso, assento e fase de atividade. O registro não depende da câmera; continua a andar e trabalhar fora do andar visível, inclusive enquanto o jogador consulta o globo. A troca de visualização reconstrói só a representação gráfica, não o percurso. As rotas usam a rasterização das geometrias reais dos móveis, barreiras e catracas, com cache por planta. As portas do elevador abrem durante a aproximação e a transferência; a chegada exige uma área livre no andar de destino. Se o acesso estiver bloqueado, o personagem aguarda em vez de atravessar móveis ou surgir dentro de objetos. Cada assento tem ocupação exclusiva e a partida pausada conserva posição e pose.
+
+A equipe continua com suas estações de trabalho e agentes já atribuídos. Pesquisadores com uma pesquisa ativa procuram uma bancada disponível na mesma instalação, mesmo em outro andar; cada lugar aceita uma pessoa. A alocação dá +4% de ritmo de pesquisa por pesquisador elegível com bancada, até +12%, sem depender da quantidade de quadros por segundo ou do andar que a câmera mostra. Isso é capacidade de trabalho, não um bônus por observar uma animação; a taxa estimada exibe essa contribuição em Pesquisa. O laboratório continua funcionando sem esse bônus.
+
+A copa e os sofás existentes, inclusive sofás no pátio, podem ser usados. Foram adicionados Cantinho de leitura e Mesa de jogos, com assentos, gestos e benefícios reais de aprendizado, recuperação de energia e bem-estar pela economia já existente, sem criar estações de trabalho ou obrigar o jogador a comprar móveis por profissão. Pessoas ociosas alternam caminhada, leitura/lazer e encontros; técnicos continuam com uma rotina voltada a equipamentos em falha. A comida, livro e prancheta são acessórios opcionais presos às mãos, e as poses de pesquisa, leitura e jogo reaproveitam o esqueleto de 12 ossos. Os modelos receberam detalhes adicionais de mãos, punhos, sapatos, cabelo e um movimento facial simples para conversas. A pausa, a redução de movimento e a sincronização anterior de ações do monitor foram preservadas.
+
+- `src/sim/routines.js`: alocação por capacidade, horários operacionais, normalização de saves e bônus real de pesquisa.
+- `src/render/npc-routines.js`: estado único de localização, cache de navegação, transferência, ocupação, percurso e recuperação.
+- `src/render/world.js`, `blocos.js`: representação gráfica persistente, telas e elevador animado.
+- `src/render/pessoas.js`, `models3d.js`, `src/data/hardware.js`: detalhes, articulações, objetos e novos móveis.
+- `tests/npc-routines.mjs`: percurso entre três níveis, pátio, quatro rotações, capacidade de assentos, efeito real no bem-estar/pesquisa, pausa, saves antigos e atuais, poses e geometria.

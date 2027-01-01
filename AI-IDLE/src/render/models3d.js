@@ -139,6 +139,17 @@ export const BUILD = {
     k.cil(.13, .15, .02, P.latao, .82, 0, .02, 16); k.cil(.01, .01, 1.35, P.latao, .82, .02, .02, 7); k.loft([[0, .17, .17], [.22, .12, .12]], { c: 0xffdca8, r: .8, e: .85 }, .82, 1.3, .02, 18, { tampa: false }); k.esf(.05, luz(0xffd9a0, 7), .82, 1.38, .02, { seg: 8 }); d.luzes.push([.6, 0, 2, 0xffb464, 1.1]);
     d.assentos.push([-.3, -.42, 0, .47, 'relaxa'], [.38, -.42, 0, .47, 'relaxa'], [-.45, .5, Math.PI / 2, .47, 'relaxa']);
   },
+  leitura(k,d){
+    k.chao(-.94,-.94,.94,.94,.008,tec(0x607285,'tapete'));
+    for(const x of [-.48,.48]){const f=tec(x<0?0x536b73:0x6d647c);k.caixa(.67,.19,.68,f,x,.10,-.33,{b:.04});k.caixa(.67,.48,.16,f,x,.16,-.61,{b:.04});k.caixa(.50,.095,.50,f,x,.28,-.28,{b:.034});for(const s of [-1,1]){k.caixa(.10,.32,.62,f,x+s*.28,.18,-.33,{b:.03});k.cil(.028,.028,.1,P.nogueira,x+s*.24,0,-.30,7);}d.assentos.push([x,-.26,0,.44,'leitura']);}
+    k.caixa(.56,.06,.35,P.carvalho,0,.38,.56,{b:.012});for(const x of [-.22,.22])k.caixa(.035,.38,.26,P.grafite,x,0,.56,{b:.004});k.caixa(.17,.025,.22,P.papel,-.11,.44,.56,{ry:.25,b:.003});k.caixa(.20,.035,.20,tinta(0xa75e52,.65),.12,.44,.55,{ry:-.2,b:.004});
+  },
+  lazer(k,d){
+    k.chao(-.94,-.94,.94,.94,.008,tec(0x576e69,'tapete'));k.caixa(.89,.045,.75,P.carvalho,0,.64,0,{b:.018});k.caixa(.20,.62,.22,P.grafite,0,0,0,{b:.018});k.caixa(.55,.045,.55,P.grafite,0,0,0,{b:.012});k.caixa(.50,.025,.50,P.nogueira,0,.685,0,{b:.004});
+    for(let i=0;i<6;i++)for(let j=0;j<6;j++)k.chao(-.24+i*.08,-.24+j*.08,-.16+i*.08,-.16+j*.08,.712,(i+j)%2?P.carvalho:P.nogueira);
+    for(let i=0;i<4;i++){k.cil(.026,.036,.05,P.branco,-.17+i*.109,.713,-.16,8);k.cil(.026,.036,.05,P.escuro,-.17+i*.109,.713,.16,8);}
+    cadeira(k,0,.71,Math.PI,0x3e6d66);cadeira(k,0,-.71,0,0x5d6479);d.assentos.push([0,.71,Math.PI,.47,'joga'],[0,-.71,0,.47,'joga']);
+  },
   planta(k, d) { vaso(k, d, 0, 0, 1.25, d.r() < .5 ? 0 : 1); },
   arte(k, d) { k.cil(.3, .34, .3, P.concreto, 0, 0, 0, 24); k.cil(.27, .27, .02, luz(0xf2b35d, 2.5), 0, .3, 0, 24); d.gira = [0, .92, 0]; d.luzes.push([0, 0, 1.7, 0xffb355, .9]); },
   estante(k, d) {

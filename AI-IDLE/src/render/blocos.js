@@ -58,4 +58,13 @@ export function patio(k, a, b, larg, cor, luzes) {
 }
 
 /** Poço do elevador encostado na parede do fundo, presente em todos os níveis ligados */
-export function elevador(R, st, cor) { const k = new Lote(), g = new THREE.Group(), x = st.w / 2 - 1, z = -st.h / 2; k.caixa(1.5, 2.72, .1, { c: 0x59616d, m: .5, r: .45, l: 'metal' }, x, 0, z + .03); for (const s of [-1, 1]) k.caixa(.5, 2.05, .05, { c: 0xc2c8cf, m: .8, r: .3, l: 'metal' }, x + s * .26, .02, z + .1, { b: .004 }); k.caixa(.34, .13, .03, { c: cor, e: 1.4 }, x, 2.24, z + .1, { b: 0 }); k.caixa(.09, .18, .03, P.escuro, x + .64, 1, z + .1); k.caixa(.03, .03, .02, luz(0xffd28a, 4), x + .64, 1.1, z + .12, { b: 0 }); k.malhas(R, g, 0, 1); return g; }
+export function elevador(R,st,cor){
+ const k=new Lote(),g=new THREE.Group(),x=st.w/2-1,z=-st.h/2;
+ k.caixa(1.5,2.72,.1,{c:0x59616d,m:.5,r:.45,l:'metal'},x,0,z+.03);
+ k.caixa(1.05,2.1,.03,P.escuro,x,.015,z+.09,{b:.003});
+ for(const s of [-1,1])k.caixa(.15,2.14,.04,P.grafite,x+s*.61,0,z+.13,{b:.008});
+ k.caixa(.34,.13,.03,{c:cor,e:1.4},x,2.24,z+.1,{b:0});k.caixa(.09,.18,.03,P.escuro,x+.64,1,z+.1);k.caixa(.03,.03,.02,luz(0xffd28a,4),x+.64,1.1,z+.12,{b:0});k.malhas(R,g,0,1);
+ const leaves=[];for(const s of [-1,1]){const l=new Lote(),q=new THREE.Group();l.caixa(.50,2.05,.05,{c:0xc2c8cf,m:.8,r:.3,l:'metal'},0,.02,0,{b:.004});l.malhas(R,q,0,1);q.position.set(x+s*.26,0,z+.13);g.add(q);leaves.push({g:q,s});}
+ g.userData.leaves=leaves;g.userData.x=x;g.userData.open=0;return g;
+}
+export function moveElevatorDoor(g,on,dt){if(!g?.userData.leaves||dt<=0)return;const d=g.userData;d.open+=(Number(on)-d.open)*Math.min(1,dt*5);for(const q of d.leaves){q.g.position.x=d.x+q.s*(.26+.235*d.open);q.g.scale.x=Math.max(.08,1-.88*d.open);}}

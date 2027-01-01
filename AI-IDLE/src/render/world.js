@@ -24,7 +24,7 @@ import { meetingAccess,routeClear } from './seat-access.js';
 import { createGlobe } from './globe.js';
 import { Nav } from './nav.js';
 import { createStreetLife,tickStreetLife } from './street-life.js';
-import { corpo, subsolo, elevador, laje, ALT } from './blocos.js';
+import { corpo, subsolo, elevador, moveElevatorDoor, laje, ALT } from './blocos.js';
 import { andares, niveisVisiveis, desloca, nivelDe, nomeNivel } from '../sim/niveis.js';
 import { materialAgua, criarClima, caminhao, NIVEL } from './paisagem.js';
 import { dayLight, weatherAt } from '../sim/daylight.js';
@@ -71,6 +71,7 @@ export function createWorld(el, getS, opts) {
   const solto = m => { m.userData.solto = 1; return m; };
 
   function clear() { if (root) { scene.remove(root); soltar(root); } labelsEl.innerHTML = ''; labels = []; deliveryLabel = null; alertEls = []; walkers.clear(); crowd = []; crowdCh = ''; ghost = null; }
+  const routines=createRoutineEngine();
   let nivelAnt = 0; /** Módulos do nível em vista; o pátio aparece junto com o térreo */
   const emVista = st => st.mods.filter(m => m.f==='r' ? ['r','f','p'].includes(nivel) : m.f==='p' ? [0,'f','p'].includes(nivel) : nivelDe(m)===nivel);
   function rebuild() {
@@ -106,7 +107,7 @@ export function createWorld(el, getS, opts) {
       d.slots.forEach((s, i) => ledInfo.push({ m, s, i, M: g.matrixWorld })); for (const [x, y, z, r, vert] of d.ventos) ventos.push({ m, a: Math.random() * 6, r, M: new THREE.Matrix4().multiplyMatrices(g.matrixWorld, new THREE.Matrix4().makeRotationX(vert ? 0 : -Math.PI / 2).setPosition(x, y, z)) });
       for (const b of d.brilhos || (d.brilho ? [d.brilho] : [])) brilhoInfo.push({ m, p: loc(...b) }); if (d.nivel) { const [x, y, z, w, h, e] = d.nivel, q = new THREE.Mesh(CUBO, TANQUE); q.position.copy(loc(x, y, z)); q.rotation.y = ry; q.scale.set(w, .01, e); q.raycast = () => {}; root.add(q); tanques.push({ q, h, y }); } if (d.holo) { const h = holograma(); h.g.position.copy(loc(...d.holo)); root.add(h.g); h.grupo = postos[0]; holos.push(h); }
       if (d.gira) { const q = new THREE.Mesh(new THREE.TorusKnotGeometry(.24, .068, 120, 14), OURO); q.position.copy(loc(...d.gira)); q.castShadow = true; q.raycast = () => {}; root.add(q); spins.push(q); }
-      const tipo = M.desk || M.lab || M.data || M.noc || M.secmon ? 'desk' : M.rest ? 'rest' : M.meet ? 'meet' : null; if (tipo) for (const [i, [x, z, r, q, pose]] of d.assentos.entries()) { const p = loc(x, 0, z), posto = postos[i + 1], grupo = postos[0]; assentos[tipo].push({ posto, grupo, p, ry: ry + r, h: q, pose, m, g, pr: M.desk ? 0 : 1 }); if (M.holo) assentos.meet.push({ posto, grupo, p, ry: ry + r, h: q, pose, m, g }); }
+      const tipo = M.desk || M.lab || M.data || M.noc || M.secmon ? 'desk' : M.rest ? 'rest' : M.meet ? 'meet' : null; if (tipo) for (const [i, [x, z, r, q, pose]] of d.assentos.entries()) { const p = loc(x, 0, z), posto = postos[i + 1], grupo = postos[0]; assentos[tipo].push({ key:m.id+':'+i,posto, grupo, p, ry: ry + r, h: q, pose, m, g, pr: M.desk ? 0 : 1 }); if (M.holo) assentos.meet.push({ posto, grupo, p, ry: ry + r, h: q, pose, m, g }); }
     }
     const initPosto=U.tPosto.value.image.data;initPosto.fill(0);for(let i=1;i<Math.min(1024,nPosto);i++)initPosto[i*4]=.20;U.tPosto.value.needsUpdate=true;
     assentos.desk.sort((a, b) => a.pr - b.pr); lote.malhas(R, root); for (const k of ['op', 'fo', 'vd']) { const g = espera.geometria(k); if (g) { const m = new THREE.Mesh(g, PROJETO); m.raycast = () => {}; root.add(m); } }
@@ -121,7 +122,7 @@ export function createWorld(el, getS, opts) {
     mist = particles(0xdcebfa, 260, 1.1, .16); smoke = particles(0x6b7078, 90, .8, .3); root.add(mist.pts, smoke.pts);
     const lz = assarLuz(W, H, dc, [...caixas, ...cen.sombras], luzes, cen.longas); U.tLuz.value.dispose(); U.tLuz.value = lz.t; U.uLuz.value.set(lz.x0, lz.z0, lz.w, lz.h); pintarMapa(st);
     nav.folga();
-    syncActors(); for (const [id, p] of antes) { const w = walkers.get(id); if (!w) continue; w.g.position.copy(p); if (w.kind !== 'a' && nav.custo(p.x, p.z) > 6 && ![...assentos.desk, ...assentos.rest, ...assentos.meet].some(a => a.p.distanceTo(p) < .3)) { const q = nav.perto(p.x, p.z); w.g.position.set(q[0], 0, q[1]); } } if (build) setBuild(build.t, build.move); renderer.shadowMap.needsUpdate = true;
+    syncActors();animarTelas(S,0); for (const [id, p] of antes) { const w = walkers.get(id); if (!w||w.kind==='p') continue; w.g.position.copy(p); if (w.kind !== 'a' && nav.custo(p.x, p.z) > 6 && ![...assentos.desk, ...assentos.rest, ...assentos.meet].some(a => a.p.distanceTo(p) < .3)) { const q = nav.perto(p.x, p.z); w.g.position.set(q[0], 0, q[1]); } } if (build) setBuild(build.t, build.move); renderer.shadowMap.needsUpdate = true;
     if (havia) for (const [id, g] of modG) if (!havia.has(id)) assentar(g);
   }
   /** Andares abaixo ou o prédio inteiro, e o subsolo; refeito só quando o nível ou a planta mudam */
@@ -173,13 +174,13 @@ export function createWorld(el, getS, opts) {
         const a = agents.get(w.id); if (a?.task && a.st === 'trabalhando') acender(w.station, monitorTask(tasks.get(a.task)), 1); else if(a?.role==='suporte'&&S.products.some(p=>p.state==='ativo'))acender(w.station,monitorDepartment('suporte',true,(((timeAt(S)-S.start)/36e5)%24)/24),1);else if(a?.role==='infra'&&S.sites.some(s=>s.servers.length))acender(w.station,monitorDepartment('infra',true,(((timeAt(S)-S.start)/36e5)%24)/24),1);
       } else {
         const p = people.get(w.id);
-        if (w.lugar && !w.path.length && !w.trans) { const task=monitorTask(p && !p.off && !S.strike ? tasks.get(p.task) : null), dept=p&&!p.task?departmentActivity(S,p):null;acender(w.lugar,task.stage?task:dept?monitorDepartment(p.dept,true,(((timeAt(S)-S.start)/36e5)%24)/24):task,2); }
+        if (w.lugar && !w.path.length && !w.trans&&!['bebe','relaxa','leitura','joga'].includes(w.st)) { const task=monitorTask(p && !p.off && !S.strike ? tasks.get(p.task) : null), dept=p&&!p.task?departmentActivity(S,p):null;acender(w.lugar,task.stage?task:dept?monitorDepartment(p.dept,true,(((timeAt(S)-S.start)/36e5)%24)/24):task,2); }
       }
     }
     const D = U.tPosto.value.image.data;
     for (let i = 1; i < Math.min(1024, nPosto); i++) {
       const on = emUso.has(i), info = stageByScreen.get(i);
-      D[i * 4] = Math.max(.20, Math.min(1, D[i * 4] + (on ? 2.5 : -.9) * dt));
+      D[i * 4] = dt===0?(on?1:.2):Math.max(.20,Math.min(1,D[i*4]+(on?2.5:-.9)*dt));
       if (on&&!opts.reduce) D[i * 4 + 1] += dt*desktopAnimationRate(opts.simulationSpeed);
       if (on) { D[i * 4 + 2] = info?.stage || 0; D[i * 4 + 3] = info?.progress || 0; }
       else if (D[i * 4]<=.20) { D[i * 4 + 2] = 0; D[i * 4 + 3] = 0; }
@@ -323,16 +324,18 @@ export function createWorld(el, getS, opts) {
     const S = getS(), st = S.sites.find(s => s.id === siteId); if (!st || st.building) return; const home = st.id === S.sites[0].id, ids = new Set(); let novo = false;
     const entra = (id, mk, kind, rid, pick, extra) => { ids.add(id); let w = walkers.get(id); if (!w) { const g = mk(); if (pick) { g.userData.pick = pick; pickables.push(g); } root.add(g); w = { g, kind, id: rid, path: [], st: 'parado', t: Math.random() * .6, h: hash(rid) }; walkers.set(id, w); novo = true; if (kind !== 'a') { const [x, z] = nivel === 0 ? lugarLivre((w.h % 5) * .7 - 1.4, H / 2 - .5, w) : lugarLivre(W / 2 - 1, -H / 2 + .8, w); g.position.set(x, 0, z); g.rotation.y = Math.PI; } } Object.assign(w, extra); if (kind === 'a' && !w.pos && w.station) { const d = w.station, p = V(w.lane ? .63 : -.63, 1.90, -.72).applyAxisAngle(EIXO_Y, d.ry + Math.PI).add(d.p); p.x = Math.max(-W/2+.36,Math.min(W/2-.36,p.x)); p.z = Math.max(-H/2+.36,Math.min(H/2-.36,p.z)); w.g.position.copy(p); w.g.rotation.y = d.ry + Math.PI; w.pos = 1; } };
     if (!['f','p','r'].includes(nivel)) {
-      const roster = stationRoster(S), seats = new Map(assentos.desk.filter(a => MODULES[a.m.t]?.desk).map(a => [a.m.id, a]));
-      const personAt = (p, seat, i) => entra(p.id, () => pessoa(R, ROLES[p.role].c, p.look, p.role, { v: hash(p.id) % 12 }), 'p', p.id, { kind: 'person', id: p.id }, { mesa: seat || null, ordem: i });
-      for (const [i, station] of roster.stations.entries()) {
-        if (station.siteId !== siteId || station.floor !== nivel) continue;
-        const seat = seats.get(station.moduleId); if (!seat) continue;
-        if (station.person) personAt(station.person, seat, i);
-        station.agents.forEach((a, lane) => entra(a.id, () => agente(R, AGENT_ROLES[a.role].c), 'a', a.id, { kind: 'agent', id: a.id }, { station: seat, lane, ordem: i * 2 + lane }));
+      routines.prepare(S);
+      const roster=stationRoster(S),seats=new Map(assentos.desk.filter(a=>MODULES[a.m.t]?.desk).map(a=>[a.m.id,a]));
+      for(const [id,r] of routines.visible(S,siteId,nivel)){
+        const p=S.staff.find(q=>q.id===id);if(!p)continue;
+        const existed=walkers.has(p.id);entra(p.id,()=>pessoa(R,ROLES[p.role].c,p.look,p.role,{v:hash(p.id)%12,capacete:st.type==='datacenter'&&p.dept==='infra'?1:0,workProps:true}),'p',p.id,{kind:'person',id:p.id},{routine:r,ordem:hash(p.id)%17});
+        const w=walkers.get(p.id);w.g.position.set(r.pos[0],0,r.pos[1]);w.g.rotation.y=r.angle;
+        if(!existed){const a=[...assentos.desk,...assentos.rest,...assentos.meet].find(q=>q.key===r.seat),seated=r.phase==='seated',moving=r.phase==='walk'||r.phase==='arrive';w.sentado=seated;w.lugar=seated?a:null;w.path=moving?r.path:[];w.trans=r.phase==='sit'||r.phase==='rise'?r:null;w.st=seated?r.pose:moving?'andar':w.trans?'inclina':r.pose==='conserta'?'conserta':'parado';animar(w.g,w.st,tempo,1,{quadril:a?.h||undefined,sentado:seated,vel:1.15,reduce:opts.reduce});}
       }
-      if (home && nivel === 0) roster.extraPeople.forEach((p, i) => personAt(p, null, i + roster.stations.length));
-      if (st.type === 'datacenter') for (const p of S.staff.filter(p => p.dept === 'infra' && !ids.has(p.id)).slice(0, 4)) entra('t' + p.id, () => pessoa(R, ROLES[p.role].c, p.look, p.role, { capacete: 1, v: hash(p.id) % 12 }), 't', p.id);
+      for(const [i,station] of roster.stations.entries()){
+        if(station.siteId!==siteId||station.floor!==nivel)continue;const seat=seats.get(station.moduleId);if(!seat)continue;
+        station.agents.forEach((a,lane)=>entra(a.id,()=>agente(R,AGENT_ROLES[a.role].c),'a',a.id,{kind:'agent',id:a.id},{station:seat,lane,ordem:i*2+lane}));
+      }
     }
     for (const [id, w] of walkers) if (!ids.has(id)) { tira(w); walkers.delete(id); }
     // manifestantes do lado de fora, se houver protesto na região (refeitos só quando o protesto muda)
@@ -342,21 +345,6 @@ export function createWorld(el, getS, opts) {
       for (const p of pr) { const k = Math.min(16, 4 + Math.round(p.size / 25)); for (let i = 0; i < k && n < pos.length; i++, n++) { const cz = i % 3 === 0, g = pessoa(R, [0xc8553a, 0x4d9a62, 0x4470c8, 0xd2a93f][n % 4], [n % 6, (n * 3) % 6, n % 5], '', { v: n * 7 % 12, roupa: ['camiseta', 'jaqueta', 'listrada', 'moletom'][(n * 3 + (n >> 2)) % 4], frio: st.region === 'no' ? 1 : 0, cartaz: cz ? 1 : 0 }); g.position.set(pos[n][0], -.045, pos[n][1]); g.rotation.y = Math.PI + (Math.random() - .5) * .5 + Math.max(-.5, Math.min(.5, pos[n][0] * .05)); root.add(g); crowd.push({ g, cz, lbl: cz ? lbl(SIGNS[p.g][n % 2], 'sign') : null }); } }
     }
     if (novo) sombrear();
-  }
-  /** Como chegar a um assento: p = onde se para em pé, q = ponto entre o assento e a saída em que o corpo sobe ou desce */
-  function acesso(a) {
-    if (a.ac) return a.ac; if(a.pose==='reuniao'){const m=meetingAccess(nav,a);if(m)return a.ac=m;} const fx = Math.sin(a.ry), fz = Math.cos(a.ry), macio = a.pose === 'relaxa', k = macio ? .38 : a.pose === 'bebe' ? -.3 : .14, q = [a.p.x + fx * k, a.p.z + fz * k]; let m = null, mn = 1e9;
-    for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) { const x = a.p.x + i * .25, z = a.p.z + j * .25, n = nav.i(x, z); if (n < 0 || nav.c[n] === 90) continue; const c = nav.centro(n), f = (c[0] - a.p.x) * fx + (c[1] - a.p.z) * fz, d = Math.hypot(c[0] - q[0], c[1] - q[1]), v = d + (nav.c[n] > 1 ? .12 : 0) + (macio ? (f < .25 ? 1.5 : 0) : f > .3 ? 1.5 : f < -.55 ? .25 : 0); if (v < mn) { mn = v; m = c; } }
-    return a.ac = { p: m || nav.perto(a.p.x, a.p.z), q };
-  }
-  function decidir(w, p, S, st) { // próxima ação a partir do estado real da simulação: [x, z, pose, assento?]
-    const vago = l => { const u = new Set([...walkers.values()].filter(q => q !== w).map(q => q.lugar)); return l.filter(a => !u.has(a) && (a.pose!=='reuniao'||(meetingAccess(nav,a)&&routeClear(nav,antes?acesso(antes).p:[w.g.position.x,w.g.position.z],acesso(a).p)))); }, vai = a => { w.lugar = a; return [a.p.x, a.p.z, a.pose, 1]; }, em = (x, z, pose) => [...lugarLivre(x, z, w), pose], antes = w.lugar; w.lugar = null; w.olha = null;
-    if (w.kind === 't') { const racks = [...new Set(st.servers.filter(v => v.state === 'falha').map(v => v.mod))], n = [...walkers.values()].filter(q => q.kind === 't').indexOf(w), bad = racks[n] ? modG.get(racks[n]) : null, noc = !bad && n < 1 ? vago(assentos.desk.filter(a => ![...walkers.values()].some(q => q.kind === 'p' && q.mesa === a))) : []; if (noc.length) return vai(noc.includes(antes) ? antes : noc[0]); const g = bad || [...modG.values()][Math.floor(Math.random() * modG.size)]; if (!g) return null; const [, h] = dims(g.userData.mod.t, 0), f = V(0, 0, h / 2 + .4).applyMatrix4(g.matrixWorld); w.olha = bad ? g.position : Math.random() < .5 ? g.position : null; return em(f.x, f.z, bad ? 'conserta' : 'parado'); }
-    if (p.off || S.strike) return em((w.h % 7 - 3) * .7, H / 2 - .6, S.strike ? 'protesta' : 'parado');
-    const hour=((timeAt(S)-S.start)/36e5)%24, coffee=hour>=10+w.h%2&&hour<12+w.h%2,breakTime=hour>=15+w.h%2&&hour<17+w.h%2;
-    if(p.energy<35||coffee||breakTime){const l=vago(assentos.rest),preferred=l.filter(a=>coffee?a.pose==='bebe':a.pose==='relaxa'),choices=preferred.length?preferred:l;if(choices.length)return vai(choices.includes(antes)?antes:choices[w.h%choices.length]);}
-    const task = S.tasks.find(x => x.id === p.task); if ((task && (task.st === 0 || task.st === 3)) || (!task&&['gestao','comercial','pesquisa'].includes(p.dept)&&departmentActivity(S,p)&&hour>=9&&hour<11)) { const l = vago(assentos.meet); if (l.length) return vai(l.includes(antes) ? antes : l[w.h % l.length]); }
-    if (w.mesa) return vai(w.mesa); const l = assentos.desk; if (l.length) { const a = l[w.ordem % l.length]; w.olha = a.p; return em(a.p.x + (w.h % 2 ? .8 : -.8), a.p.z + .5, 'observa'); } return em((w.h % Math.max(1, W - 3)) + 1.5 - W / 2, ((w.h >> 3) % Math.max(1, H - 3)) + 1.5 - H / 2, 'parado');
   }
   const vira = (g, alvo, dt, k = 8) => { let d = alvo - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * Math.min(1, dt * k); };
   function updateActors(dt, t) {
@@ -370,35 +358,14 @@ export function createWorld(el, getS, opts) {
         if (!w.lbl && (busy || err)) w.lbl = lbl('', 'bub'); if (w.lbl) { const tx = err ? '⚠ sem modelo' : task ? `${ST[task.st] === 'plano' ? 'planejando' : ST[task.st] === 'fazer' ? 'implementando' : ST[task.st] === 'testar' ? 'testando' : 'revisando'}…` : ''; if (w.lbl.textContent !== tx) w.lbl.textContent = tx; w.lbl.style.display = (busy || err) && opts.bubbles ? '' : 'none'; project(w.lbl, v2.copy(w.g.position).setY(w.g.position.y + .42)); }
         continue;
       }
-      const p = S.staff.find(x => x.id === w.id); if (!p) continue; w.t -= dt; const g = w.g, P0 = g.position;
-      if (w.t <= 0 && !w.path.length && !w.trans) {
-        const de = w.sentado && w.lugar, r = decidir(w, p, S, st); if (r) { const a = r[3] && w.lugar?.h > .1 ? w.lugar : null, fim = a ? acesso(a).p : r; w.fim = [fim[0], fim[1]];
-          if (de !== a && Math.hypot(r[0] - P0.x, r[1] - P0.z) > .12) { const ini = de ? acesso(de).p : [P0.x, P0.z], route=nav.rota(ini[0],ini[1],fim[0],fim[1]); if(route.blocked){w.path=[];w.entra=null;w.lugar=de||null;w.fim=null;w.st=de?.pose||'parado';w.t=2+Math.random()*2;continue;} w.path = route.pts; w.entra = a; if (de) w.trans = { tipo: 'levantar', de: [P0.x, P0.z], q: acesso(de).q, para: ini, h: de.h, t: 0, d: 1.5 }; w.sentado = false; } w.st = r[2]; } w.t = 4 + Math.random() * 6;
+      if(w.kind==='p'){
+        const r=S.visualRoutines?.[w.id];if(!r||r.phase==='transfer')continue;const a=[...assentos.desk,...assentos.rest,...assentos.meet].find(q=>q.key===r.seat),seated=r.phase==='seated',moving=r.phase==='walk'||r.phase==='arrive';
+        w.g.position.set(r.pos[0],0,r.pos[1]);vira(w.g,r.angle,dt,8);w.sentado=seated;w.lugar=seated?a:null;w.path=moving?r.path:[];w.trans=r.phase==='sit'||r.phase==='rise'?r:null;w.st=seated?r.pose:moving?'andar':w.trans?'inclina':r.pose==='conserta'?'conserta':'parado';
+        if(w.aceno>0){w.aceno-=dt;w.st='acena';}
+        const inf=a&&stageByScreen.get(a.posto||a.grupo),action=seated&&w.st==='digita'&&inf?.stage&&!opts.reduce?desktopFrame(inf.stage,desktopGroup(hash(a.m.id)),R.desktop.elapsed):null;
+        animar(w.g,w.st,t,dt,{vel:moving?1.15*(opts.reduce ? .8 : desktopAnimationRate(opts.simulationSpeed)):0,quadril:a?.h||undefined,sentado:seated,desktopAction:action,reduce:opts.reduce});sombra(w.g.position,seated?.8:.66);continue;
       }
-      if (w.trans) { // sentar e levantar: passa por um ponto em pé junto ao assento, para as pernas não cruzarem o móvel
-        const T = w.trans, sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, vai = (a, b, k) => { P0.x = a[0] + (b[0] - a[0]) * k; P0.z = a[1] + (b[1] - a[1]) * k; }; T.t = Math.min(1, T.t + dt / T.d);
-        if (T.tipo === 'levantar') {
-          if (T.t < .52) { vai(T.de, T.q, sm((T.t - .1) / .36)); animar(g, T.t < .2 ? 'inclina' : 'parado', t, dt, { quadril: T.h }); }
-          else { vai(T.q, T.para, sm((T.t - .52) / .48)); if (Math.hypot(T.para[0] - T.q[0], T.para[1] - T.q[1]) > .1) vira(g, Math.atan2(T.para[0] - T.q[0], T.para[1] - T.q[1]), dt, 7); animar(g, 'andar', t, dt, { vel: .55 }); }
-        } else if (T.t < .5) { vai(T.de, T.q, sm(T.t / .5)); vira(g, T.t < .2 ? Math.atan2(T.q[0] - T.de[0], T.q[1] - T.de[1]) : T.ry, dt, 7); animar(g, 'andar', t, dt, { vel: .55 }); }
-        else { vai(T.q, T.para, sm((T.t - .5) / .4)); vira(g, T.ry, dt, 9); animar(g, T.t < .78 ? 'inclina' : w.st, t, dt, { quadril: w.lugar?.h || undefined }); }
-        if (T.t >= 1) { w.trans = null; if (T.tipo === 'sentar') w.sentado = true; else w.v = .4; }
-      } else if (w.path.length) {
-        const [x, z] = w.path[0], dx = x - P0.x, dz = z - P0.z, L = Math.hypot(dx, dz); let falta = L; for (let i = 1; i < w.path.length; i++) falta += Math.hypot(w.path[i][0] - w.path[i - 1][0], w.path[i][1] - w.path[i - 1][1]);
-        const mx = (w.kind === 't' ? 1.6 : 1.2 + (w.h % 5) * .06) * (opts.reduce ? .8 : 1); w.v = Math.min((w.v || 0) + dt * 2.6, mx, Math.sqrt(3.4 * falta) + .12);
-        if (L < (w.path.length > 1 ? .14 : .05)) { w.path.shift(); if (!w.path.length) { w.v = 0; const a = w.entra; if (a) w.trans = { tipo: 'sentar', de: [P0.x, P0.z], q: acesso(a).q, para: [a.p.x, a.p.z], t: 0, d: 1.5, ry: a.ry }; } }
-        else {
-          let dif = Math.atan2(dx, dz) - g.rotation.y; dif = Math.abs(Math.atan2(Math.sin(dif), Math.cos(dif))); vira(g, Math.atan2(dx, dz), dt, 8); let passo = w.v * (dif > 1.2 ? .12 : 1 - dif * .45) * dt, vx = dx / L * Math.min(L, passo), vz = dz / L * Math.min(L, passo);
-          // desvio entre pessoas: cada uma cede para a própria direita, sem entrar em objetos
-          for (const o of walkers.values()) { if (o === w || o.kind === 'a') continue; const ex = P0.x - o.g.position.x, ez = P0.z - o.g.position.z, e = Math.hypot(ex, ez); if (e < .01 || e > .75) continue; const frente = -(ex * dx + ez * dz) / (e * L), q = (.75 - e) * dt * (o.path.length ? 1.5 : 2.1); if (e < .46) { vx += ex / e * q; vz += ez / e * q; } if (frente > .3) { vx += -dz / L * q; vz += dx / L * q; if (e < .5) { vx *= .55; vz *= .55; } } }
-          const c0=nav.custo(P0.x,P0.z),ok=(a,b)=>nav.custo(a,b)<255&&nav.custo(a,b)<=Math.max(6,c0); if (ok(P0.x + vx, P0.z + vz)) { P0.x += vx; P0.z += vz; } else if (ok(P0.x + dx / L * passo, P0.z + dz / L * passo) || (c0 === 90 && nav.custo(P0.x+dx/L*passo,P0.z+dz/L*passo)<255)) { P0.x += dx / L * passo; P0.z += dz / L * passo; } else if (ok(P0.x + vx, P0.z)) P0.x += vx; else if (ok(P0.x, P0.z + vz)) P0.z += vz;
-          w.preso = (w.preso || 0) + (Math.hypot(P0.x - (w.ux ?? 1e9), P0.z - (w.uz ?? 1e9)) < passo * .2 ? dt : -dt); w.preso = Math.max(0, w.preso); w.ux = P0.x; w.uz = P0.z; if (w.preso > 1.4) { w.preso = 0; const f = w.path.at(-1), q = nav.rota(P0.x, P0.z, f[0], f[1]); w.path=q.pts;if(q.blocked){w.lugar=null;w.entra=null;w.fim=null;w.st='parado';w.v=0;} }
-        }
-        animar(g, 'andar', t, dt, { vel: Math.max(.3, w.v || 0) });
-      } else { const a = w.lugar; let pose = w.st; if (a) { P0.x += (a.p.x - P0.x) * Math.min(1, dt * 5); P0.z += (a.p.z - P0.z) * Math.min(1, dt * 5); w.sentado = a.h > .1; vira(g, a.ry, dt, 6); } else if (w.olha) vira(g, Math.atan2(w.olha.x - P0.x, w.olha.z - P0.z), dt, 5); else if (w.st === 'protesta' || p.off) vira(g, 0, dt, 3);
-        if (w.aceno > 0) { w.aceno -= dt; pose = 'acena'; if (!a) vira(g, Math.atan2(camera.position.x - P0.x, camera.position.z - P0.z), dt, 9); } else if (pose === 'parado') { const q = Math.sin(t * .17 + w.h); pose = q > .55 ? 'telefone' : q < -.35 ? 'cruzado' : pose; } const activeScreen=a&&stageByScreen.get(a.posto||a.grupo),action=pose==='digita'&&activeScreen?.stage?desktopFrame(activeScreen.stage,desktopGroup(hash(a.m.id)),R.desktop.elapsed):null;
-        animar(g,pose,t,dt,{quadril:a?.h||undefined,sentado:a?.h>.1,desktopAction:opts.reduce?null:action}); }
-      sombra(g.position, w.lugar && !w.path.length ? .8 : .66);
+
     }
     for(const gate of gates){
       const nearby=[...walkers.values()].some(w=>{if(w.kind==='a')return false;const q=w.g.position.clone().sub(gate.g.position).applyAxisAngle(EIXO_Y,-gate.g.rotation.y);return Math.abs(q.x)<.58&&Math.abs(q.z)<1.25;});
@@ -520,7 +487,7 @@ export function createWorld(el, getS, opts) {
   let nevoeiro = 0, view = 'site', running = true, focus = null, tempo = 0, desl = 0, deslA = 0, noMenu = false, voo = null, sel = null;
   /** Avança a animação em dt segundos e desenha um quadro */
   function passo(dt) {
-    const activeDt = opts.paused ? 0 : dt; tempo += activeDt; if (view === 'globe') { globe.frame(activeDt, tempo); return; }
+    const activeDt = opts.paused ? 0 : dt; tempo += activeDt;const changed=routines.tick(getS(),activeDt*(opts.reduce ? .8 : desktopAnimationRate(opts.simulationSpeed)));if(bloco?.porta)moveElevatorDoor(bloco.porta,routines.portalActive(getS(),siteId,nivel),activeDt);if(changed&&view==='site'&&root)syncActors(); if (view === 'globe') { globe.frame(activeDt, tempo); return; }
     if (Math.abs(deslA - desl) > .3) { desl += (deslA - desl) * (1 - Math.exp(-dt * 7)); enquadrar(); }
     if (voo) { voo.t = Math.min(1, voo.t + dt / voo.d); const k = 1 - Math.pow(1 - voo.t, 4); camera.position.lerpVectors(voo.de, voo.para, k).applyAxisAngle(EIXO_Y, (1 - k) * voo.giro); if (voo.t >= 1) voo = null; }
     if (noMenu && !opts.reduce) camera.position.applyAxisAngle(EIXO_Y, dt * .035);
@@ -559,7 +526,7 @@ export function createWorld(el, getS, opts) {
     deslocar(px, ja) { deslA = px; if (ja) { desl = px; enquadrar(); } }, menu(on) { noMenu = on; ctl.enabled = !on; },
     selecionar(p) { sel = p && (p.kind === 'mod' || p.kind === 'person' || p.kind === 'agent') ? { ...p, t: 0 } : null; if (sel?.kind === 'person') { const w = walkers.get(sel.id); if (w) w.aceno = 2.2; } },
     focusOn(kind, id) { const g = kind === 'mod' ? modG.get(id) : walkers.get(id)?.g; if (g) focus = g.position.clone().setY(0); },
-    setView(v) { if(v==='globe')abandonDelivery(); view = v; labelsEl.style.display = v === 'site' ? '' : 'none'; ctl.enabled = v === 'site'; if (v === 'globe') globe.refresh(); else globe.hide(); }, get view() { return view; },
+    setView(v) { if(v==='globe')abandonDelivery(); view = v; labelsEl.style.display = v === 'site' ? '' : 'none'; ctl.enabled = v === 'site'; if (v === 'globe') globe.refresh(); else {globe.hide();if(root)syncActors();} }, get view() { return view; },
     /** Apoio a testes: quem está com o corpo dentro de um objeto sem estar sentando, sentado ou levantando */
     colisoes() { const r = []; for (const [id, w] of walkers) if (w.kind !== 'a' && !w.trans && !(w.lugar && !w.path.length) && nav.custo(w.g.position.x, w.g.position.z) >= 90) r.push(id); const l = [...walkers.values()].filter(w => w.kind !== 'a'); let pares = 0; for (let i = 0; i < l.length; i++) for (let j = 0; j < i; j++) if (l[i].g.position.distanceTo(l[j].g.position) < .24) pares++; return { dentro: r, pares, andando: l.filter(w => w.path.length).length, sentados: l.filter(w => w.sentado).length, rua: cen.peds.filter(p => cen.calcada.custo(p.g.position.x, p.g.position.z) === 90).length, praca: crowd.filter(c => cen.praca.custo(c.g.position.x, c.g.position.z) === 90).length }; },
     /** Nível em vista: -1, 0, 1.. ou 'f' (prédio inteiro por fora) */

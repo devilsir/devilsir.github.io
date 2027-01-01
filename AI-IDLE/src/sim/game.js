@@ -1,3 +1,4 @@
+import {researchAssignmentBonus} from './routines.js';
 import {calendarDay,operationalNow,migrateCalendar} from './calendar.js';
 import {dailyCivic} from './civic.js';
 // Laço da simulação: relógio separado do FPS, passo de 1 hora, rotinas diárias e mensais.
@@ -25,7 +26,7 @@ on('taskdone', onTaskDone);
 
 // ---------- pesquisa
 export const labLevel = S => { const L = S.sites.filter(s => !s.building).map(s => layout(S, s)); return sum(L, l => l.lab) + sum(L, l => l.holo); };
-export const researchRate = S => (2 + deptPower(S, 'pesquisa', 'pes') * 1.6 + deptPower(S, 'modelos', 'ml') * .3 + labLevel(S) * .6) * (S.specBonus.pesquisa || 1) * (has(S, 'colab') ? 1.15 : 1);
+export const researchRate = S => (2 + deptPower(S, 'pesquisa', 'pes') * 1.6 + deptPower(S, 'modelos', 'ml') * .3 + labLevel(S) * .6) * (S.specBonus.pesquisa || 1) * (has(S, 'colab') ? 1.15 : 1)*(1+researchAssignmentBonus(S));
 export function startResearch(S, id) {
   const T = TECHMAP[id]; if (!T || has(S, id)) return no('Indisponível.'); if (T.req.some(r => !has(S, r))) return no('Conclua os pré-requisitos.'); if ((T.lab || 0) > labLevel(S)) return no(`Requer laboratório nível ${T.lab} (bancadas de pesquisa ou mesas holográficas).`);
   if (S.research.active) return no('Já há uma pesquisa em andamento.'); const c = Math.round(T.cost * inflation(S)); if (!can(S, c)) return no('Caixa insuficiente.');
