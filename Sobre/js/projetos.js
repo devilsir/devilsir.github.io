@@ -32,6 +32,7 @@
       tema: "Jogos",
       fala: "Mundos para explorar, alguns para aprender e outros só para dar medo.",
       itens: [
+        { nome: "AI IDLE: A Era da Inteligência", capa: "ai-idle.jpg", link: site + "AI-IDLE/", texto: "Gerencie uma empresa de IA em 3D, explore datacenters pelo mundo e investigue tecnologia, trabalho, comércio, clima e acontecimentos históricos." },
         { nome: "QuimiCraft", capa: "quimicraft.jpg", link: site + "QuimiCraft/", texto: "Um mundo de blocos em que reações e tabela periódica resolvem as missões." },
         { nome: "Noctis Eclipse", capa: "noctis-eclipse.png", link: site + "Noctis%20Eclipse/", texto: "RPG de fantasia sombria. Crie um vampiro ou lobisomem e desenvolva suas habilidades." },
         { nome: "The Backrooms", capa: "backrooms.jpg", link: site + "BackRooms/", texto: "Terror e sobrevivência em corredores sem fim. Fotografe, grave e administre o pouco que tiver." },

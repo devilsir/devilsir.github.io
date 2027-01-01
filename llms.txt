@@ -49,7 +49,11 @@ Este catálogo contém apenas projetos públicos. Consulte a Central de Projetos
 - [CHAT CHAOS: Survive the Internet](https://devilsir.github.io/CHAT_CHAOS/): Jogo de inglês sobre gírias, abreviações e mensagens da internet.
 - [Roda a Roda — Jogo de palavras](https://devilsir.github.io/rodaaroda/): Treine vocabulário e raciocínio com enigmas de palavras. Gire a roda, descubra letras e use as pistas para encontrar a resposta, individualmente ou em grupo.
 
+- [Atlas Humano](https://devilsir.github.io/Atlas%20Humano/): Explore o corpo humano em 3D com modelos feminino e masculino, camadas anatômicas e órgãos interativos. Acompanhe a digestão, respiração, circulação, excreção, movimento, coordenação nervosa e processos reprodutivos, com animações de fluidos, movimentos e relações entre os sistemas.
+
 ## Jogos, experiências e portfólio
+
+- [AI IDLE: A Era da Inteligência](https://devilsir.github.io/AI-IDLE/): Funde uma empresa de inteligência artificial, contrate especialistas e agentes, desenvolva modelos e construa datacenters em diferentes regiões do planeta. Explore o globo, as cadeias de chips, as rotas comerciais, o trabalho, a energia, a água e o clima. A campanha histórica reúne acontecimentos e lançamentos desde 2022, distinguindo fatos documentados de efeitos econômicos simulados.
 
 - [Chora Timbó — Cena interativa 3D](https://devilsir.github.io/choratimbo/): Experiência de humor em 3D. Interaja com o personagem e descubra suas animações e reações sonoras.
 - [Effects Lab — Modelos, animações e efeitos 3D](https://devilsir.github.io/effects/): Escolha um personagem, mude suas ações e teste efeitos visuais de fogo, gelo, luz e outros elementos. Explore como animações e efeitos se combinam em experiências 3D.

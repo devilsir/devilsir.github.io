@@ -1,0 +1,1 @@
+﻿{ "type": "module", "name": "ai-idle", "version": "1.0.0", "private": true, "description": "AI IDLE: A Era da Inteligencia - simulacao educacional", "scripts": { "start": "node server.mjs", "test": "node tests/run.mjs" } }

@@ -1,0 +1,68 @@
+# AI IDLE: A Era da Inteligência
+
+Simulação educacional de gestão: você funda uma empresa de inteligência artificial e decide o caminho, seja usar modelos de terceiros, montar equipes de agentes, hospedar modelos abertos, treinar modelos próprios, vender produtos e APIs ou construir datacenters pelo mundo.
+
+Tudo é simulado. O jogo não chama APIs pagas, não usa contas reais nem treina redes neurais de verdade, e não consome os limites dos seus planos de IA. Também funciona sem internet.
+
+## Como rodar
+
+Requisito: Node.js 18 ou superior (usado só como servidor de arquivos, sem dependências).
+
+```powershell
+node server.mjs
+```
+
+Depois abra **http://localhost:8417** no navegador (Chrome, Edge ou Firefox com WebGL). O servidor escuta apenas em `127.0.0.1` e serve somente esta pasta.
+
+Testes automáticos da simulação:
+
+```powershell
+node tests/run.mjs
+```
+
+Para acelerar, rode as partes `1/3`, `2/3` e `3/3` em terminais separados (`node tests/run.mjs 1/3`).
+
+## O que há no jogo
+
+| Tela | O que você faz |
+|---|---|
+| Instalação 3D | Escritório ou datacenter vivo, com rua, comércio e vegetação de cada região: pessoas andam, sentam, descansam e se reúnem; agentes holográficos mudam de estado conforme a tarefa; racks esquentam, ventoinhas giram conforme a carga de refrigeração, água circula pelos CDUs, pacotes trafegam pela rede, torres soltam vapor e protestos aparecem do lado de fora. Todos desviam de móveis, mesas e canteiros. Chuva, tempestade, enchente, neve, areia e fumaça mudam a cena. Camadas de calor, energia, rede e água. |
+| Globo | Regiões, instalações, nível dos mananciais, rotas de suprimento, navios e quatro passagens estratégicas (Ormuz, Suez, Panamá e Malaca). Quando uma aperta, o tráfego cai ou desvia. O El Niño ou a La Niña aparece no Pacífico, e os fenômenos em curso, sobre cada região. |
+| Mundo | Quatro portes de datacenter, da borda à hiperescala; exposição geopolítica, proteções e acontecimentos em curso. Aba Clima: El Niño e La Niña com projeção de seis meses, efeito em cada região e riscos da estação. |
+| Empresa | Indicadores, reputação, missões tutoriais e diário. |
+| Trabalho | Encomendas de clientes; fluxo planejar → implementar → testar → revisar; agentes com modelo, ferramentas, RAG, memória e supervisão; limites de rodadas, orçamento e prazo; aprovação humana. |
+| Modelos | Mercado com modelos reais (datas, licenças e parâmetros com fonte) e atributos simulados; contratos de API por nível; planos de aplicativo; calculadora de custo. |
+| Pessoas | Contratação com currículos, departamentos, formação, promoção, satisfação, cansaço e greves. |
+| Hardware | Peças, kits, montagem com regras físicas, servidores, nuvem e o simulador "Cabe?" (memória, quantização, contexto e lote). |
+| Construir | Editor de instalações com módulos de escritório, laboratório, computação (do rack ao salão modular), energia, refrigeração e segurança; contratos de energia; PUE e emissões. Aba Água: manancial da região, racionamento, outorga, fontes, reservatório e WUE. |
+| Laboratório | Dados (licenças, duplicatas, dados pessoais), arquitetura visual, treinamento com curvas de perda, checkpoints, falhas e overfitting, pós-treino, avaliação com contaminação e publicação. |
+| Produtos | Assistentes, tutores, copilotos, voz, visão, mídia, agentes, API própria e aluguel de GPUs, com planos, cotas, filas, latência, viralização e incidentes. |
+| Mercado, Pesquisa, Finanças | Concorrentes, contratos com SLA, modas; árvore de 37 tecnologias; resultado mensal, gráficos, crédito e investidores. |
+| Sociedade e Notícias | Grupos de interesse por região, protestos com causas materiais, respostas e programas; linha do tempo histórica com fonte, tipo (fato, lançamento, projeção, ficção) e efeito simulado. |
+| Saber e Ajustes | Artigos, glossário, conquistas; saves, exportação e importação, som, gráficos e acessibilidade. |
+
+Modalidades: campanha histórica (a partir de dezembro de 2022), modo livre, sandbox (com contrafactuais) e seis desafios. Inclui pausa, quatro velocidades e progresso offline limitado (no máximo 8 h reais, que viram até 7 dias de jogo em ritmo reduzido).
+
+Gráficos: quatro níveis em Ajustes. Baixa e Média usam sombra calculada uma vez por mudança na instalação; Alta e Ultra ligam sombras dinâmicas, reflexo do piso e oclusão ambiente. O jogo reduz o nível sozinho se o FPS cair. O ajuste fino fica em `QUALITY`, em `src/render/world.js`.
+
+Teclado: Espaço pausa, 1 a 4 mudam a velocidade, G alterna o globo, R gira o módulo, Esc fecha e F1 a F7 abrem as seções.
+
+## Estrutura
+
+```
+index.html, server.mjs
+src/data/     catálogos expansíveis: modelos, hardware, regiões, linha do tempo, pessoas, mercado, pesquisa
+src/sim/      simulação pura, sem DOM: núcleo, computação, infraestrutura, trabalho, laboratório, mercado, sociedade, clima, finanças, jogo, saves
+src/render/   Three.js, tudo procedural: world (cena e animação), models3d (módulos), pessoas (NPCs e agentes), cenario (paredes, rua, regiões, mapa de luz), flora (árvores, cercas e capim com vento), lote (geometria em lote), texturas e materiais (PBR), pos (brilho, oclusão, reflexo), paisagem (manancial, captação, entorno e clima), nav (grade de obstáculos e rotas das pessoas), globe
+src/ui/       painéis, componentes, gráficos, glossário, estilos
+src/audio.js  sons sintetizados com Web Audio (nada externo)
+vendor/three/ Three.js r188 (MIT), somente os arquivos usados
+tests/        testes da simulação em Node
+docs/         fórmulas, premissas, fontes e simplificações
+```
+
+O relógio da simulação roda separado do FPS, em passos de 1 hora de jogo. A mesma semente produz a mesma história. Saves ficam no `localStorage`, com versão de formato, migração, cópia de segurança do save anterior e verificação ao importar.
+
+Para expandir o conteúdo, basta acrescentar linhas em `src/data/*.js`: modelos, peças, módulos, regiões, acontecimentos e tecnologias são listas simples.
+
+Veja [docs/FORMULAS.md](docs/FORMULAS.md) e [docs/FONTES.md](docs/FONTES.md).

@@ -1,0 +1,15 @@
+// Ícones de traço único em grade de 24 px, para toda a interface falar a mesma língua visual.
+const T = {
+  empresa: 'M4 20V6l8-3v17M12 9l8 2v9M3 20h18M8 9v.01M8 13v.01M8 17v.01M16 14v.01M16 17v.01',
+  trabalho: 'M4 8h16v11H4zM9 8V5h6v3M4 13h16',
+  ia: 'M12 4v3M12 17v3M4 12h3M17 12h3M7 7h10v10H7zM10.5 10.5h3v3h-3z',
+  infra: 'M4 4h16v6H4zM4 14h16v6H4zM8 7v.01M8 17v.01M12 7h4M12 17h4',
+  mundo: 'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
+  saber: 'M12 6c-2-1.5-5-2-8-1.500v13c3-.5 6 0 8 1.500 2-1.500 5-2 8-1.500v-13c-3-.5-6 0-8 1.500zM12 6v13',
+  ajustes: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
+  pausa: 'M9 6v12M15 6v12', toca: 'M8 5.500l10 6.500-10 6.500z', fechar: 'M6 6l12 12M18 6L6 18', seta: 'M9 6l6 6-6 6', volta: 'M15 6l-6 6 6 6',
+  som: 'M4 10v4h3l5 4V6L7 10zM16 9a4 4 0 010 6M18.500 6.500a8 8 0 010 11', mudo: 'M4 10v4h3l5 4V6L7 10zM16 10l4 4M20 10l-4 4',
+  local: 'M4 11l8-7 8 7M6 9.500V20h12V9.500M10 20v-5h4v5', camadas: 'M12 4l9 5-9 5-9-5zM3 14l9 5 9-5', alvo: 'M12 5v14M5 12h14',
+};
+export function icone(k, n = 20) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); for (const [a, v] of Object.entries({ viewBox: '0 0 24 24', width: n, height: n, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) s.setAttribute(a, v); const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', T[k]); s.appendChild(p); return s; }
+export function logo(c) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 32 32'); s.setAttribute('class', 'logo'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = `<path d="M16 2 29 9v14L16 30 3 23V9zM16 9l-7 3.600v6.800L16 23l7-3.600v-6.800z" fill="${c}" fill-rule="evenodd"/>`; return s; }

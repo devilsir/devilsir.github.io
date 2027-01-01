@@ -1,0 +1,114 @@
+// Pessoas e agentes. Cada pessoa é uma única malha com esqueleto de 11 ossos (um draw call por pessoa).
+// A aparência é sorteada e não tem relação com competência; a roupa segue o ofício.
+import * as THREE from 'three';
+import { Lote } from './lote.js';
+import { P } from './models3d.js';
+
+const PELE = [0xf0c3a0, 0xd8a078, 0xb27850, 0x8a5638, 0x643c26, 0xe6b490], CABELO = [0x1a1412, 0x4a2e1e, 0x8a5828, 0xd0aa62, 0x8f9094, 0x2c1a36], CALCA = [0x2c3a58, 0x35363b, 0x5a4a38, 0x2c4648, 0x1f2028];
+// ossos: pai e posição de repouso (metros; pessoa com ~1,5 m, frente = +z)
+const OSSOS = [[-1, 0, .7, 0], [0, 0, .76, 0], [1, 0, 1.17, 0], [1, .165, 1.1, 0], [3, .185, .86, 0], [1, -.165, 1.1, 0], [5, -.185, .86, 0], [0, .075, .69, 0], [7, .08, .38, 0], [0, -.075, .69, 0], [9, -.08, .38, 0]];
+const O = { quadril: 0, tronco: 1, cabeca: 2, bracoE: 3, antE: 4, bracoD: 5, antD: 6, coxaE: 7, canelaE: 8, coxaD: 9, canelaD: 10 };
+const ROUPA = { pesquisador: 'jaleco', cientista: 'jaleco', tecnico: 'colete', eletrico: 'colete', rede: 'colete', comercial: 'social', financeiro: 'social', juridico: 'social', rh: 'social', relacoes: 'social', dev: 'moletom', mleng: 'moletom', engdados: 'moletom', suporte: 'fone', professor: 'colarinho', fundador: 'blazer' };
+
+const geos = new Map();
+function geometria(cor, look, papel, x) {
+  const ch = [cor, ...look, papel, x.cartaz, x.capacete].join(); if (geos.has(ch)) return geos.get(ch);
+  const k = new Lote(), pele = { c: PELE[look[0] % 6], r: .62 }, cab = { c: CABELO[look[1] % 6], r: .6, l: 'cabelo' }, cal = { c: CALCA[look[2] % 5], r: .92, l: 'roupa' }, tipo = ROUPA[papel] || 'camiseta', c0 = new THREE.Color(cor), top = { c: cor, r: .88, l: 'roupa' };
+  const peca = tipo === 'jaleco' ? { c: 0xeceff2, r: .8, l: 'roupa' } : tipo === 'social' ? { c: [0x2b3346, 0x3b3d44, 0x4a3b34][look[2] % 3], r: .8, l: 'roupa' } : tipo === 'blazer' ? { c: 0x2d3344, r: .75, l: 'roupa' } : tipo === 'colete' ? { c: 0x35465e, r: .9, l: 'roupa' } : top, camisa = tipo === 'social' || tipo === 'colarinho' ? { c: 0xe9ecf0, r: .7, l: 'roupa' } : top, curta = tipo === 'camiseta' || tipo === 'fone', manga = curta ? pele : peca, osso = i => { k.osso = i; };
+  // pernas e sapatos
+  for (const [s, coxa, can] of [[1, O.coxaE, O.canelaE], [-1, O.coxaD, O.canelaD]]) {
+    osso(coxa); k.loft([[.35, .046, .05], [.42, .052, .057], [.55, .06, .068], [.7, .066, .076], [.74, .055, .06]], cal, s * .077, 0, 0, 9);
+    osso(can); k.loft([[.075, .043, .05], [.13, .041, .046], [.27, .047, .054, 0, -.006], [.37, .048, .052], [.41, .04, .044]], cal, s * .08, 0, 0, 9);
+    const sp = look[2] % 2 ? { c: 0xe4e4e2, r: .6 } : { c: 0x24201e, r: .4 }; k.caixa(.084, .02, .185, look[2] % 2 ? P.branco : P.borracha, s * .08, 0, .035, { b: .008 }); k.esf(.05, sp, s * .08, .042, .07, { sx: .86, sy: .82, sz: 1.35, seg: 9 }); k.esf(.048, sp, s * .08, .052, -.012, { sx: .88, sy: 1, sz: 1.05, seg: 8 });
+  }
+  // quadril e tronco
+  osso(O.quadril); k.loft([[.63, .085, .075], [.67, .135, .095], [.74, .14, .098], [.785, .128, .09]], cal, 0, 0, 0, 14); 
+  osso(O.tronco); if (tipo === 'jaleco') k.loft([[.5, .172, .135], [.62, .16, .124], [.76, .142, .106]], peca, 0, 0, -.004, 14, { tampa: false });
+  k.loft([[.715, .15, .11], [.76, .149, .11], [.82, .142, .104], [.9, .147, .105], [1, .16, .108], [1.08, .165, .1], [1.13, .135, .083], [1.165, .062, .058]], peca, 0, 0, 0, 16);
+  if (tipo !== 'moletom' && tipo !== 'camiseta' && tipo !== 'fone') { // abertura frontal: camisa, lapelas e gravata
+    for (const [y, w, z] of [[1.08, .085, .098], [1.02, .075, .106], [.96, .062, .1075], [.9, .05, .105], [.84, .044, .101]]) k.caixa(w, .066, .012, camisa, 0, y - .033, z, { b: .003 }); for (const s of [-1, 1]) k.caixa(.03, .19, .014, { ...peca, k: tipo === 'colarinho' ? .8 : .88 }, s * .053, .94, .107, { rz: s * -.2, rx: -.07, b: .004 });
+    if (tipo === 'social') { k.caixa(.026, .15, .01, top, 0, .92, .115, { b: .003, rx: -.04 }); k.caixa(.032, .028, .018, top, 0, 1.075, .098, { b: .005 }); }
+  }
+  if (tipo === 'moletom') { k.loft([[1.07, .1, .075, 0, -.05], [1.13, .125, .085, 0, -.045], [1.18, .1, .062, 0, -.05]], { ...peca, k: .82 }, 0, 0, 0, 12); k.caixa(.17, .075, .014, { ...peca, k: .82 }, 0, .81, .101, { b: .006 }); for (const s of [-1, 1]) k.cil(.004, .004, .085, P.branco, s * .028, 1.025, .108, 5, { b: 0 }); }
+  if (tipo === 'colete') { const v = { c: 0xff7a1a, r: .7, l: 'roupa', e: .12 }, f = { c: 0xf2f4d0, r: .25, e: .5 }; k.loft([[.74, .157, .117], [.82, .151, .112], [.9, .153, .112], [1, .167, .115], [1.09, .162, .106], [1.13, .125, .084]], v, 0, 0, 0, 16, { tampa: false }); for (const y of [.83, .95]) k.loft([[y, y > .9 ? .1615 : .1535, .1155], [y + .032, y > .9 ? .1665 : .1545, .1175]], f, 0, 0, 0, 16, { tampa: false }); }
+  if (tipo === 'fone' || tipo === 'colete' || tipo === 'jaleco') { k.caixa(.05, .066, .006, P.branco, .065, .915, .118, { b: .002 }); k.quad(.036, .022, top, .065, .955, .1225); }
+  k.loft([[1.13, .05, .05], [1.22, .045, .047]], pele, 0, 0, 0, 10);
+  // braços e mãos
+  for (const [s, br, an] of [[1, O.bracoE, O.antE], [-1, O.bracoD, O.antD]]) {
+    osso(br); k.esf(.05, tipo === 'colete' ? { c: 0xff7a1a, r: .7, l: 'roupa', e: .12 } : peca, s * .16, 1.095, 0, { sy: .95, seg: 11 }); k.loft([[curta ? .985 : .84, .04, .043], [1.03, .044, .049], [1.11, .043, .047]], peca, s * .176, 0, 0, 9); if (curta) k.loft([[.84, .034, .036], [.93, .037, .04], [.99, .038, .041]], pele, s * .18, 0, 0, 8);
+    osso(an); k.loft([[.685, .029, .031], [.72, manga === pele ? .028 : .036, .032], [.81, .037, .04], [.875, .038, .042]], manga, s * .186, 0, 0, 8); k.esf(.033, pele, s * .187, .652, .004, { sx: .72, sy: 1.25, sz: 1.05, seg: 8 }); k.esf(.012, pele, s * .176, .664, .034, { sy: 2, seg: 6 });
+    if (s > 0 && look[1] % 2) k.loft([[.695, .035, .037], [.715, .035, .037]], P.preto, s * .186, 0, 0, 10);
+  }
+  // cabeça
+  osso(O.cabeca); k.esf(.132, pele, 0, 1.325, 0, { sx: .92, sy: 1.06, sz: .97, seg: 18, pil: 13 }); k.esf(.075, pele, 0, 1.245, .036, { sx: 1.02, sy: .66, sz: .92, seg: 12 }); k.esf(.017, { ...pele, k: .96 }, 0, 1.306, .13, { sy: 1.15, sz: .95, seg: 7 });
+  for (const s of [-1, 1]) { k.esf(.026, pele, s * .122, 1.318, -.004, { sx: .45, sy: 1.15, seg: 8 }); k.esf(.0185, { c: 0xf2f1ee, r: .25 }, s * .046, 1.336, .1125, { sy: 1.02, sz: .45, seg: 10 }); k.esf(.0135, { c: [0x2a1a10, 0x274a66, 0x35502c][look[1] % 3], r: .12 }, s * .0455, 1.336, .1185, { sy: 1.12, sz: .42, seg: 9 }); k.esf(.0035, { c: 0xffffff, e: 1.2 }, s * .0455 + .005, 1.344, .1255, { seg: 5 }); k.caixa(.042, .0095, .012, cab, s * .046, 1.369, .1165, { rz: s * -.1, b: .003 }); }
+  k.caixa(.038, .007, .01, { c: 0x8a3f38, r: .5 }, 0, 1.257, .1125, { b: .002 }); for (const s of [-1, 1]) k.caixa(.018, .0065, .01, { c: 0x8a3f38, r: .5 }, s * .0245, 1.2605, .1095, { b: .002, rz: s * .6 });
+  const estilo = x.capacete ? 0 : (look[1] * 2 + look[2] + look[0]) % 7;
+  const calota = (t, r = .142, o = {}) => k.esf(r, cab, 0, 1.334, -.008, { sx: .95, sy: 1.06, sz: 1, t1: t, rx: -.36, seg: 18, pil: 8, ruido: .025, ...o });
+  if (estilo === 0) calota(.46); else if (estilo === 1) { calota(.47, .146); k.esf(.075, cab, .035, 1.455, .058, { sx: 1.35, sy: .5, sz: .9, ruido: .1 }); } else if (estilo === 2) { calota(.53, .145); k.esf(.055, cab, 0, 1.455, -.085, { ruido: .06 }); } else if (estilo === 3) { calota(.55, .148); k.loft([[1.1, .085, .035, 0, -.09], [1.18, .118, .055, 0, -.08], [1.32, .134, .085, 0, -.055], [1.4, .11, .09, 0, -.04]], cab, 0, 0, 0, 12); } else if (estilo === 4) k.esf(.178, cab, 0, 1.4, -.035, { sx: 1.02, sy: .92, sz: .95, seg: 16, ruido: .07 }); else if (estilo === 5) { calota(.47, .144); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) k.esf(.026 - i * .003, cab, s * .112, 1.26 - i * .04, -.03, { seg: 7 }); } else calota(.4, .1375, { ruido: 0 });
+  if (look[0] % 3 === 1 && [0, 6, 1].includes(estilo)) k.esf(.079, cab, 0, 1.246, .035, { sx: 1.03, sy: .72, sz: .95, t0: .42, t1: .95, seg: 12 }); // barba
+  if ((look[0] + look[1]) % 3 === 0 || papel === 'professor') { for (const s of [-1, 1]) { k.toro(.029, .0038, P.preto, s * .046, 1.337, .128, { s1: 5, s2: 14 }); k.caixa(.004, .005, .12, P.preto, s * .108, 1.336, .066, { ry: s * .22, b: 0 }); } k.caixa(.03, .005, .004, P.preto, 0, 1.34, .132, { b: 0 }); }
+  if (tipo === 'fone') { k.toro(.148, .0085, P.preto, 0, 1.335, -.005, { arco: Math.PI, s1: 6, s2: 16 }); for (const s of [-1, 1]) k.cil(.036, .036, .03, P.escuro, s * .138, 1.31, -.005, 12, { rz: Math.PI / 2 }); k.tubo([[.142, 1.3, .01], [.125, 1.25, .1], [.05, 1.245, .135]], .005, P.preto); }
+  if (x.capacete) { const m = { c: 0xf2f2ee, r: .3 }; k.esf(.16, m, 0, 1.372, -.005, { t1: .5, sy: .92, sz: 1.06, seg: 18 }); k.cil(.172, .175, .013, m, 0, 1.366, .012, 20); k.caixa(.03, .02, .3, m, 0, 1.5, -.005, { b: .008 }); k.quad(.05, .03, top, 0, 1.43, .162, { rx: -.35 }); }
+  if (x.cartaz) { osso(O.antD); k.caixa(.02, .95, .02, P.madeira, -.187, .1, .03, { b: .003 }); k.caixa(.56, .36, .016, { c: 0xf4eeda, r: .9 }, -.187, -.14, .045, { b: .004 }); for (let i = 0; i < 3; i++) for (const [z, ry] of [[.055, 0], [.035, Math.PI]]) k.quad(.4 - i * .06, .04, { c: [0xb3342b, 0x2b3350, 0x2b3350][i], r: .9 }, -.187, .14 - i * .1, z, { ry }); }
+  const g = k.geometria('op'); g.userData.keep = 1; geos.set(ch, g); return g;
+}
+
+/** Cria uma pessoa. look = [pele, cabelo, estilo] */
+export function pessoa(R, cor, look = [0, 0, 0], papel = '', x = {}) {
+  const g = new THREE.Group(), geo = geometria(cor, look, papel, x), ossos = OSSOS.map(() => new THREE.Bone()); OSSOS.forEach(([p, a, b, c], i) => { const q = p < 0 ? [0, 0, 0] : OSSOS[p].slice(1); ossos[i].position.set(a - q[0], b - q[1], c - q[2]); if (p >= 0) ossos[p].add(ossos[i]); });
+  const m = new THREE.SkinnedMesh(geo, R.op); m.add(ossos[0]); m.updateMatrixWorld(true); m.bind(new THREE.Skeleton(ossos)); m.frustumCulled = false; m.receiveShadow = true; m.raycast = () => {}; g.add(m);
+  const alvo = new THREE.Mesh(CAIXA_PICK, INVIS); alvo.position.y = .75; alvo.visible = false; g.add(alvo);
+  g.userData = { ossos, malha: m, j: new Float32Array(20), a: new Float32Array(20), fase: 0, h: look[0] * 1.7 + look[1] * .9 + look[2] * 2.3 }; g.userData.a[0] = g.userData.j[0] = .7; return g;
+}
+const CAIXA_PICK = new THREE.BoxGeometry(.6, 1.5, .6), INVIS = new THREE.MeshBasicMaterial(); CAIXA_PICK.userData.keep = 1;
+
+// índices da pose: 0 altura do quadril, 1 rx quadril, 2 rx tronco, 3 ry tronco, 4 rx cabeça, 5 ry cabeça,
+// 6 bE.x 7 bE.z 8 aE.x · 9 bD.x 10 bD.z 11 aD.x · 12 cE 13 jE 14 cD 15 jD · 16 rz quadril 17 rz cabeça 18 aE.y 19 aD.y
+const poe = (a, ...v) => { for (let i = 0; i < 20; i++) a[i] = v[i] || 0; };
+/** Anima a pose. estado: andar, acena, telefone, digita, reuniao, relaxa, bebe, observa, conserta, protesta, parado */
+export function animar(g, estado, t, dt, v = {}) {
+  const u = g.userData, a = u.a, s = Math.sin, f = t + u.h * 3, H = v.quadril || .47, resp = s(f * 1.7) * .018, olha = s(f * .37) * s(f * .23 + 1) * .55;
+  if (estado === 'andar') { // passada: apoio e balanço com quadril e ombros em oposição; a amplitude segue a velocidade
+    const vel = v.vel || 1.3, m = Math.min(1, vel / 1.25); const A = Math.max(.14, .52 * m); u.fase += dt * vel * 2.28 / Math.sin(A); const p = u.fase, q = s(p), c = Math.cos(p), jo = x => .1 + Math.pow(Math.max(0, s(x + 1.95)), 1.4) * 1.05 * m;
+    poe(a, .69 - .012 * m + Math.abs(c) * .024 * m, .02 + .05 * m, .03 + .03 * m, q * .15 * m, -.04, -q * .11 * m + olha * .25, q * .52 * m, .08, -.3 - Math.max(0, -q) * .45 * m, -q * .52 * m, -.08, -.3 - Math.max(0, q) * .45 * m, -q * A - .05 * m, jo(p), q * A - .05 * m, jo(p + Math.PI), c * .035 * m, -c * .02 * m);
+  } else if (estado === 'digita') {
+    const alonga = s(f * .13) > .955, pensa = !alonga && s(f * .31) > .72, k = pensa || alonga ? 0 : 1;
+    if (alonga) poe(a, H, 0, -.2, 0, -.28, 0, -2.75, .34, -.5, -2.75, -.34, -.5, -1.35, 1.2, -1.35, 1.25, s(f * .9) * .04, 0, .5, -.5);
+    else poe(a, H, 0, .07 + resp, olha * .15, .1, olha * .5, -.5 + s(f * 13) * .02 * k, -.1, -1.05 + s(f * 17) * .05 * k, pensa ? -1.15 : -.5 + s(f * 14 + 1) * .02, pensa ? .12 : .1, pensa ? -2 : -1.05 + s(f * 19 + 2) * .05, -1.5, 1.42, -1.5, 1.5, 0, pensa ? .07 : 0, .22, pensa ? .25 : -.22);
+  } else if (estado === 'acena') { const o = s(t * 9) * .32, st = v.sentado; poe(a, st ? H : .7, 0, -.02, 0, -.08, 0, st ? -.4 : .03, .1, st ? -1 : -.2, -2.55, -.42 + o * .4, -.45, st ? -1.45 : -.02, st ? 1.4 : .03, st ? -1.45 : .03, st ? 1.4 : .03, .03, .06, 0, -o); }
+  else if (estado === 'inclina') poe(a, H + .02, .12, .46, 0, -.22, 0, -.5, .1, -.55, -.5, -.1, -.55, -1.42, 1.62, -1.42, 1.62); // leva o tronco à frente antes de levantar
+  else if (estado === 'telefone') poe(a, .7, 0, .06 + resp, olha * .2, .3, s(f * .4) * .12, -.02, .1, -.25, -.62, .1, -1.72 + s(f * 3) * .02, -.02, .03, .06, .14, .035, 0, 0, -.5);
+  else if (estado === 'reuniao') { const fala = s(f * .5) > .25, w = fala ? s(f * 3.1) : 0; poe(a, H, 0, .05 + resp, olha * .3, .02 + (fala ? s(f * 2.3) * .06 : .04), olha, -.45 - (fala ? .25 + w * .18 : 0), .12, -1.15 + w * .3, -.45, -.1, -1.2, -1.5, 1.45, -1.5, 1.38, 0, 0, .3, -.35); }
+  else if (estado === 'relaxa') poe(a, H, -.12, -.12 + resp, 0, .12, olha * .8, -.3, .14, -.95, -.3, -.14, -.95, -1.42, 1.25, -1.42, 1.1, 0, .06, .4, -.4);
+  else if (estado === 'bebe') { const b = Math.max(0, s(f * .6)); poe(a, H, 0, .04 + resp, .1, -.06 * b, olha * .7, -.35, .12, -1.2, -.75 - b * .45, .05, -1.1 - b * .75, -1.2, 1.25, -1.3, 1.35, 0, 0, .3, .3); }
+  else if (estado === 'observa') poe(a, .7, .02, .1 + resp, olha * .2, .06, olha * .5, -.42, .05, -1.5, -.3 - Math.max(0, s(f * .8)) * .5, -.05, -1.6, -.02, .04, .03, .04, s(f * .5) * .02, .03, .7, -.5);
+  else if (estado === 'conserta') poe(a, .66, .05, .22, s(f * 1.1) * .08, .05, s(f * 1.3) * .15, -1.35 + s(f * 7) * .14, .05, -.65, -1.2 + s(f * 6 + 1) * .2, -.05, -.8 + s(f * 9) * .2, -.22, .32, .1, .15);
+  else if (estado === 'protesta') { const p = s(f * 4); poe(a, .69 + Math.abs(p) * .018, 0, -.04, s(f * 2) * .1, -.1, olha * .6, v.cartaz ? -.5 : -2.6 + p * .3, .2, v.cartaz ? -1.3 : -.35, v.cartaz ? -2.75 + p * .1 : -2.4 + s(f * 4 + 1) * .35, -.12, -.25, -.05, .08, .05, .08, p * .03); }
+  else poe(a, .7, 0, resp, olha * .25, .02, olha, s(f * .9) * .03, .09, -.2, -s(f * .9) * .03, -.09, -.2, -.02, .03, .03, .03, s(f * .5) * .025);
+  if (v.guarda) { a[9] = -1.1; a[10] = .06; a[11] = -1.5; a[19] = .1; } // segurando o guarda-chuva
+  const j = u.j, k = 1 - Math.exp(-dt * (estado === 'andar' ? 18 : 6.5)), B = u.ossos; for (let i = 0; i < 20; i++) j[i] += (a[i] - j[i]) * k;
+  B[0].position.y = j[0]; B[0].rotation.set(j[1], 0, j[16]); B[1].rotation.set(j[2], j[3], 0); B[2].rotation.set(j[4], j[5], j[17]); B[3].rotation.set(j[6], 0, j[7]); B[4].rotation.set(j[8], 0, -j[18]); B[5].rotation.set(j[9], 0, j[10]); B[6].rotation.set(j[11], 0, -j[19]); B[7].rotation.x = j[12]; B[8].rotation.x = j[13]; B[9].rotation.x = j[14]; B[10].rotation.x = j[15];
+}
+
+/** Guarda-chuva preso à mão direita de quem anda na rua */
+export function guardaChuva(R, cor) { const k = new Lote(), g = new THREE.Group(), b = { c: cor, r: .55, l: 'roupa' }; k.cil(.008, .008, .72, P.cromo, -.185, 1.2, .3, 6); k.loft([[1.72, .5, .5], [1.79, .43, .43], [1.86, .28, .28], [1.9, .1, .1], [1.915, .01, .01]], b, -.13, 0, .24, 8, { tampa: false }); k.loft([[1.71, .49, .49], [1.78, .42, .42], [1.85, .27, .27], [1.89, .02, .02]].reverse(), { ...b, k: .6 }, -.13, 0, .24, 8, { tampa: false }); k.malhas(R, g, 0, 2); g.visible = false; return g; }
+
+// ---------- agentes digitais: pequeno robô flutuante, com visor, antenas e anel holográfico
+const comp = {};
+export function agente(R, cor) {
+  const g = new THREE.Group(), c = new THREE.Color(cor);
+  comp[cor] ||= (() => { const k = new Lote(), b = { c: 0xe9edf2, r: .22 }; k.esf(.17, b, 0, 0, 0, { sy: .9, seg: 28, pil: 20 }); k.esf(.135, { c: 0x07090d, r: .08 }, 0, .006, .052, { sx: .96, sy: .74, sz: .98, seg: 26, pil: 16 }); k.toro(.171, .009, { c: cor, r: .3, e: .7 }, 0, -.02, 0, { rx: Math.PI / 2, s2: 30 }); for (const s of [-1, 1]) { k.cil(.05, .05, .035, { c: cor, r: .35 }, s * .17, -.0175, 0, 14, { rz: Math.PI / 2 }); k.cil(.028, .028, .045, P.cromo, s * .175, -.0225, 0, 12, { rz: Math.PI / 2 }); } k.cil(.006, .008, .08, P.cromo, 0, .145, -.02, 6); k.esf(.016, { c: cor, e: 3 }, 0, .235, -.02, { seg: 8 }); k.loft([[-.2, .035, .035], [-.17, .07, .07], [-.14, .085, .085]], P.grafite, 0, 0, 0, 14); const q = k.geometria('op'); q.userData.keep = 1; return q; })();
+  const corpo = new THREE.Mesh(comp[cor], R.op); corpo.raycast = () => {}; const lum = () => new THREE.MeshBasicMaterial({ color: c, transparent: true, toneMapped: false }), olhos = new THREE.Mesh(OLHOS, lum()); olhos.position.z = .1; corpo.add(olhos);
+  const anel = new THREE.Mesh(ANEL, Object.assign(lum(), { opacity: .7 })), anel2 = new THREE.Mesh(ANEL, Object.assign(lum(), { opacity: .4 })); anel.rotation.x = Math.PI / 2; anel2.rotation.x = 1.1; anel2.scale.setScalar(.84);
+  const feixe = new THREE.Mesh(CONE, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { c: { value: c }, f: { value: .2 }, t: { value: 0 } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform vec3 c; uniform float f, t; varying vec2 u; void main(){ float l = .7 + .3 * sin(u.y * 60. - t * 9.); gl_FragColor = vec4(c, f * pow(clamp(u.y, 0., 1.), 1.6) * l); }' })); feixe.position.y = -.62;
+  const alvo = new THREE.Mesh(CAIXA_AG, INVIS); alvo.visible = false; for (const m of [olhos, anel, anel2, feixe]) { m.raycast = () => {}; m.renderOrder = 4; } g.add(corpo, anel, anel2, feixe, alvo); g.userData = { corpo, olhos, anel, anel2, feixe, c }; return g;
+}
+const CAIXA_AG = new THREE.BoxGeometry(.6, .6, .6), ANEL = new THREE.TorusGeometry(.29, .007, 5, 48), CONE = new THREE.CylinderGeometry(.05, .3, .84, 24, 1, true), OLHOS = (() => { const k = new Lote(); for (const s of [-1, 1]) k.esf(.026, { c: 0xffffff }, s * .05, .012, .081, { sy: 1.5, sz: .5, seg: 10 }); return k.geometria('op'); })();
+for (const g of [CAIXA_AG, ANEL, CONE, OLHOS]) g.userData.keep = 1;
+export function animarAgente(g, i, estado, t, dt) {
+  const u = g.userData, oc = estado === 'ocupado', er = estado === 'erro'; u.corpo.rotation.y += ((oc ? Math.sin(t * 1.3 + i) * .35 : Math.sin(t * .4 + i) * .9) - u.corpo.rotation.y) * Math.min(1, dt * 4); u.corpo.rotation.x = oc ? .22 + Math.sin(t * 3 + i) * .05 : er ? .45 : .06; u.corpo.rotation.z = Math.sin(t * .9 + i * 2) * .06;
+  const pisca = Math.sin(t * .8 + i * 1.7) > .985 ? .1 : 1; u.olhos.scale.y += ((oc ? .72 : er ? .3 : 1) * pisca - u.olhos.scale.y) * Math.min(1, dt * 18); if (er) u.olhos.material.color.set(Math.sin(t * 10) > 0 ? 0xff4040 : 0x401010); else u.olhos.material.color.copy(u.c).lerp(BR, oc ? .45 : .15).multiplyScalar(oc ? 1.3 : .75);
+  u.anel.rotation.z += dt * (oc ? 2.4 : .4); u.anel.rotation.y = Math.sin(t * (oc ? 1.7 : .5) + i) * .28; u.anel2.rotation.y += dt * (oc ? 2 : .35); u.anel.material.opacity = oc ? .85 : .3; u.anel2.material.opacity = oc ? .5 : .12; u.feixe.material.uniforms.f.value = oc ? .42 : .1; u.feixe.material.uniforms.t.value = t;
+}
+const BR = new THREE.Color(0xffffff);

@@ -1,0 +1,210 @@
+// Painéis: Produtos, Mercado, Pesquisa, Finanças, Sociedade, Notícias, Mundo, Enciclopédia, Ajustes.
+import { h, g, num, short, usd, pct, tok, kw, kwh, dateStr, params, bar, stat, tag, btn, edu, chart, hbars, RES, tt, toast } from './dom.js';
+import { PRODUCTS } from '../data/market.js';
+import { REGIONS } from '../data/regions.js';
+import { SITE_TYPES } from '../data/hardware.js';
+import { PORTES, PROTECOES, ROTAS, ESTAGIOS, porteDe } from '../data/geo.js';
+import * as Ge from '../sim/geo.js';
+import { estagio, nivel, alvoManancial } from '../sim/agua.js';
+import { oni, fase, riscos, tempPacifico, chuvaPacifico } from '../sim/clima.js';
+import { TELE, TEMPO, NOME_FENOMENO } from '../data/clima.js';
+import { TECH, TECHMAP, BRANCHES } from '../data/research.js';
+import { ENCYCLO, GLOSS } from './glossary.js';
+import { CATS, has, sum, idx, now, day, growth, frontier, trendOn, inflation, envelope } from '../sim/core.js';
+import { getModel, hosting } from '../sim/compute.js';
+import * as Mk from '../sim/market.js';
+import * as F from '../sim/finance.js';
+import * as So from '../sim/society.js';
+import * as I from '../sim/infra.js';
+import { startResearch, cancelResearch, researchRate, labLevel, publishPaper, licenseTech, doMarketing } from '../sim/game.js';
+import { field, inp, sel, modelOpts } from './panelsA.js';
+import * as A from '../audio.js';
+import { save, download, parse, meta, remove } from '../sim/save.js';
+
+// ================================================================ PRODUTOS
+export const produtos = {
+  id: 'produtos', n: 'Produtos', tabs: ['Seus produtos', 'Novo produto'], wide: true,
+  render(G, tab) {
+    const S = G.S;
+    if (tab === 'Novo produto') { const k = field(G, 'np.k', 'chatbot'), P = PRODUCTS[k], opts = modelOpts(S, { host: P.own });
+      return h('div', h('div.choices', Object.entries(PRODUCTS).map(([id, p]) => h('button.choice' + (k === id ? '.on' : ''), { type: 'button', disabled: p.need && !has(S, p.need), onclick: () => { G.form['np.k'] = id; G.rerender(); } }, h('b', p.n), h('small', p.d + (p.need && !has(S, p.need) ? ' (requer pesquisa)' : ''))))),
+        h('div.card.hl', h('h4', P.n), P.size ? h('div.row', tag(`mercado potencial ${short(P.size * growth(S))} pessoas agora`), tag(`~${tok(P.tok)} tokens de saída por usuário/mês`), tag(`latência tolerada ${P.tol} s`), P.trend ? tag(`moda: ${pct(trendOn(S, P.trend))}`, 'i') : null) : null,
+          P.kind !== 'gpu' ? h('div.row', 'Modelo: ', sel(G, 'np.ref', opts[0]?.[0], opts)) : null, h('div.row', 'Nome: ', inp(G, 'np.n', P.n, { type: 'text', w: '220px' })),
+          h('p.muted', 'A equipe precisa construir o produto (aparece em Trabalho). Depois do lançamento, você ajusta preço, planos e capacidade.'), btn('Iniciar projeto', () => { RES(Mk.createProduct(S, k, field(G, 'np.ref', opts[0]?.[0]), field(G, 'np.n', P.n))); G.go('produtos', 'Seus produtos'); }, { cls: 'pri' })));
+    }
+    if (!S.products.length) return h('div.empty', 'Nenhum produto. Crie um em "Novo produto".');
+    return h('div', S.products.map(p => prodCard(G, p)));
+  },
+};
+function prodCard(G, p) {
+  const S = G.S, P = PRODUCTS[p.kind], m = getModel(S, p.ref), u = Mk.totalUsers(p), last = p.hist[p.hist.length - 1];
+  if (p.state === 'obra') return h('div.card', h('h4', p.n, h('span.r', tag('em construção', 'i'))), h('p.muted', 'Acompanhe em Trabalho.'));
+  const tokM = p.tokH * 730, costM = m && !m.own && m.m.pin ? (p.tokH * P.ratio * m.m.pin + p.tokH * m.m.pout) * 730 * idx(S, 'apiPrice') : 0;
+  const pl = (k, n) => h('div.stat', h('small', n), h('div.row', h('label.ck', h('input', { type: 'checkbox', checked: p.plans[k].on, onchange: e => { p.plans[k].on = e.target.checked; G.rerender(); } }), 'ativo')), k !== 'free' ? h('div.row', 'US$ ', h('input', { type: 'number', value: p.plans[k].price, min: 0, style: { width: '64px' }, onchange: e => { p.plans[k].price = Math.max(0, +e.target.value); } }), '/mês') : null, h('div.row', 'cota ', h('input', { type: 'number', value: p.plans[k].quota, min: 0, step: .01, style: { width: '64px' }, onchange: e => { p.plans[k].quota = Math.max(0, +e.target.value); } }), ' mi tok'), h('b', short(p.users[k]) + ' usuários'));
+  return h('div.card' + (p.served < .9 ? '.bad' : ''), h('h4', p.n, h('span.r', p.state === 'pausa' ? tag('fora do ar', 'b') : p.viral ? tag('VIRALIZANDO', 'w') : tag('no ar', 'g'))),
+    P.kind === 'api' ? apiProd(G, p) : P.kind === 'gpu' ? gpuProd(G, p) : [
+      h('div.grid3', stat('Usuários', short(u), p.ent ? `+${short(p.ent)} corporativos` : ''), stat('Receita/dia', usd(last?.[2] || 0)), stat('Satisfação', num(p.sat, 0), `cancelamento ${pct(p.churn, 1)}/dia`), stat('Atendidos', pct(p.served), p.queue > 0 ? `fila ${num(p.queue, 2)} mi tok` : ''), stat(h('span', g('latencia', 'Latência')), `${num(p.lat, 1)} s`, `tolerância ${P.tol} s`), stat('Tokens/mês', tok(tokM), costM ? `≈ ${usd(costM)} de API/mês` : m?.own || m?.p ? 'servidor próprio' : '')),
+      h('div.row', { style: { margin: '6px 0' } }, 'Modelo: ', sel(G, 'pm.' + p.id, p.ref, modelOpts(S, { host: P.own }), { on: () => { RES(Mk.setProduct(S, p.id, { ref: G.form['pm.' + p.id] })); G.rerender(); } }), h('label.ck', tt('Busca documentos e coloca no contexto: mais factualidade, mais tokens de entrada. Não altera os pesos.'), h('input', { type: 'checkbox', checked: p.rag, disabled: !has(S, 'rag'), onchange: e => { RES(Mk.setProduct(S, p.id, { rag: e.target.checked })); } }), 'RAG'), 'Suporte ', sel(G, 'ps.' + p.id, p.support, [[.5, 'mínimo'], [1, 'padrão'], [1.5, 'premium']], { on: () => { p.support = +G.form['ps.' + p.id]; } })),
+      h('div.grid3', pl('free', 'Gratuito'), pl('basic', 'Básico'), pl('pro', 'Profissional')),
+      edu(h('b', 'Margem: '), `cada usuário consome tokens. Com ${m?.m?.pin ? 'API' : 'servidor próprio'}, ${m?.m?.pin ? `1 milhão de tokens de saída custa ${usd(m.m.pout * idx(S, 'apiPrice'), 2)}` : 'o custo é energia, aluguel e depreciação dos servidores'}. Cotas generosas no plano gratuito atraem usuários, mas podem consumir toda a receita.`),
+      p.hist.length > 2 ? chart([{ n: 'Usuários', c: '#7ec8e3', d: p.hist.map(r => [r[0], r[1]]) }, { n: 'Receita/dia', c: '#f2b35d', d: p.hist.map(r => [r[0], r[2]]), fmt: usd }], { sep: true }) : null],
+    h('div.row', { style: { marginTop: '6px' } }, btn('Campanha (US$ 5 mil)', () => { RES(doMarketing(S, 5000, p.id)); }, { cls: 'sm' }), btn('Descontinuar', () => { if (confirm('Descontinuar o produto?')) { RES(Mk.closeProduct(S, p.id)); G.rerender(); } }, { cls: 'sm dng' })));
+}
+function apiProd(G, p) { const S = G.S; return [h('div.grid3', stat('Tokens servidos/h', tok(p.tokH || 0)), stat('Atendimento', pct(p.served || 0)), stat('Receita acumulada', usd(p.rev))), h('div.row', 'Modelo: ', sel(G, 'pm.' + p.id, p.ref, modelOpts(S, { host: true }), { on: () => { RES(Mk.setProduct(S, p.id, { ref: G.form['pm.' + p.id] })); G.rerender(); } })), h('div.row', 'Preço por milhão: entrada US$ ', h('input', { type: 'number', value: p.apiPrice.in, step: .05, style: { width: '70px' }, onchange: e => RES(Mk.setApiPrice(S, p.id, e.target.value, p.apiPrice.out)) }), ' saída US$ ', h('input', { type: 'number', value: p.apiPrice.out, step: .05, style: { width: '70px' }, onchange: e => RES(Mk.setApiPrice(S, p.id, p.apiPrice.in, e.target.value)) })), edu('Desenvolvedores comparam qualidade e preço com o mercado. Sua capacidade de inferência limita quanto você vende: o que não couber vira demanda perdida.')]; }
+function gpuProd(G, p) { const S = G.S; return [h('div.grid3', stat('GPU-horas vendidas/h', num(p.tokH || 0, 1)), stat('Ocupação', pct(p.served || 0)), stat('Receita acumulada', usd(p.rev))), h('div.row', 'Preço por GPU-hora: US$ ', h('input', { type: 'number', value: p.gpuPrice, step: .1, style: { width: '70px' }, onchange: e => { p.gpuPrice = Math.max(.1, +e.target.value); } })), edu('Coloque servidores na função "Aluguel" em Hardware. Preço abaixo do mercado aumenta a ocupação; GPUs paradas continuam custando energia em repouso e depreciação.')]; }
+
+// ================================================================ MERCADO
+export const mercado = {
+  id: 'mercado', n: 'Mercado', tabs: ['Concorrentes', 'Contratos corporativos', 'Tendências'],
+  render(G, tab) {
+    const S = G.S;
+    if (tab === 'Contratos corporativos') return h('div', !has(S, 'corporativo') ? h('div.card.bad', 'Pesquise "Contratos corporativos" para receber propostas com SLA.') : null, edu(g('sla', 'SLA'), ': descumprir disponibilidade ou latência gera desconto na fatura. Clientes podem exigir privacidade dos dados ou segurança física.'),
+      h('h3', 'Propostas'), S.dealOffers.length ? S.dealOffers.map(d => { const p = S.products.find(x => x.id === d.prod); return h('div.card', h('h4', d.cli, h('span.r', `${usd(d.seats * d.price)}/mês`)), h('div.row', tag(p?.n || '?'), tag(`${d.seats} assentos × ${usd(d.price)}`), tag(`SLA ${pct(d.sla, 1)}`, 'w'), tag(`latência ≤ ${d.lat} s`), tag(`${d.months} meses`), d.priv ? tag('privacidade exigida', 'b') : null, d.guard ? tag('segurança física', 'b') : null), btn('Assinar', () => { RES(Mk.signDeal(S, d.id)); G.rerender(); }, { cls: 'pri sm' })); }) : h('div.empty', 'Sem propostas agora.'),
+      h('h3', 'Contratos ativos'), S.deals.length ? h('table.t', h('tr', h('th', 'Cliente'), h('th.n', 'Receita/mês'), h('th.n', 'Falhas de SLA'), h('th.n', 'Até')), S.deals.map(d => h('tr', h('td', d.cli), h('td.n', usd(d.seats * d.price)), h('td.n', d.miss || 0), h('td.n', dateStr(S.start + d.until * 36e5))))) : h('div.empty', 'Nenhum.'));
+    if (tab === 'Tendências') return h('div', h('div.grid3', stat('Adoção de IA (curva simulada)', pct(growth(S))), stat('Exigência média dos clientes', num(frontier(S), 0)), stat('Índice de demanda', '×' + num(idx(S, 'demanda'), 2))),
+      h('h3', 'Modas do momento'), hbars(['chat', 'agentes', 'voz', 'midia', 'educacao', 'pesquisa', 'multimodal'].map(k => [{ chat: 'Assistentes', agentes: 'Agentes', voz: 'Voz', midia: 'Mídia gerada', educacao: 'Educação', pesquisa: 'Pesquisa', multimodal: 'Multimodal' }[k], trendOn(S, k)]), v => pct(v), 1.5),
+      edu('Ondas de popularidade sobem e caem. Produtos alinhados à moda crescem mais rápido, mas a moda passa. Nem toda tecnologia em alta resolve um problema real dos seus clientes.'));
+    return h('div', edu('Concorrentes simulados seguem estratégias diferentes. A qualidade deles acompanha a exigência do mercado. Pequenas empresas especializadas podem vencer em nichos.'),
+      h('table.t', h('tr', h('th', 'Empresa'), h('th', 'Estratégia'), h('th.n', 'Qualidade'), h('th.n', 'Preço'), h('th.n', 'Confiança')), Mk.rivalTable(S).map(r => h('tr', h('td', h('b', { style: { color: r.c } }, r.n), h('div.muted', r.foc.map(k => PRODUCTS[k].n).join(', '))), h('td', r.st), h('td.n', num(r.qual, 0)), h('td.n', '×' + num(r.price, 2)), h('td.n', num(r.trust, 0))))),
+      h('h3', 'Sua posição'), h('div.grid3', stat('Melhor modelo próprio', num(S.stat.bestModel || 0, 0)), stat('Usuários', short(S.stat.users)), stat('Confiança', num(S.rep.trust, 0))));
+  },
+};
+
+// ================================================================ PESQUISA
+export const pesquisa = {
+  id: 'pesquisa', n: 'Pesquisa', tabs: ['Árvore', 'Publicações'], wide: true,
+  render(G, tab) {
+    const S = G.S, a = S.research.active;
+    if (tab === 'Publicações') return h('div', edu('Publicar aumenta a transparência e atrai pesquisadores, mas também ajuda os concorrentes. Licenciar uma tecnologia rende dinheiro agora.'), h('div.row', btn('Publicar artigo', () => { RES(publishPaper(S)); G.rerender(); }, { cls: 'pri' }), h('span.muted', `${S.research.pubs} publicações`)),
+      h('h3', 'Licenciar tecnologias dominadas'), S.research.done.map(id => h('div.row.sp', { style: { padding: '3px 0' } }, TECHMAP[id].n, (S.licensed || []).includes(id) ? tag('licenciada', 'g') : btn(`Licenciar (${usd(TECHMAP[id].cost * 1.4 * inflation(S))})`, () => { RES(licenseTech(S, id)); G.rerender(); }, { cls: 'sm' }))));
+    return h('div', h('div.grid3', stat('Ritmo', `${num(researchRate(S), 1)} pts/dia`), stat('Laboratório', `nível ${labLevel(S)}`), stat('Concluídas', `${S.research.done.length}/${TECH.length}`)),
+      a ? h('div.card.hl', h('h4', TECHMAP[a.id].n, h('span.r', `${num(a.pts, 0)}/${TECHMAP[a.id].pts}`)), bar(a.pts / TECHMAP[a.id].pts), h('p.muted', `≈ ${Math.ceil((TECHMAP[a.id].pts - a.pts) / researchRate(S))} dias · ${a.setback} revés(es)`), btn('Cancelar', () => { RES(cancelResearch(S)); G.rerender(); }, { cls: 'sm dng' })) : h('p', 'Nenhuma pesquisa em andamento. Pesquisadores, engenheiros de ML e bancadas aceleram o ritmo.'),
+      Object.entries(BRANCHES).map(([b, B]) => [h('h3', { style: { color: B.c } }, B.n), h('div.tree', TECH.filter(t => t.b === b).map(t => { const done = has(S, t.id), lock = t.req.some(r => !has(S, r)) || (t.lab || 0) > labLevel(S);
+        return h('div.tech' + (done ? '.done' : lock ? '.lock' : a?.id === t.id ? '.act' : ''), { tabIndex: 0, role: 'button', onclick: () => { G.form.tech = t.id; G.rerender(); } }, h('b', (done ? '✓ ' : '') + t.n), h('small', `${t.pts} pts · ${usd(t.cost * inflation(S))}${t.lab ? ` · lab ${t.lab}` : ''}`), G.form.tech === t.id ? [h('p', { style: { fontSize: '12px', margin: '4px 0' } }, h('b', 'Desbloqueia: '), t.u), h('p.muted', t.e), t.req.length ? h('small', 'Requer: ' + t.req.map(r => TECHMAP[r].n).join(', ')) : null, !done && !lock && !a ? btn('Pesquisar', e => { e.stopPropagation(); RES(startResearch(S, t.id)); G.rerender(); }, { cls: 'pri sm' }) : null] : null); }))]));
+  },
+};
+
+// ================================================================ FINANÇAS
+export const financas = {
+  id: 'financas', n: 'Finanças', tabs: ['Resultado', 'Gráficos', 'Crédito'], wide: true,
+  render(G, tab) {
+    const S = G.S, ms = S.months, last = ms[ms.length - 1], cur = S.month, dt = x => dateStr(S.start + x * 864e5);
+    if (tab === 'Gráficos') { const hs = S.hist; return h('div', h('h3', 'Receitas × gastos por mês'), chart([{ n: 'Receita', c: '#59d39a', d: ms.map(m => [m.d, m.rev]), fmt: usd }, { n: 'Gastos', c: '#ff6b6b', d: ms.map(m => [m.d, m.exp]), fmt: usd }], { xfmt: dt, tall: true }),
+      h('h3', 'Custos de IA'), chart([{ n: 'APIs contratadas', c: '#a99bf5', d: ms.map(m => [m.d, -(m.M.apis || 0)]), fmt: usd }, { n: 'Nuvem', c: '#7ec8e3', d: ms.map(m => [m.d, -(m.M.nuvem || 0)]), fmt: usd }, { n: 'Energia', c: '#f2b35d', d: ms.map(m => [m.d, -(m.M.energia || 0)]), fmt: usd }, { n: 'Dados e pesquisa', c: '#ff9ec7', d: ms.map(m => [m.d, -(m.M.dados || 0) - (m.M.pesquisa || 0)]), fmt: usd }], { xfmt: dt }),
+      h('h3', 'Tokens, energia e água'), chart([{ n: 'Tokens servidos (mi)', c: '#7ec8e3', d: hs.map(r => [r[0], r[4]]) }, { n: 'TI (kW)', c: '#f2b35d', d: hs.map(r => [r[0], r[5]]), fmt: v => kw(v) }, { n: 'Água consumida acumulada (m³)', c: '#59d39a', d: hs.map(r => [r[0], r[8]]) }], { sep: true, xfmt: dt }),
+      h('h3', 'Valor da empresa'), chart([{ n: 'Valor', c: '#f2b35d', d: hs.map(r => [r[0], r[3]]), fmt: usd, fill: 1 }], { xfmt: dt })); }
+    if (tab === 'Crédito') return h('div', edu('Juros mudam com a economia (índice ×', num(idx(S, 'juros'), 2), ') e com a sua confiança pública. Investidores trazem caixa em troca de participação (', g('diluicao', 'diluição'), ').'),
+      h('div.grid3', stat('Taxa oferecida', pct(F.rate(S), 1) + ' a.a.'), stat('Limite de crédito', usd(F.loanLimit(S))), stat('Sua participação', pct(S.equity, 1))),
+      h('div.row', { style: { marginTop: '8px' } }, 'Valor ', inp(G, 'ln.v', 20000, { min: 1000 }), 'Prazo (meses) ', inp(G, 'ln.m', 24, { min: 6, max: 60, w: '60px' }), btn('Contratar empréstimo', () => { RES(F.borrow(S, field(G, 'ln.v', 20000), field(G, 'ln.m', 24))); G.rerender(); }, { cls: 'pri sm' })),
+      S.loans.length ? h('table.t', h('tr', h('th.n', 'Saldo'), h('th.n', 'Taxa'), h('th.n', 'Parcela'), h('th', '')), S.loans.map((l, i) => h('tr', h('td.n', usd(l.left)), h('td.n', pct(l.r, 1)), h('td.n', usd(l.pmt)), h('td', btn('Quitar', () => { RES(F.repay(S, i)); G.rerender(); }, { cls: 'sm' }))))) : null,
+      h('h3', 'Investidores'), h('p', `Valor estimado da empresa: ${usd(S.stat.valuation)}. Uma rodada vende 15% da empresa.`), btn('Buscar rodada de investimento', () => { RES(F.raiseRound(S)); G.rerender(); }, { cls: 'sm' }));
+    const rows = (M) => Object.keys(CATS).filter(k => M[k]).sort((a, b) => M[b] - M[a]).map(k => [CATS[k][0], M[k]]);
+    return h('div', h('div.grid3', stat('Caixa', usd(S.cash)), stat('Ativos (equipamentos)', usd(S.assets), h('span', g('depreciacao', 'deprecia 2%/mês'))), stat('Dívida', usd(sum(S.loans, l => l.left)))),
+      h('h3', 'Mês corrente (até agora)'), hbars(rows(cur), usd), h('h3', 'Mês anterior'), last ? [hbars(rows(last.M), usd), h('div.row.sp', h('b', 'Resultado operacional'), h('b', usd(last.rev - last.exp)))] : h('p.muted', 'Ainda não houve fechamento mensal.'),
+      edu('Custos fixos (aluguel, salários) existem mesmo sem clientes. Custos variáveis (tokens, energia de uso) crescem com a demanda. Compras de hardware são investimento: saem do caixa e viram ativo, que se deprecia.'));
+  },
+};
+
+// ================================================================ SOCIEDADE
+export const sociedade = {
+  id: 'sociedade', n: 'Sociedade', tabs: ['Regiões', 'Programas'],
+  render(G, tab) {
+    const S = G.S;
+    if (tab === 'Programas') return h('div', edu('Programas contínuos custam por dia e mudam a relação com grupos sociais. Responsabilidade é estratégia: melhora contratação, licenças, demanda e confiança.'),
+      [['requal', 'Requalificação profissional', 'Formação para trabalhadores afetados pela automação.'], ['criadores', 'Fundo para criadores', 'Remunera artistas e autores cujos dados são usados.'], ['relatorio', 'Relatório público de transparência', 'Divulga incidentes, uso de dados e impactos.']].map(([k, n, d]) => h('div.card', h('h4', n, h('span.r', S.programs[k] ? tag('ativo', 'g') : tag('inativo'))), h('p', d), btn(S.programs[k] ? 'Encerrar' : `Ativar (${usd(120 * inflation(S))}/dia)`, () => { RES(So.program(S, k, !S.programs[k])); G.rerender(); }, { cls: 'sm' }))),
+      S.decisions.length ? [h('h3', 'Decisões pendentes'), S.decisions.map(d => G.decisionCard(d))] : null);
+    const r = field(G, 'soc.r', S.company.region), soc = S.society[r], Im = So.regionImpact(S, r), R = REGIONS[r];
+    return h('div', h('div.row', 'Região: ', sel(G, 'soc.r', r, Object.entries(REGIONS).map(([k, x]) => [k, x.n + (S.society[k].protests.length ? ' (protesto)' : '')]))),
+      h('div.grid3', stat('Manancial', `${num(nivel(S, r), 0)}%`, `${ESTAGIOS[estagio(S, r)].n.toLowerCase()} · estresse ${pct(R.stress)}`), stat('Água consumida/dia', `${num(Im.water, 2)} m³`), stat('Emissões/dia', `${num(Im.co2, 0)} kg CO₂`), stat('Demanda elétrica', kw(Im.mw * 1000)), stat('Empregos diretos', Im.jobs), stat('Calor reaproveitado', kw(Im.heat))),
+      soc.protests.map(p => h('div.card.bad', h('h4', `Mobilização: ${So.GROUP_INFO[p.g].n}`, h('span.r', `${p.size} pessoas`)), h('p', `Causa: ${p.cause}. ${p.talks ? `${p.talks} rodada(s) de diálogo.` : ''}`))),
+      h('h3', 'Grupos de interesse'), Object.entries(soc.groups).map(([k, x]) => h('div.card', h('h4', So.GROUP_INFO[k].n, h('span.r', num(x.v, 0))), bar(x.v / 100, x.v < 30 ? 'b' : x.v > 65 ? 'g' : ''), h('p.muted', So.GROUP_INFO[k].d), x.why.length ? h('div', { style: { fontSize: '12px' } }, 'Fatores: ', x.why.join(' · ')) : null)),
+      h('h3', 'Respostas possíveis'), edu('Diálogo e publicidade têm efeito curto se nada material muda. Eficiência hídrica, compensação de impactos comprovados, requalificação e revisão de licenças tratam as causas.'),
+      Object.entries(So.RESPONSES).map(([k, x]) => h('div.row.sp', { style: { padding: '4px 0', borderBottom: '1px solid var(--line)' } }, h('div', h('b', x.n), h('div.muted', x.d)), btn(x.cost ? usd(x.cost * inflation(S) * (R.rent * .5 + .5)) : 'Grátis', () => { RES(So.respond(S, r, k)); G.rerender(); }, { cls: 'sm' }))),
+      soc.hist.length > 2 ? [h('h3', 'Histórico de aprovação'), chart(Object.keys(soc.groups).map((k, i) => ({ n: So.GROUP_INFO[k].n, c: ['#f2b35d', '#7ec8e3', '#ff9ec7', '#59d39a', '#a99bf5', '#c5d86d'][i], d: soc.hist.map(r => [r[0], r[i + 1]]) })))] : null);
+  },
+};
+
+// ================================================================ NOTÍCIAS
+export const noticias = {
+  id: 'noticias', n: 'Notícias', tabs: ['Manchetes', 'Índices'],
+  render(G, tab) {
+    const S = G.S;
+    if (tab === 'Índices') { const reg = S.company.region; return h('div', edu('Índices de jogo: 1,00 = normal. São efeitos simulados dos acontecimentos (hipóteses), não medições reais. Choques regionais pesam conforme a exposição de cada região.'), hbars([['Energia (sua região)', idx(S, 'energia', reg)], ['Chips', idx(S, 'chips', reg)], ['Memória', idx(S, 'memoria')], ['Frete', idx(S, 'frete', reg)], ['Juros', idx(S, 'juros')], ['Demanda', idx(S, 'demanda')], ['Preço de APIs', idx(S, 'apiPrice')], ['Prazo de transformadores', idx(S, 'trafo')], ['Salários de especialistas', idx(S, 'talento')]], v => '×' + num(v, 2), 2.2), S.mode === 'sandbox' ? [h('h3', 'Cenários contrafactuais (sandbox)'), h('p.muted', 'Explorações hipotéticas: não são previsões nem fatos.'), h('div.row', Object.entries(So.SCENARIOS).map(([k, x]) => btn(x.t.replace('Contrafactual: ', ''), () => { RES(So.scenario(S, k)); G.rerender(); }, { cls: 'sm' })))] : null); }
+    return h('div', S.news.length ? S.news.map(n => h('div.card', h('h4', h('span.kind.' + n.kind, So.kindName(n.kind)), n.t), h('div.muted', dateStr(S.start + n.h * 36e5), n.date ? ` · data do acontecimento: ${dateStr(Date.parse(n.date))}` : ''), h('p', n.f), n.c && n.c !== n.f ? h('p', h('b', 'Possíveis consequências: '), n.c) : null, n.areas?.length ? h('div.row', n.areas.map(a => tag(a))) : null,
+      n.fx ? h('div.muted', `Efeito simulado no auge: ${Object.entries(n.fx).map(([k, v]) => `${NOME_FX[k] || k} ${efeito(k, v)}`).join(', ')}, por cerca de ${n.dur} dias${n.region ? `, só em ${REGIONS[n.region].n.split(' · ')[0]}` : n.reg && ROTAS[n.reg] ? ', conforme a dependência da rota' : ''}`) : null, n.src ? h('div.src', 'Fonte: ', h('a', { href: n.src, target: '_blank', rel: 'noopener' }, n.src), n.chk === 'imprensa' ? ' (confirmado em cobertura de imprensa; página original inacessível para verificação automática)' : n.chk === 'busca' ? ' (conferido em resumo de busca da própria fonte)' : n.chk === 'geral' ? ' (contexto geral; data aproximada, não verificada diretamente)' : '') : n.kind === 'ficcao' ? h('div.src', 'Cenário fictício do jogo.') : null)) : h('div.empty', 'Nenhuma notícia ainda.'));
+  },
+};
+
+// ================================================================ MUNDO
+export const mundo = {
+  id: 'mundo', n: 'Mundo', tabs: ['Regiões', 'Clima', 'Geopolítica', 'Instalações'],
+  render(G, tab) {
+    const S = G.S;
+    if (tab === 'Clima') return clima(G);
+    if (tab === 'Geopolítica') return geopolitica(G);
+    if (tab === 'Instalações') return h('div', S.sites.map(s => h('div.card', h('h4', s.name, h('span.r', REGIONS[s.region].n)), h('div.row', tag(porteDe(s) ? `Datacenter ${porteDe(s).n.toLowerCase()}` : SITE_TYPES[s.type].n), s.building ? tag(`obra: ${Math.ceil(s.building / 24)} d`, 'w') : tag(kw(s.live.it) + ' TI'), tag(`${s.servers.length} servidores`)), btn('Ver no 3D', () => { G.world.setView('site'); G.world.show(s.id); G.view = 'site'; G.rerender(); }, { cls: 'sm' }))));
+    const r = field(G, 'w.r', S.company.region), R = REGIONS[r];
+    return h('div', h('div.row', btn('Abrir globo', () => { G.setView('globe'); }, { cls: 'sm' + (G.view === 'globe' ? ' pri' : '') }), 'Região: ', sel(G, 'w.r', r, Object.entries(REGIONS).map(([k, x]) => [k, x.n]))),
+      h('div.card.hl', h('h4', R.n), h('p', R.d), h('div.grid3', stat('Clima médio', `${R.temp} °C ±${R.amp}`), stat('Energia', usd(R.kwh * idx(S, 'energia', r), 3) + '/kWh', R.mix), stat('Emissão da rede', `${R.co2} g/kWh`), stat('Manancial', `${num(nivel(S, r), 0)}%`, ESTAGIOS[estagio(S, r)].n.toLowerCase()), stat('Impostos', pct(R.tax)), stat('Terreno', '×' + R.rent), stat('Mão de obra', '×' + R.labor), stat('Latência média', `${R.lat_ms} ms`), stat('Aceitação social', num(Object.values(S.society[r].groups).reduce((a, g) => a + g.v, 0) / 6, 0))),
+        R.ctrl ? h('p', { style: { color: 'var(--warn)' } }, 'Aceleradores de datacenter importados estão sujeitos a licença de exportação (regra simulada inspirada em controles reais).') : null, R.hormuz > 1 ? h('p', { style: { color: 'var(--warn)' } }, 'Alta exposição a perturbações no Golfo (energia, seguros, frete).') : null,
+        h('div.row', btn(`Abrir escritório (${usd(I.newSiteCost(S, 'escritorio', r))})`, () => { const x = RES(I.newSite(S, 'escritorio', r)); if (x.ok) G.rerender(); }, { cls: 'sm' }), null)),
+      h('h3', 'Construir um datacenter aqui'), Object.entries(PORTES).map(([k, p]) => { const mo = Ge.moratoria(S, r, k), ap = S.society[r].groups.comunidade.v, dias = Math.round(p.build * (R.reg || 1) * idx(S, 'obra', r)); return h('div.card', h('h4', p.n, h('span.r', usd(I.newSiteCost(S, 'datacenter', r, k)))), h('p', p.d), h('p.muted', `${p.w}×${p.h} m, até ${p.max} de largura · ${kw(p.grid)} iniciais · ${num(p.agua)} m³ de água por dia · obra de ${dias} dias`), h('div.row', btn('Construir', () => { const x = RES(I.newSite(S, 'datacenter', r, null, k)); if (x.ok) G.rerender(); }, { cls: 'sm pri', disabled: !!mo || ap < p.com }), mo ? tag('moratória em vigor', 'b') : ap < p.com ? tag(`aprovação ${num(ap, 0)}, mínimo ${p.com}`, 'w') : null)); }),
+      edu('Uma instalação mal planejada pode ficar cara: clima quente aumenta a refrigeração, energia suja piora emissões, estresse hídrico gera conflitos, terreno caro pesa no aluguel e regiões remotas aumentam a latência.'));
+  },
+};
+
+/** El Niño e La Niña, influência por região e riscos da estação */
+function clima(G) {
+  const S = G.S, t = now(S), v = oni(S), f = fase(v), M = 30.44 * 864e5, antes = [], depois = []; for (let i = -18; i <= 0; i++) antes.push([t + i * M, oni(S, t + i * M)]); for (let i = 0; i <= 6; i++) depois.push([t + i * M, oni(S, t + i * M)]);
+  const sube = depois[3][1] - v, pico = Math.abs(v) >= Math.max(...antes.slice(-5).concat(depois).map(p => Math.abs(p[1]))) - .1, rumo = pico && f.k ? 'perto do auge, deve enfraquecer nos próximos meses' : Math.abs(sube) < .25 ? 'estável' : Math.abs(depois[3][1]) > Math.abs(v) ? 'ganhando força' : 'perdendo força', meus = [...new Set(S.sites.map(s => s.region))], outros = Object.keys(REGIONS).filter(r => !meus.includes(r)), mes = t + 30 * 864e5;
+  const chuva = r => { const c = chuvaPacifico(S, r) * 15; return Math.abs(c) < 1 ? 'chuva normal' : `manancial ${sinal(c)} pontos`; }, calor = r => { const c = tempPacifico(S, r); return Math.abs(c) < .15 ? 'temperatura normal' : `${sinal(c, 1)} °C`; };
+  return h('div', h('div.card' + (Math.abs(v) >= 1.5 ? '.hl' : ''), h('h4', f.k ? `${f.n} ${f.f}` : 'Pacífico neutro', h('span.r', `${sinal(v, 1)} °C`)), h('p', f.k > 0 ? 'O Pacífico equatorial está mais quente que o normal. Isso muda chuva e calor pelo mundo.' : f.k < 0 ? 'O Pacífico equatorial está mais frio que o normal. Os efeitos costumam ser o contrário dos do El Niño.' : 'Sem El Niño nem La Niña. O tempo segue a estação de cada região.', f.k ? ` ${rumo[0].toUpperCase() + rumo.slice(1)}.` : ''),
+    chart([{ n: 'Até hoje', d: antes, c: '#f0a35e', fmt: x => sinal(x, 1) + ' °C' }, { n: 'Projeção, 6 meses', d: depois, c: '#7fb4ff', fmt: x => sinal(x, 1) + ' °C' }], { label: 'Anomalia de temperatura do Pacífico equatorial', xfmt: x => dateStr(x) }), h('div.row', btn('Ver no globo', () => G.setView('globe'), { cls: 'sm' })),
+    S.mode === 'historico' ? h('p.muted', 'Índice ONI: ', h('a', { href: 'https://cpc.ncep.noaa.gov/products/analysis_monitoring/enso/oni/v6/', target: '_blank', rel: 'noopener' }, 'NOAA'), t > Date.parse('2026-10-31') ? '. Valores a partir de novembro de 2026 são projeção do jogo.' : '. Efeitos por região são simulados.') : h('p.muted', 'Nesta partida, o ciclo é sorteado.')),
+    h('h3', 'Onde você está'), meus.map(r => { const e = S.events.find(e => e.clima && (!e.region || e.region === r) && envelope(S, e) > .05), ri = riscos(S, r, mes).concat(riscos(S, r)).filter((q, i, l) => l.findIndex(x => x.f.id === q.f.id) === i).sort((a, b) => b.p - a.p); return h('div.card' + (e ? '.bad' : ''), h('h4', REGIONS[r].n, e ? h('span.r', TEMPO[e.clima]) : null), h('p', `Pacífico: ${calor(r)}, ${chuva(r)}. Manancial em ${num(nivel(S, r), 0)}%, indo para ${num(alvoManancial(S, r), 0)}%.`), ri.length ? [h('p.muted', 'Risco na estação'), h('div.medidas', ri.flatMap(q => [NOME_FENOMENO[q.f.id], bar(q.p, q.p > .5 ? 'b' : q.p > .25 ? 'w' : 'g')]))] : h('p.muted', 'Nenhum fenômeno típico neste mês ou no próximo.')); }),
+    h('div.card' + (Ge.protecao(S, 'clima') ? '.hl' : ''), h('h4', PROTECOES.clima.n, h('span.r', `${usd(Ge.custoProtecao(S, 'clima'))}/dia`)), h('p', 'Reduz em 70% os reparos após furacões, tufões e enchentes, e encurta os cortes de energia.'), btn(Ge.protecao(S, 'clima') ? 'Encerrar' : 'Contratar', () => { RES(Ge.proteger(S, 'clima')); G.rerender(); }, { cls: 'sm' })),
+    h('h3', 'Outras regiões'), outros.map(r => h('div.row.sp', { style: { padding: '7px 0', borderTop: '1px solid var(--line)' } }, h('div', { style: { flex: 1 } }, REGIONS[r].n, h('div.muted', f.k > 0 ? TELE[r].d[0].toUpperCase() + TELE[r].d.slice(1) : `${calor(r)}, ${chuva(r)}`)), h('span.muted', `água ${num(nivel(S, r), 0)}%`))),
+    edu('El Niño é o aquecimento do Pacífico equatorial; La Niña, o resfriamento. Como o oceano muda os ventos, o mesmo evento seca uma região e alaga outra. Por isso vale espalhar instalações e guardar água antes do pico.'));
+}
+
+/** Rotas, exposição por região, proteções e acontecimentos em curso */
+function geopolitica(G) {
+  const S = G.S, ro = Ge.rotas(S), regs = [...new Set(S.sites.map(s => s.region))], EX = { energia: 'Energia', frete: 'Frete', chips: 'Chips', agua: 'Água', social: 'Social' }, ativos = S.events.filter(e => (e.fx || e.mor) && envelope(S, e) > .05).sort((a, b) => b.d0 - a.d0);
+  return h('div', h('h3', 'Passagens estratégicas'), Object.entries(ROTAS).map(([k, x]) => h('div.card' + (ro[k] > .5 ? '.bad' : ''), h('h4', x.n, h('span.r', ro[k] > .5 ? 'crítica' : ro[k] > .12 ? 'apertada' : 'livre')), bar(ro[k], ro[k] > .5 ? 'b' : ro[k] > .12 ? 'w' : 'g'), h('p.muted', x.d))), h('div.row', btn('Ver no globo', () => G.setView('globe'), { cls: 'sm' })),
+    h('h3', 'Sua exposição'), regs.map(r => { const x = Ge.exposicao(S, r); return h('div.card', h('h4', REGIONS[r].n), h('div.medidas', Object.entries(EX).flatMap(([k, n]) => [n, bar(x[k] / 100, x[k] > 55 ? 'b' : x[k] > 25 ? 'w' : 'g')]))); }), edu('Cada região depende de rotas, energia, água e licenças diferentes. Espalhar instalações reduz o risco de um único choque parar tudo, mas custa mais para operar.'),
+    h('h3', 'Proteções'), Object.entries(PROTECOES).map(([k, p]) => h('div.card' + (Ge.protecao(S, k) ? '.hl' : ''), h('h4', p.n, h('span.r', `${usd(Ge.custoProtecao(S, k))}/dia`)), h('p', p.d), btn(Ge.protecao(S, k) ? 'Encerrar' : 'Contratar', () => { RES(Ge.proteger(S, k)); G.rerender(); }, { cls: 'sm' }))), S.protec?.lic > S.hour ? h('p.muted', `Equipe de conformidade ativa por mais ${Math.ceil((S.protec.lic - S.hour) / 24)} dias.`) : null,
+    h('h3', 'Em curso'), ativos.length ? ativos.slice(0, 10).map(e => h('div.row.sp', { style: { padding: '7px 0', borderTop: '1px solid var(--line)' } }, h('div', { style: { flex: 1 } }, e.t, h('div.muted', Object.entries(e.fx || {}).filter(([k]) => NOME_FX[k]).map(([k, v]) => `${NOME_FX[k]} ${efeito(k, v)}`).join(' · '))), h('span.muted', e.region ? REGIONS[e.region].n.split(' · ')[0] : ROTAS[e.reg]?.n || 'mundo'))) : h('div.empty', 'Nada relevante agora.'));
+}
+export const NOME_FX = { energia: 'energia', chips: 'chips', memoria: 'memória', frete: 'frete', juros: 'juros', demanda: 'demanda', agua: 'preço da água', obra: 'obras', rede: 'conectividade', risco: 'risco de queda de energia', trafo: 'transformadores', talento: 'salários', regul: 'exigência regulatória', apiPrice: 'preço de APIs', tempUp: 'temperatura', oni: 'Pacífico', sol: 'energia solar', ar: 'refrigeração a ar' };
+const sinal = (v, c = 0) => (v < 0 ? '−' : '+') + num(Math.abs(v), c), efeito = (k, v) => k === 'tempUp' || k === 'oni' ? `${sinal(v, v % 1 ? 1 : 0)} °C` : v >= 3 ? `×${num(v, 1)}` : `${sinal((v - 1) * 100)}%`;
+
+// ================================================================ ENCICLOPÉDIA
+export const enciclopedia = {
+  id: 'enciclopedia', n: 'Saber', tabs: ['Artigos', 'Glossário', 'Conquistas'],
+  render(G, tab) {
+    const S = G.S;
+    if (tab === 'Glossário') return h('div', Object.values(GLOSS).sort((a, b) => a.t.localeCompare(b.t)).map(x => h('div.card', h('h4', x.t), h('p', x.d))));
+    if (tab === 'Conquistas') return h('div', G.ACH.map(a => h('div.row', { style: { padding: '5px 0', opacity: S.ach.includes(a.id) ? 1 : .45 } }, h('span.dot', { style: { background: S.ach.includes(a.id) ? 'var(--acc)' : 'var(--line2)' } }), a.n)));
+    return h('div', ENCYCLO.map(e => h('details.card', h('summary', { style: { fontWeight: 600 } }, e.t), h('p', e.b), h('div.edu', h('b', 'Experimente: '), e.exp))), h('p.muted', 'Premissas, fórmulas e fontes completas: docs/ na pasta do jogo.'));
+  },
+};
+
+// ================================================================ AJUSTES
+export const ajustes = {
+  id: 'ajustes', n: 'Ajustes', tabs: ['Jogo', 'Som e imagem', 'Acessibilidade'],
+  render(G, tab) {
+    const S = G.S, o = G.opts, V = A.getVol();
+    if (tab === 'Som e imagem') return h('div', h('h3', 'Som'), h('label.ck', h('input', { type: 'checkbox', checked: V.muted, onchange: e => { A.setMuted(e.target.checked); o.muted = e.target.checked; G.saveOpts(); } }), 'Silenciar tudo'),
+      [['master', 'Volume geral'], ['sfx', 'Efeitos'], ['amb', 'Ambiente (máquinas)'], ['mus', 'Trilha']].map(([k, n]) => h('label.f', n, h('input', { type: 'range', min: 0, max: 1, step: .05, value: V[k], oninput: e => { A.setVolume(k, +e.target.value); o.vol = { ...A.getVol() }; G.saveOpts(); } }))),
+      h('h3', 'Imagem'), h('label.f', 'Qualidade', sel(G, 'q', o.quality, [['baixo', 'Baixa, para computadores modestos'], ['medio', 'Média'], ['alto', 'Alta, com reflexos e sombras dinâmicas'], ['ultra', 'Ultra']], { on: () => { o.quality = G.form.q; G.world.setQuality(o.quality); G.saveOpts(); } })),
+      h('label.ck', h('input', { type: 'checkbox', checked: o.auto, onchange: e => { o.auto = e.target.checked; G.saveOpts(); } }), 'Reduzir sozinho se o jogo ficar lento'), h('label.ck', h('input', { type: 'checkbox', checked: o.bubbles, onchange: e => { o.bubbles = e.target.checked; G.saveOpts(); } }), 'Balões de status dos agentes'), h('p.muted', `${num(G.world.fps, 0)} quadros por segundo agora.`));
+    if (tab === 'Acessibilidade') return h('div', [['reduce', 'Reduzir movimento e animações'], ['contrast', 'Alto contraste'], ['bigtext', 'Texto maior']].map(([k, n]) => h('label.ck', { style: { margin: '6px 0' } }, h('input', { type: 'checkbox', checked: o[k], onchange: e => { o[k] = e.target.checked; G.applyOpts(); G.saveOpts(); } }), n)),
+      h('h3', 'Atalhos de teclado'), h('table.t', [['Espaço', 'Pausar / continuar'], ['1 a 4', 'Velocidade'], ['G', 'Alternar globo e instalação'], ['R', 'Girar módulo (construção)'], ['Esc', 'Fechar painel ou cancelar construção'], ['F1 a F7', 'Abrir as seções'], ['Tab', 'Navegar pelos controles']].map(([a, b]) => h('tr', h('td', h('b', a)), h('td', b)))));
+    const M = meta();
+    return h('div', h('h3', 'Salvar'), h('div.row', btn('Salvar agora', () => { RES(save(S, 'manual') ? { ok: true, msg: 'Jogo salvo.' } : { ok: false, msg: 'Falha ao salvar (armazenamento cheio?).' }); G.rerender(); }, { cls: 'pri sm' }), btn('Exportar arquivo', () => download(S), { cls: 'sm' }), h('label.btn.sm', { style: { cursor: 'pointer' } }, 'Importar arquivo', h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async e => { try { const S2 = parse(await e.target.files[0].text()); G.load(S2); toast('Save importado.', 'bom'); } catch (err) { toast(err.message, 'erro'); } } }))),
+      h('table.t', Object.entries(M).map(([k, m]) => h('tr', h('td', k === 'auto' ? 'Automático' : 'Manual'), h('td', m.name), h('td', dateStr(m.date)), h('td.muted', new Date(m.t).toLocaleString('pt-BR'))))),
+      h('p.muted', 'O jogo salva sozinho a cada minuto e ao fechar a aba. Uma cópia de segurança do save anterior é mantida.'),
+      h('h3', 'Partida'), h('p', `Semente ${S.seed} · modo ${S.mode} · dificuldade ${S.diff.n}`), btn('Voltar ao menu principal', () => { save(S, 'auto'); G.menu(); }, { cls: 'sm' }),
+      h('h3', 'Sobre'), h('p.muted', 'AI IDLE é uma simulação educacional. Preços, notas de modelos, concorrentes, fabricantes e efeitos econômicos são simulados. Datas, licenças e parâmetros de modelos e acontecimentos históricos vêm das fontes citadas. O jogo não usa APIs pagas nem contas reais.'));
+  },
+};

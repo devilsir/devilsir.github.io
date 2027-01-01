@@ -20,7 +20,7 @@
 
 A **Central de Projetos Interativos** é um repositório público criado e mantido por **Lucas Xavier Nardelli** para organizar e disponibilizar experiências digitais voltadas à educação, à experimentação visual, à narrativa e ao entretenimento.
 
-A plataforma funciona como um portal para aplicações independentes, incluindo atividades de Química, Física, Biologia e Língua Inglesa, simulações educacionais, ferramentas para professores e de acessibilidade, RPGs, jogos de ação e terror, memoriais interativos, mundos voxel, visualizadores de modelos e experiências tridimensionais.
+A plataforma funciona como um portal para aplicações independentes, incluindo atividades de Química, Física, Biologia, Língua Inglesa, Língua Portuguesa, História e Geografia, simulações educacionais, ferramentas para professores e de acessibilidade, RPGs, jogos de ação e terror, memoriais interativos, mundos voxel, visualizadores de modelos e experiências tridimensionais.
 
 A maior parte das aplicações é executada diretamente no navegador e publicada por meio do **GitHub Pages**, com interfaces adaptadas para computadores e dispositivos móveis.
 
@@ -43,7 +43,7 @@ O uso de IA varia entre os projetos e **não representa um processo exclusivamen
 
 * Portal centralizado para acesso aos projetos publicados.
 * Aplicações independentes construídas com HTML, CSS, JavaScript e TypeScript.
-* Experiências educacionais de Química, Física, Biologia e Língua Inglesa.
+* Experiências educacionais de Química, Física, Biologia, Língua Inglesa, Língua Portuguesa, História e Geografia.
 * Catálogo com busca e filtros por área e tipo de experiência.
 * Ferramentas de correção de gabaritos e leitura de textos em voz alta.
 * Informações sobre habilidades da BNCC em projetos específicos.
@@ -59,12 +59,13 @@ O uso de IA varia entre os projetos e **não representa um processo exclusivamen
 
 ## Catálogo de projetos
 
-O catálogo da [página inicial](https://devilsir.github.io/) reúne **48 projetos e experiências**: 44 no catálogo geral e 4 de acesso restrito. A relação abaixo segue os títulos e caminhos da página inicial do repositório. Os projetos sinalizados como **Em construção** mantêm o estado informado no portal.
+O catálogo da [página inicial](https://devilsir.github.io/) reúne **49 projetos e experiências**: 45 no catálogo geral e 4 de acesso restrito. A relação abaixo segue os títulos e caminhos da página inicial do repositório. Os projetos sinalizados como **Em construção** mantêm o estado informado no portal.
 
-### Catálogo geral (44)
+### Catálogo geral (45)
 
 | Projeto | Área ou tipo | Descrição | Estado |
 | --- | --- | --- | --- |
+| [**AI IDLE: A Era da Inteligência**](./AI-IDLE/) | Geografia, História e gestão | Simulação de uma empresa de IA, infraestrutura mundial, trabalho, tecnologia e acontecimentos históricos. | Em construção |
 | [**Café Lab**](./animacoes/cafe_lab/) | Química | Simulador de preparo de café, extração, concentração, diluição e titulação. | Listado no catálogo |
 | [**Dentro de uma Gota de Vinho**](./gota-de-vinho/) | Fermentação em 3D | Sete filmes interativos em 3D acompanham as transformações do vinho, hidromel, cachaça, leite fermentado, kombucha, queijo e pão. Pause, avance por capítulos e explore as cenas para observar leveduras, culturas bacterianas e os produtos da fermentação. | Listado no catálogo |
 | [**ESCALA — Do Quark às Galáxias**](./Do-micro-ao-macro/) | Física, química e astronomia | Do quark à teia cósmica, viaje por 22 cenas em 3D. Use a linha do tempo para saltar entre escalas, girar as cenas e comparar ordens de grandeza: do átomo de carbono e do DNA à célula, ao Sistema Solar e às galáxias. | Listado no catálogo |
@@ -123,7 +124,7 @@ Estes projetos aparecem na categoria de acesso restrito do portal. Para respeita
 
 ## Aplicações educacionais
 
-Os projetos educacionais exploram conteúdos de Química, Física, Biologia e Língua Inglesa, além de temas interdisciplinares. O catálogo permite encontrar simulações, laboratórios virtuais, jogos, quizzes e ferramentas docentes por área ou tipo de atividade.
+Os projetos educacionais exploram conteúdos de Química, Física, Biologia, Língua Inglesa, Língua Portuguesa, História e Geografia, além de temas interdisciplinares. O catálogo permite encontrar simulações, laboratórios virtuais, jogos, quizzes e ferramentas docentes por área ou tipo de atividade.
 
 Entre as abordagens estão a visualização tridimensional de fenômenos científicos, a aprendizagem baseada em missões, a resolução de problemas e a contextualização de conteúdos curriculares. Projetos específicos apresentam informações sobre habilidades da BNCC e recursos para acompanhamento docente.
 

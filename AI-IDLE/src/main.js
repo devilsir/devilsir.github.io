@@ -1,0 +1,226 @@
+// Ponto de entrada: menu, HUD, navegação, relógio de simulação (separado do FPS), saves e entrada.
+import { h, fill, num, short, usd, pct, dateStr, tag, btn, toast, RES, initTips, bar, stat } from './ui/dom.js';
+import { icone, logo } from './ui/icones.js';
+import { createWorld } from './render/world.js';
+import { newGame } from './sim/state0.js';
+import { step, offline } from './sim/game.js';
+import { on, now, note } from './sim/core.js';
+import { save, load, meta } from './sim/save.js';
+import * as I from './sim/infra.js';
+import * as So from './sim/society.js';
+import { MISSIONS, ACH } from './sim/missions.js';
+import { REGIONS } from './data/regions.js';
+import { SPECS, DIFFS, GOALS, MODES, CHALLENGES } from './data/market.js';
+import { MODULES } from './data/hardware.js';
+import { ROLES, AGENT_ROLES, SK } from './data/people.js';
+import { painel, modelos, trabalho, pessoas, agentCard, personCard } from './ui/panelsA.js';
+import { hardware, construir, laboratorio } from './ui/panelsB.js';
+import { produtos, mercado, pesquisa, financas, sociedade, noticias, mundo, enciclopedia, ajustes } from './ui/panelsC.js';
+import * as A from './audio.js';
+import { getModel } from './sim/compute.js';
+
+const PANELS = [painel, trabalho, modelos, pessoas, hardware, construir, laboratorio, produtos, mercado, pesquisa, financas, sociedade, noticias, mundo, enciclopedia, ajustes];
+/** Navegação: sete destinos; cada um reúne painéis irmãos, trocados no cabeçalho do painel */
+const GRUPOS = [
+  { id: 'empresa', n: 'Empresa', p: ['painel', 'pessoas', 'financas'] }, { id: 'trabalho', n: 'Trabalho', p: ['trabalho', 'produtos', 'mercado'] }, { id: 'ia', n: 'IA', p: ['modelos', 'laboratorio', 'pesquisa'] },
+  { id: 'infra', n: 'Infra', p: ['construir', 'hardware'] }, { id: 'mundo', n: 'Mundo', p: ['mundo', 'sociedade', 'noticias'] }, { id: 'saber', n: 'Aprender', p: ['enciclopedia'], fim: 1 }, { id: 'ajustes', n: 'Ajustes', p: ['ajustes'] },
+];
+const NOME = { painel: 'Resumo', trabalho: 'Tarefas', mundo: 'Regiões', enciclopedia: 'Aprender' }, grupoDe = id => GRUPOS.find(g => g.p.includes(id)), ultimo = {};
+
+// ---------- opções persistentes
+const OPT_KEY = 'aiidle.opts';
+const opts = Object.assign({ quality: 'medio', auto: true, reduce: matchMedia('(prefers-reduced-motion: reduce)').matches, contrast: false, bigtext: false, bubbles: true, muted: false, vol: null, missionHidden: false }, JSON.parse(localStorage.getItem(OPT_KEY) || '{}'));
+const saveOpts = () => localStorage.setItem(OPT_KEY, JSON.stringify(opts));
+function applyOpts() { document.body.classList.toggle('reduce', !!opts.reduce); document.body.classList.toggle('contrast', !!opts.contrast); document.body.classList.toggle('bigtext', !!opts.bigtext); }
+const marca = c => document.documentElement.style.setProperty('--acc', c);
+applyOpts(); A.initAudio(opts.vol); A.setMuted(opts.muted);
+if (!localStorage.getItem(OPT_KEY)) { const gl = document.createElement('canvas').getContext('webgl2'); const r = gl?.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL || 0x1F01) || ''; if (/GT \d{3}\b|Intel|HD Graphics|llvmpipe|SwiftShader|Mali|Adreno/i.test(r) || (navigator.hardwareConcurrency || 4) <= 4) opts.quality = 'baixo'; }
+
+// ---------- estado global da interface
+let S = null, speed = 0, lastSpeed = 1, acc = 0;
+const SPEEDS = [0, 1, 4, 16, 48]; // horas de jogo por segundo real
+const app = document.getElementById('app');
+const G = { form: {}, opts, saveOpts, applyOpts, view: 'site', panel: null, tab: null, ACH, get S() { return S; } };
+const DEMO = (() => { const d = newGame({ seed: 5, name: 'Demo' }); const st = d.sites[0]; for (const [t, x, y] of [['reuniao', 0, 5], ['cafe', 7, 0], ['sofa', 8, 5], ['estante', 0, 0], ['holo', 4, 5], ['arte', 9, 3]]) if (I.fits(st, t, x, y, 0)) st.mods.push({ id: 'dm' + x + y, t, x, y, r: 0 }); return d; })();
+const world = createWorld(document.getElementById('stage'), () => S || DEMO, { ...opts, get quality() { return opts.quality; }, set quality(v) { opts.quality = v; }, get auto() { return opts.auto; }, get reduce() { return opts.reduce; }, get bubbles() { return opts.bubbles; }, onQuality: q => { toast(`Qualidade gráfica reduzida para "${q}" para manter a fluidez.`, 'info'); saveOpts(); } });
+G.world = world;
+
+// ---------- HUD
+let top, rail, panelEl, bottom, missionEl, inspEl, alertsEl, buildEl, overEl, camadasEl, kp = {}, assin = {};
+const VEL = ['Pausar', '1×', '4×', '16×', '48×'], CAMADAS = [['normal', 'Nenhuma'], ['calor', 'Calor'], ['energia', 'Energia'], ['rede', 'Rede'], ['agua', 'Água']];
+/** Redesenha um trecho só quando a assinatura muda, para não derrubar cliques e animações */
+const seMudou = (k, v, f) => { const s = JSON.stringify(v); if (assin[k] !== s) { assin[k] = s; f(); } };
+function buildHUD() {
+  app.innerHTML = ''; kp = {}; assin = {}; marca(S.company.color);
+  const ind = (k, n, ir, dica) => { const b = h('b', '—'); kp[k] = b; return h('button.kpi', { type: 'button', onclick: () => go(...ir), 'data-t': dica }, h('small', n), b); };
+  top = h('header.top', h('div.brand', logo(S.company.color), h('b', S.company.name)),
+    h('div.kpis', ind('caixa', 'Caixa', ['financas'], 'Dinheiro disponível agora.'), ind('mes', 'Mês', ['financas'], 'Receita menos gastos do último mês fechado.'), ind('usuarios', 'Usuários', ['produtos'], 'Pessoas usando seus produtos.'), ind('confianca', 'Confiança', ['painel'], 'Reputação pública, de 0 a 100. Atrai clientes e protege em crises.')),
+    h('div.clock', { role: 'group', 'aria-label': 'Tempo' }, h('span.date'), h('button.spd.play', { type: 'button', onclick: () => setSpeed(speed ? 0 : lastSpeed) }), ...[1, 2, 3, 4].map(i => h('button.spd', { type: 'button', 'data-s': i, title: `${SPEEDS[i]} hora(s) de jogo por segundo (tecla ${i})`, 'aria-label': `Velocidade ${VEL[i]}`, onclick: () => setSpeed(i) }, VEL[i]))),
+    h('button.iconbtn', { type: 'button', 'data-som': 1, onclick: () => { opts.muted = !opts.muted; A.setMuted(opts.muted); saveOpts(); refreshHUD(); } }));
+  rail = h('nav.rail', { 'aria-label': 'Navegação' }, GRUPOS.map((q, i) => h('button' + (q.fim ? '.fim' : ''), { type: 'button', 'data-g2': q.id, title: `${q.p.map(id => NOME[id] || PANELS.find(x => x.id === id).n).join(' · ')} (F${i + 1})`, onclick: () => toggleGrupo(q) }, icone(q.id, 22), q.n)));
+  panelEl = h('section.panel.closed', { id: 'panel', 'aria-live': 'off', tabIndex: -1 });
+  camadasEl = h('div.pop', { hidden: true });
+  bottom = h('div.bottom', h('button.ticker', { type: 'button', onclick: () => go('noticias'), title: 'Abrir notícias' }),
+    h('div.views', camadasEl, h('button', { type: 'button', 'data-camadas': 1, onclick: () => { camadasEl.hidden = !camadasEl.hidden; } }, icone('camadas', 17), h('span', 'Camadas'))),
+    h('div.views', h('button', { type: 'button', 'data-v': 'site', onclick: () => setView('site') }, icone('local', 17), 'Local'), h('button', { type: 'button', 'data-v': 'globe', onclick: () => setView('globe') }, icone('mundo', 17), 'Globo')));
+  missionEl = h('aside.mission', { hidden: true, 'aria-live': 'polite' }); alertsEl = h('div.alerts'); inspEl = h('aside.insp', { hidden: true }); buildEl = h('div.buildbar', { hidden: true }); overEl = h('div');
+  app.append(top, rail, panelEl, bottom, missionEl, alertsEl, inspEl, buildEl, overEl); refreshHUD();
+}
+function indicador(k, txt, cls = '') { const b = kp[k]; if (b.textContent === txt && b.dataset.c === cls) return; const era = b.textContent; b.textContent = txt; b.dataset.c = cls; b.className = cls; if (era !== '—' && k !== 'caixa') { void b.offsetWidth; b.classList.add('pulso'); } }
+function refreshHUD() {
+  if (!S || !top) return; const M = S.months[S.months.length - 1], prof = M ? M.rev - M.exp : 0;
+  indicador('caixa', usd(S.cash), S.cash < 0 ? 'dn' : ''); indicador('mes', (prof > 0 ? '+' : '') + usd(prof), prof > 0 ? 'up' : prof < 0 ? 'dn' : ''); indicador('usuarios', short(S.stat.users)); indicador('confianca', num(S.rep.trust, 0), S.rep.trust < 35 ? 'dn' : '');
+  seMudou('data', [now(S)], () => fill(top.querySelector('.date'), dateStr(now(S)), h('small', String(S.hour % 24).padStart(2, '0') + 'h')));
+  seMudou('vel', [speed, lastSpeed], () => { const b = top.querySelector('.play'); b.classList.toggle('parado', !speed); fill(b, icone(speed ? 'pausa' : 'toca', 17)); b.title = (speed ? 'Pausar' : 'Continuar') + ' (Espaço)'; b.setAttribute('aria-label', speed ? 'Pausar' : 'Continuar'); top.querySelectorAll('[data-s]').forEach(x => x.classList.toggle('on', +x.dataset.s === (speed || lastSpeed))); });
+  seMudou('som', [opts.muted], () => { const b = top.querySelector('[data-som]'); fill(b, icone(opts.muted ? 'mudo' : 'som', 19)); b.title = opts.muted ? 'Ligar som' : 'Desligar som'; b.setAttribute('aria-label', b.title); });
+  const gr = G.panel && grupoDe(G.panel).id, av = GRUPOS.map(q => q.p.some(id => badge(id)));
+  seMudou('rail', [gr, av], () => rail.querySelectorAll('button').forEach((b, i) => { b.classList.toggle('on', b.dataset.g2 === gr); b.querySelector('.dot')?.remove(); if (av[i]) b.appendChild(h('span.dot')); }));
+  seMudou('vista', [G.view, world.overlay], () => {
+    bottom.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === G.view)); const c = bottom.querySelector('[data-camadas]'), nome = CAMADAS.find(x => x[0] === world.overlay)[1]; c.classList.toggle('on', world.overlay !== 'normal'); c.lastChild.textContent = world.overlay === 'normal' ? 'Camadas' : nome; c.parentNode.hidden = G.view !== 'site';
+    fill(camadasEl, CAMADAS.map(([k, n]) => h('button' + (k === world.overlay ? '.on' : ''), { type: 'button', onclick: () => { world.setOverlay(k); camadasEl.hidden = true; refreshHUD(); if (G.panel === 'construir') renderPanel(true); } }, n)));
+  });
+  const n = S.news[0]; seMudou('noticia', [n?.t], () => fill(bottom.querySelector('.ticker'), n ? h('span.novo', h('b', So.kindName(n.kind)), '  ' + n.t) : ''));
+  const m = MISSIONS[S.missions.cur], some = !m || opts.missionHidden || G.view !== 'site' || (!!G.panel && innerWidth < 1360) || !buildEl.hidden;
+  seMudou('missao', [m?.id, some], () => { missionEl.hidden = some; if (!some) fill(missionEl, h('small', `Próximo passo · ${S.missions.cur + 1} de ${MISSIONS.length}`), h('h4', { 'data-t': m.learn }, m.t), h('p', m.d), btn('Mostrar', () => go(m.go), { cls: 'sm pri' }), h('button.iconbtn.x', { type: 'button', 'aria-label': 'Ocultar missão', title: 'Ocultar', onclick: () => { opts.missionHidden = true; saveOpts(); refreshHUD(); } }, icone('fechar', 15))); });
+  // avisos: uma linha cada, clicáveis por inteiro
+  const al = []; if (S.decisions.length) al.push([S.decisions[0].t, 'painel']); if (S.strike) al.push(['Greve em andamento', 'pessoas', null, 1]);
+  const tired = S.staff.filter(p => p.energy < 25 && !p.off).length; if (tired) al.push([tired === 1 ? 'Uma pessoa está exausta' : `${tired} pessoas exaustas`, 'pessoas', null, 1]);
+  if (S.cash < 0) al.push([`Caixa negativo há ${S.bankrupt} dia(s)`, 'financas', 'Crédito', 1]);
+  for (const st of S.sites) if (st.live.hot || st.live.over || st.live.seco) al.push([`${st.name}: ${st.live.hot ? 'desligada por calor' : st.live.over ? 'potência insuficiente' : 'falta água para as torres'}`, 'construir', st.live.seco && !st.live.hot ? 'Água' : null, 1, st.id]);
+  if (S.tasks.some(t => t.wait)) al.push(['Uma tarefa espera sua decisão', 'trabalho']);
+  const esconde = !inspEl.hidden || !buildEl.hidden || !al.length; alertsEl.hidden = esconde;
+  seMudou('avisos', al, () => fill(alertsEl, al.slice(0, 3).map(([tx, id, aba, ruim, lugar]) => h('button.alerta', { type: 'button', onclick: () => { if (lugar) world.show(lugar); go(id, aba); } }, h('span.dot' + (ruim ? '.b' : '')), tx, icone('seta', 15)))));
+}
+document.addEventListener('pointerdown', e => { if (camadasEl && !camadasEl.hidden && !camadasEl.parentNode.contains(e.target)) camadasEl.hidden = true; });
+const badge = id => ({ trabalho: S.tasks.some(t => t.wait) || (S.offers.length > 0 && !S.tasks.length), pessoas: !!S.strike, painel: S.decisions.length > 0, sociedade: Object.values(S.society).some(r => r.protests.length), hardware: S.stock.length > 0 || S.sites.some(s => s.servers.some(v => v.state === 'falha')) }[id]);
+
+// ---------- painéis
+function toggleGrupo(q) { if (G.panel && grupoDe(G.panel) === q) closePanel(); else go(q.p.find(id => badge(id)) || ultimo[q.id] || q.p[0]); }
+/** Desloca a cena para o centro da área livre ao lado do painel */
+const centralizar = () => { const largo = panelEl.classList.contains('wide'); document.body.classList.toggle('com-painel', !!G.panel); document.body.classList.toggle('com-largo', !!G.panel && largo); world.deslocar(G.panel && innerWidth > 900 ? -(largo ? 712 : 452) / 2 : 0); };
+function go(id, tab) { const P = PANELS.find(p => p.id === id); if (!P) return; const novo = G.panel !== id; if (!G.panel) A.sfx('open'); G.panel = id; ultimo[grupoDe(id).id] = id; G.tab = tab && P.tabs.includes(tab) ? tab : P.tabs.includes(G.tab) && !tab ? G.tab : P.tabs[0]; if (id === 'construir' && G.view !== 'site') setView('site'); renderPanel(true, novo); centralizar(); refreshHUD(); }
+function closePanel() { if (!G.panel) return; G.panel = null; panelEl.classList.add('closed'); A.sfx('close'); world.setBuild(null); buildEl.hidden = true; centralizar(); refreshHUD(); }
+let lastRender = 0;
+function renderPanel(force, entra) {
+  if (!G.panel || !S) return; const P = PANELS.find(p => p.id === G.panel), a = document.activeElement;
+  if (!force && panelEl.contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) return; // não atrapalhar quem está digitando
+  if (!force && (pressing || (panelEl.matches(':hover') && performance.now() - lastHover < 2500) || performance.now() - lastClick < 1200)) return;
+  const body = panelEl.querySelector('.pb'), sc = entra ? 0 : body?.scrollTop || 0, abertos = entra ? [] : [...panelEl.querySelectorAll('details')].map(d => d.open); let content;
+  try { content = P.render(G, G.tab); } catch (e) { console.error(e); content = h('div.card.bad', 'Erro ao desenhar este painel: ' + e.message); }
+  panelEl.className = 'panel' + (P.wide ? ' wide' : '') + (entra ? ' entra' : ''); const irmaos = grupoDe(P.id).p;
+  fill(panelEl, h('div.ph', h('nav', { 'aria-label': 'Seções' }, irmaos.map(id => h('button' + (id === P.id ? '.on' : ''), { type: 'button', 'aria-current': id === P.id ? 'page' : null, onclick: () => { if (id !== G.panel) { A.sfx('click'); go(id); } } }, NOME[id] || PANELS.find(x => x.id === id).n, badge(id) && id !== P.id ? h('span.dot') : null))), h('button.iconbtn', { type: 'button', 'aria-label': 'Fechar painel', title: 'Fechar (Esc)', onclick: closePanel }, icone('fechar', 18))), P.tabs.length > 1 ? h('div.tabs', { role: 'tablist' }, P.tabs.map(t => h('button' + (t === G.tab ? '.on' : ''), { type: 'button', role: 'tab', 'aria-selected': t === G.tab, onclick: () => { G.tab = t; A.sfx('click'); renderPanel(true, true); } }, t))) : null, h('div.pb', content));
+  panelEl.querySelectorAll('details').forEach((d, i) => { if (abertos[i]) d.open = true; }); // a atualização periódica não fecha o que você abriu
+  panelEl.querySelector('.pb').scrollTop = sc; lastRender = performance.now();
+}
+let lastHover = 0, lastClick = 0, pressing = false; document.addEventListener('pointermove', e => { if (panelEl?.contains(e.target)) lastHover = performance.now(); });
+document.addEventListener('pointerdown', e => { if (panelEl?.contains(e.target)) { pressing = true; lastClick = performance.now(); } }, true); document.addEventListener('pointerup', () => { pressing = false; }, true);
+G.rerender = () => { renderPanel(true); refreshHUD(); };
+G.go = go; G.setView = setView;
+G.decisionCard = d => h('div.card.hl', h('h4', d.t, d.ate ? h('span.r', `${Math.max(1, Math.ceil((d.ate - S.hour) / 24))} dias`) : null), h('p', d.x), d.opts.map(([k, n, x]) => h('div.opcao', btn(n, () => { RES(So.decide(S, d.id, k)); G.rerender(); }, { cls: 'sm' }), x ? h('span.muted', x) : null)));
+G.startBuild = t => { world.setBuild(t); buildEl.hidden = false; fill(buildEl, h('b', MODULES[t].n), h('span.muted', `${usd(I.modPrice(S, t, S.sites.find(s => s.id === world.site).region))} · clique no piso`), btn('Girar', () => world.rotateBuild(), { cls: 'sm', title: 'R' }), btn('Concluir', () => { world.setBuild(null); buildEl.hidden = true; G.rerender(); }, { cls: 'sm' })); renderPanel(true); };
+G.menu = () => { speed = 0; S = null; showMenu(); };
+G.load = S2 => startGame(S2);
+
+function setView(v) { if (v === G.view) return; G.view = v; const pal = document.getElementById('stage'); pal.classList.add('troca'); setTimeout(() => { world.setView(G.view); pal.classList.remove('troca'); }, opts.reduce ? 0 : 230); if (v === 'globe') inspect(null); A.sfx('click'); refreshHUD(); }
+function setSpeed(i) { if (i === speed) return; if (i && !speed) acc = 0; speed = i; if (i) lastSpeed = i; refreshHUD(); }
+
+// ---------- inspetor
+function inspect(p) {
+  world.selecionar(p); if (!p || p.kind === 'floor') { inspEl.hidden = true; refreshHUD(); return; }
+  const st = S.sites.find(s => s.id === world.site); let body = null;
+  if (p.kind === 'mod') { const m = st.mods.find(x => x.id === p.id); if (!m) return; const M = MODULES[m.t], L = I.layout(S, st), slot = L.byMod[m.id], sv = st.servers.filter(v => v.mod === m.id);
+    body = [h('h4', M.n, h('button.iconbtn.x', { type: 'button', onclick: () => inspect(null), 'aria-label': 'Fechar' }, icone('fechar', 16))), h('p.muted', M.d), m.wait > 0 ? tag(`aguardando entrega: ${Math.ceil(m.wait / 24)} dias`, 'w') : null,
+      slot ? h('div.row', tag(slot.net ? (slot.fast ? 'rede rápida' : 'rede conectada') : 'sem rede', slot.net ? 'g' : 'b'), M.liquid ? tag(slot.cdu ? 'CDU conectado' : 'sem CDU', slot.cdu ? 'g' : 'b') : null, tag(`${sv.length}/${M.slots} servidores`)) : null,
+      sv.map(v => h('div.row', { style: { fontSize: '12.5px' } }, h('b', v.name), tag(v.state === 'falha' ? 'falha' : v.on ? `${pct(v.util)} uso` : 'desligado', v.state === 'falha' ? 'b' : ''), tag(`${num(v.temp, 0)} °C`, v.temp > 75 ? 'b' : ''), tag(v.role === 'inf' ? getModel(S, v.model)?.n || 'sem modelo' : v.role))),
+      slot && sv.length < M.slots && S.stock.length ? h('div.row', btn(`Instalar ${S.stock[0].name} aqui`, () => { RES(I.install(S, S.stock[0].id, st.id, m.id)); world.rebuild(); inspect(p); }, { cls: 'sm pri' })) : null,
+      h('div.row', { style: { marginTop: '6px' } }, btn('Mover', () => { const t = m.t; world.setBuild(t, m.id); G._move = m.id; buildEl.hidden = false; fill(buildEl, h('b', `Mover ${M.n}`), btn('Girar (R)', () => world.rotateBuild(), { cls: 'sm' }), btn('Cancelar', () => { world.setBuild(null); G._move = null; buildEl.hidden = true; }, { cls: 'sm' })); inspect(null); }, { cls: 'sm' }), btn('Remover', () => { RES(I.removeMod(S, st, m.id)); world.rebuild(); inspect(null); }, { cls: 'sm dng' }))]; }
+  if (p.kind === 'person') { const x = S.staff.find(q => q.id === p.id); if (!x) return; const t = S.tasks.find(q => q.id === x.task); body = [h('h4', x.n, h('button.iconbtn.x', { type: 'button', onclick: () => inspect(null), 'aria-label': 'Fechar' }, icone('fechar', 16))), h('div.row', tag(ROLES[x.role].n, 'v'), tag(x.dept)), h('p.muted', t ? `Trabalhando em: ${t.t}` : x.off ? 'De folga.' : x.energy < 35 ? 'Cansado(a), procurando descanso.' : 'Disponível.'), h('div.grid2', h('div', h('small.muted', 'Energia'), bar(x.energy / 100, x.energy < 30 ? 'b' : 'g')), h('div', h('small.muted', 'Satisfação'), bar(x.mood / 100))), h('div.row', Object.entries(x.sk).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => tag(`${SK[k]} ${Math.round(v)}`))), btn('Abrir em Pessoas', () => go('pessoas'), { cls: 'sm' })]; }
+  if (p.kind === 'agent') { const a = S.agents.find(q => q.id === p.id); if (!a) return; const t = S.tasks.find(q => q.id === a.task); body = [h('h4', a.n, h('button.iconbtn.x', { type: 'button', onclick: () => inspect(null), 'aria-label': 'Fechar' }, icone('fechar', 16))), h('div.row', tag(AGENT_ROLES[a.role].n, 'v'), tag(getModel(S, a.ref)?.n || '—', 'i'), tag(a.st, a.st === 'trabalhando' ? 'g' : a.st === 'sem modelo' ? 'b' : '')), h('p.muted', t ? `Tarefa: ${t.t} · etapa ${['planejar', 'implementar', 'testar', 'revisar'][t.st]}` : 'Sem tarefa.'), h('p', `Acertos ${a.ok}/${a.ok + a.bad} · custo ${usd(a.cost, 2)} · ${a.ok ? usd(a.cost / a.ok, 3) + ' por acerto' : ''}`), btn('Configurar', () => { G.form.agSel = a.id; go('trabalho', 'Agentes'); }, { cls: 'sm' })]; }
+  if (p.kind === 'region') { G.form['w.r'] = p.id; go('mundo'); return; }
+  if (p.kind === 'site') { setView('site'); world.show(p.id); return; }
+  if (!body) return; fill(inspEl, ...body); inspEl.hidden = true; void inspEl.offsetWidth; inspEl.hidden = false; alertsEl.hidden = true; A.sfx('click');
+}
+
+// ---------- entrada no canvas
+const cv = world.renderer.domElement; let down = null;
+cv.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY, e.button]; A.unlock(); });
+cv.addEventListener('pointermove', e => { if (world.build) world.ghostAt(e); });
+cv.addEventListener('pointerup', e => {
+  if (!down || !S) return; const moved = Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5; if (moved || down[2] !== 0) { down = null; return; } down = null;
+  if (world.build) { const g = world.ghostAt(e); if (!g) return; const st = S.sites.find(s => s.id === world.site); const r = G._move ? I.moveMod(S, st, G._move, g.x, g.y, g.r) : I.place(S, st, world.build.t, g.x, g.y, g.r); RES(r); if (r.ok) { world.rebuild(); if (G._move) { G._move = null; world.setBuild(null); buildEl.hidden = true; } else if (!e.shiftKey) { /* continua no modo construção para posicionar outro */ } } else A.sfx('error'); renderPanel(true); return; }
+  inspect(world.pick(e));
+});
+cv.addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('keydown', e => {
+  if (!S || /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) return;
+  if (e.code === 'Space') { e.preventDefault(); setSpeed(speed ? 0 : lastSpeed); }
+  else if (/^Digit[1-4]$/.test(e.code)) setSpeed(+e.code.slice(5));
+  else if (e.key === 'r' || e.key === 'R') world.rotateBuild();
+  else if (e.key === 'g' || e.key === 'G') setView(G.view === 'site' ? 'globe' : 'site');
+  else if (e.key === 'Escape') { if (world.build) { world.setBuild(null); G._move = null; buildEl.hidden = true; renderPanel(true); } else if (!inspEl.hidden) inspect(null); else closePanel(); }
+  else if (/^F[1-7]$/.test(e.key)) { e.preventDefault(); toggleGrupo(GRUPOS[+e.key.slice(1) - 1]); }
+});
+
+// ---------- eventos da simulação → som, mundo, avisos
+on('note', ({ kind, text }) => { if (S && (kind === 'alerta' || kind === 'ruim' || /Missão|Conquista|Pesquisa concluída|lançado|publicado/.test(text))) toast(text, kind, 5200); });
+on('sfx', k => A.sfx(k)); on('pay', () => A.sfx('pay')); on('news', () => A.sfx('news'));
+on('site', id => { if (S && id === world.site) world.rebuild(); }); on('sites', () => {}); on('protest', () => { if (S) world.rebuild(); });
+on('clima', () => { if (S) refreshHUD(); });
+on('mission', () => { opts.missionHidden = false; });
+
+// ---------- relógio
+let last = performance.now(), hudT = 0, panelT = 0, saveT = 0;
+function loop() {
+  requestAnimationFrame(loop); const t = performance.now(), dt = Math.min(250, t - last) / 1000; last = t; if (!S) return;
+  if (speed && !S.over) { acc += dt * SPEEDS[speed]; let n = Math.floor(acc); acc -= n; n = Math.min(n, 48); if (n) { try { step(S, n); } catch (e) { console.error(e); speed = 0; toast('Erro na simulação: ' + e.message, 'erro', 9000); } } }
+  if ((hudT -= dt) <= 0) { hudT = .5; refreshHUD(); const st = S.sites.find(s => s.id === world.site); if (st) A.ambience(st.live.it, Math.min(1, st.live.heat / Math.max(1, st.live.cool)), st.type === 'datacenter'); const cl = world.tempo, fora = world.view === 'site' ? 1 : 0; A.clima(Math.max(cl.chuva, 0) * fora, Math.max(cl.vento, cl.areia) * fora); }
+  if ((panelT -= dt) <= 0) { panelT = speed ? 1 : 2.5; renderPanel(false); }
+  if ((saveT += dt) > 60) { saveT = 0; save(S, 'auto'); }
+  if (S.over && !overEl.hasChildNodes()) gameOver();
+}
+addEventListener('resize', () => { if (S) centralizar(); });
+addEventListener('beforeunload', () => { if (S) save(S, 'auto'); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && S) save(S, 'auto'); });
+
+function gameOver() {
+  speed = 0; const ok = S.over === 'vitoria', C = CHALLENGES.find(c => c.id === S.challenge);
+  fill(overEl, h('div.over', h('div.mbox', { style: { maxWidth: '560px' } }, h('h2', ok ? 'Vitória' : S.over === 'falencia' ? 'A empresa fechou' : 'Desafio não concluído'), h('p', S.over === 'falencia' ? 'O caixa ficou negativo por mais de 45 dias. Reveja custos fixos, preço dos produtos e dependência de APIs caras.' : C ? C.d : ''),
+    h('div.grid3', stat('Dias', Math.floor(S.hour / 24)), stat('Valor', usd(S.stat.valuation)), stat('Usuários', short(S.stat.users))), h('div.row', { style: { marginTop: '12px' } }, S.over !== 'falencia' ? btn('Continuar jogando', () => { S.over = null; S.mode = S.mode === 'desafio' ? 'livre' : S.mode; fill(overEl, ); }, { cls: 'pri' }) : null, btn('Menu principal', () => { fill(overEl, ); G.menu(); })))));
+}
+
+// ---------- início de partida
+function startGame(state, off) {
+  S = state; G.form = {}; G.panel = null; document.body.classList.remove('com-painel', 'com-largo'); world.menu(false); world.deslocar(0); world.setView('site'); G.view = 'site'; world.show(S.sites[0].id); world.frameSite(); buildHUD(); speed = 0;
+  if (off) { const r = offline(S, off); if (r) toast(`Enquanto você esteve fora (${num(r.real, 1)} h, limitado a 8 h): ${r.game / 24 | 0} dia(s) de jogo simulados em ritmo reduzido. Caixa ${r.cash >= 0 ? '+' : ''}${usd(r.cash)}, usuários ${r.users >= 0 ? '+' : ''}${short(r.users)}.`, 'info', 9000); }
+  setTimeout(() => setSpeed(1), 400);
+}
+/** Menu: uma coisa por tela. A cena ao fundo mostra ao vivo a cor, o nome e a região escolhidos */
+function showMenu() {
+  G.view = 'site'; world.setView('site'); app.innerHTML = ''; G.panel = null; document.body.classList.remove('com-painel', 'com-largo'); const caixa = h('div'), M = meta(), slots = Object.entries(M).sort((a, b) => b[1].t - a[1].t);
+  const cfg = { name: 'Aurora IA', founder: '', color: '#f2b35d', region: 'br', spec: 'agentes', diff: 'normal', goal: 'valor', mode: 'historico', challenge: 'enxuta', cash: 200000, allTech: false, startDate: '2024-01-01' };
+  const cena = () => { DEMO.company.color = cfg.color; DEMO.company.name = cfg.name || 'Aurora IA'; DEMO.sites[0].region = cfg.region; marca(cfg.color); world.show(DEMO.sites[0].id); };
+  const tela = (cls, ...k) => { const d = h('div' + cls, ...k); caixaAtual.replaceWith(d); caixaAtual = d; d.closest('.menu')?.scrollTo(0, 0); }; let caixaAtual = caixa;
+  const abrir = k => { A.unlock(); const r = load(k); if (!r) return toast('Save ilegível.', 'erro'); if (r.restored) toast('O save principal estava corrompido; a cópia de segurança foi restaurada.', 'alerta'); startGame(r.S, Date.now() - r.saved); };
+  const comecar = () => { A.unlock(); A.sfx('launch'); const o = { ...cfg }; if (cfg.mode !== 'sandbox') { delete o.cash; delete o.startDate; } startGame(newGame(o)); };
+  const voltar = (f, n = 'Voltar') => h('button.voltar', { type: 'button', onclick: () => { A.sfx('click'); f(); } }, icone('volta', 16), n), item = (n, d, f, cls = '') => h('button' + cls, { type: 'button', onclick: () => { A.sfx('click'); f(); } }, n, d ? h('small', d) : null);
+  const inicio = () => tela('', logo(cfg.color), h('h1', 'AI IDLE'), h('p.sub', 'Funde uma empresa de inteligência artificial e conviva com as escolhas, os custos e as consequências.'),
+    h('div.lista', slots.length ? item('Continuar', `${slots[0][1].name}, ${dateStr(slots[0][1].date)}`, () => abrir(slots[0][0]), '.pri') : null, item('Nova partida', null, () => passo(0), slots.length ? '' : '.pri'), slots.length > 1 ? item('Carregar', null, carregar) : null, item('Som e imagem', null, opcoes), item('Sobre', null, sobre)));
+  const carregar = () => tela('.passo', voltar(inicio), h('h2', 'Carregar'), h('div.lista', slots.map(([k, m]) => item(m.name, `${dateStr(m.date)} · ${k === 'auto' ? 'automático' : 'manual'}, ${new Date(m.t).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}`, () => abrir(k)))));
+  const opcoes = () => tela('.passo', voltar(inicio), h('h2', 'Som e imagem'), ajustes.render(G, 'Som e imagem'));
+  const sobre = () => tela('.passo', voltar(inicio), h('h2', 'Sobre'), h('p.muted', 'Simulação educacional. Preços, notas de modelos, concorrentes, fabricantes e efeitos econômicos são simulados e não são fatos.'), h('p.muted', 'Datas, licenças e parâmetros de modelos e acontecimentos históricos vêm de fontes citadas no jogo. Nenhuma API paga ou conta real é usada.'), h('p.muted', 'A guerra de 2026 aparece como crise humanitária com efeitos econômicos; não há jogabilidade militar.'));
+  // escolha em pílulas, com a descrição só da opção ativa
+  const escolha = (k, ops, ao) => { const d = h('p.desc', { 'aria-live': 'polite' }), bs = ops.map(([v, n, x]) => h('button', { type: 'button', onclick: () => { cfg[k] = v; A.sfx('click'); marcaOp(); ao?.(); } }, n)), marcaOp = () => { ops.forEach(([v], i) => { bs[i].classList.toggle('on', cfg[k] === v); bs[i].setAttribute('aria-pressed', cfg[k] === v); }); d.textContent = ops.find(o => o[0] === cfg[k])?.[2] || ''; }; marcaOp(); return [h('div.escolhas', bs), d]; };
+  const PASSOS = [
+    () => ['Sua empresa', h('label.f', 'Nome da empresa', h('input', { type: 'text', value: cfg.name, maxLength: 28, oninput: e => cfg.name = e.target.value, onchange: cena })), h('label.f', 'Seu nome', h('input', { type: 'text', value: cfg.founder, maxLength: 24, placeholder: 'Você', oninput: e => cfg.founder = e.target.value })),
+      h('h3', 'Cor da marca'), h('div.colors', ['#f2b35d', '#7ec8e3', '#a99bf5', '#59d39a', '#ff9ec7', '#ff6b6b'].map(c => h('button' + (cfg.color === c ? '.on' : ''), { type: 'button', style: { background: c, color: c }, 'aria-label': 'Cor ' + c, onclick: e => { cfg.color = c; e.target.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === e.target)); cena(); } })))],
+    () => ['Como quer jogar?', escolha('mode', Object.entries(MODES).map(([k, m]) => [k, m.n, m.d]), () => passo(1)), cfg.mode === 'desafio' ? [h('h3', 'Desafio'), escolha('challenge', CHALLENGES.map(c => [c.id, c.n, c.d]))] : null,
+      cfg.mode === 'sandbox' ? h('div.card', h('div.grid2', h('label.f', 'Caixa inicial (US$)', h('input', { type: 'number', value: cfg.cash, min: 0, oninput: e => cfg.cash = +e.target.value })), h('label.f', 'Data de início', h('input', { type: 'date', value: cfg.startDate, min: '2022-12-01', max: '2026-12-31', oninput: e => cfg.startDate = e.target.value }))), h('label.ck', h('input', { type: 'checkbox', checked: cfg.allTech, onchange: e => cfg.allTech = e.target.checked }), 'Todas as tecnologias pesquisadas')) : null],
+    () => ['Onde começa?', escolha('region', Object.entries(REGIONS).map(([k, r]) => [k, r.n.split(' · ')[0], `${r.n.split(' · ')[1]}. ${r.d}`]), cena)],
+    () => ['Seu ponto de partida', h('h3', 'Especialização'), escolha('spec', Object.entries(SPECS).map(([k, s]) => [k, s.n, s.d])), h('h3', 'Dificuldade'), escolha('diff', Object.entries(DIFFS).map(([k, d]) => [k, d.n, `Caixa inicial de ${usd(d.cash)}.`])), h('h3', 'Objetivo'), escolha('goal', Object.entries(GOALS).map(([k, g]) => [k, g.n, g.d]))],
+  ];
+  const passo = i => { const n = cfg.mode === 'desafio' ? 2 : 4, [tit, ...corpo] = PASSOS[i](), fim = i === n - 1; tela('.passo', voltar(() => i ? passo(i - 1) : inicio()), h('h2', tit), corpo, h('div.pe', btn(fim ? 'Começar' : 'Continuar', () => fim ? comecar() : (A.sfx('click'), passo(i + 1)), { cls: 'pri' }), fim ? null : btn('Começar agora', comecar, { cls: 'txt', title: 'Usa as opções padrão para o que falta' }), h('span.pontos', { 'aria-label': `Passo ${i + 1} de ${n}` }, Array.from({ length: n }, (_, k) => h('i' + (k === i ? '.on' : '')))))); };
+  app.appendChild(h('div.menu', caixa)); inicio(); cena(); world.frameSite(); world.menu(true); world.deslocar(innerWidth > 900 ? Math.min(300, innerWidth * .19) : 0, true);
+}
+
+initTips(); showMenu(); loop();
+window.__aiidle = { get S() { return S; }, world, step: n => S && step(S, n), G }; // apoio a testes automatizados
