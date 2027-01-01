@@ -14,6 +14,11 @@ export function getModel(S, ref) {
   const m = S.models.find(x => x.id === id); return m && { ref, own: true, n: `${m.n} ${m.ver}`, p: m.p, a: m.a, ctx: m.ctx, s: m.s, lic: m.baseLic || 'own', m };
 }
 export const qBits = b => b >= 16 ? 1 : b === 8 ? .99 : .945; // perda de qualidade por quantização
+export const BENCHMARK_GENERAL = ['ling','cod','mat','cie','tra','fac','rob','seg'];
+export function overallBenchmark(scores) {
+  const vals=BENCHMARK_GENERAL.map(k=>scores[k]).filter(v=>Number.isFinite(v)&&v>0);
+  return vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:0;
+}
 export const avgScore = s => { const v = DK.map(k => s[k]).filter(x => x > 0); return v.length ? sum(v) / v.length : 0; };
 
 export function gpuLot(S, u) { // u: servidor próprio ou aluguel → {g, n}

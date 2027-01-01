@@ -1,7 +1,7 @@
 import { MODELS, VENDORS, DK } from '../data/models.js';
 import { now, day, clamp, sum, note, can, post, yes, no, uid } from './core.js';
 import { costPerTask } from './lab.js';
-import { hosting } from './compute.js';
+import { hosting, overallBenchmark } from './compute.js';
 import { activeCatalog } from './model-lifecycle.js';
 
 export function uniqueBenchmarkRows(S, rows) {
@@ -35,13 +35,11 @@ export function benchmarkHistory(S) {
     return {...r,rows:uniqueBenchmarkRows(S,r.rows)};
   });
 }
-const general = ['ling','cod','mat','cie','tra','fac','rob','seg'];
-const average = (s, keys) => { const v=keys.map(k=>s[k]).filter(x=>Number.isFinite(x)&&x>0);return v.length?sum(v,x=>x)/v.length:null; };
 export const benchmarkScores = (S, includePrivate = false) => {
   const entries=activeCatalog(S).map(m=>({id:'mkt:'+m.id,n:m.n,company:VENDORS[m.v]?.n||m.v,s:m.s,cost:m.pin!=null?(m.pin*4+m.pout)/1000:null,speed:m.tps||null,own:false}));
   const H=hosting(S);
   for(const m of S.models.filter(m=>m.published||includePrivate))entries.push({id:'own:'+m.id,n:m.n+' '+m.ver,company:S.company.name,s:m.s,cost:costPerTask(S,m),speed:H['own:'+m.id]?.single||null,own:true,private:!m.published,train:m.train,derivedFrom:m.derivedFrom||m.stage?.includes('destilado'),params:m.p});
-  return uniqueBenchmarkRows(S,entries.map(e=>{const scores=Object.fromEntries(DK.map(k=>[k,e.s[k]>0?clamp(e.s[k],0,100):null]));return {...e,s:undefined,scores,overall:average(scores,general)};}).sort((a,b)=>(b.overall??-1)-(a.overall??-1)||a.n.localeCompare(b.n)));
+  return uniqueBenchmarkRows(S,entries.map(e=>{const scores=Object.fromEntries(DK.map(k=>[k,e.s[k]>0?clamp(e.s[k],0,100):null]));return {...e,s:undefined,scores,overall:overallBenchmark(scores)||null};}).sort((a,b)=>(b.overall??-1)-(a.overall??-1)||a.n.localeCompare(b.n)));
 };
 export function runBenchmark(S, reason='periódico', internal=false) {
   if(internal){if(!can(S,1200))return no('Caixa insuficiente.');post(S,'pesquisa',-1200);}

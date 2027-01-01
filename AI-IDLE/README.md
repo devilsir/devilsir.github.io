@@ -134,3 +134,7 @@ As barreiras agora recalculam a ligação ao encontrar grades adjacentes, inclus
 
 ### Identidade dos modelos próprios
 - `src/ui/model-identity.js`: distingue finalidade escolhida, arquitetura e modalidades com pontuação disponível. O laboratório mostra essas informações no cartão e nos seletores; os treinos identificam a finalidade. Modelos antigos sem metadados são identificados como não registrados, sem alterar o save.
+
+### Previsão de desempenho no treinamento
+- `src/sim/training-forecast.js` e `src/sim/lab.js`: projeção de treino estável com os mesmos dados e a mesma função de perda/nota real; margem relativa de ±20%, ±10% e ±5% por pesquisa. A análise compara cada fator com uma referência explícita, normaliza diferenças absolutas e separa risco/duração de qualidade. Não consome recursos nem altera o save.
+- `src/ui/training-forecast.js`, `panelsB.js` e `style.css`: previsão ao vivo na tela de treino, intervalos, segmentos clicáveis e notas por domínio. A média e o benchmark de mercado usam os mesmos oito domínios gerais em `src/sim/compute.js`. As projeções não garantem o resultado de treinos interrompidos ou instáveis.

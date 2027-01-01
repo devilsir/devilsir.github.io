@@ -109,20 +109,26 @@ export function trainingTechRequirements(o){
   const sp=planSpec(o),p=PURPOSE[sp.purpose],need=[ARCH[sp.arch]?.need,sp.ctx>32?'atencao':null,p?.need,p?.mod==='vid'?'video':p?.mod==='vis'?'visao':p?.mod==='aud'?'audio':null];
   return [...new Set(need.filter(Boolean))];
 }
+export function trainingInputs(S,o) {
+  const sp=planSpec(o), ds=(o.data||[]).map(id=>S.datasets.find(d=>d.id===id)).filter(d=>d&&!d.work&&!d.human), dat=trainingDataStats(ds), tok=dat.total;
+  const mean=key=>tok?sum(ds,d=>(d[key]||0)*d.tok)/tok:0;
+  return {sp,ds,data:ds.map(d=>d.id),tok,epochs:clamp(+o.epochs||1,1,8),lr:clamp(+o.lr||3,.1,30),batch:+o.batch||512,prec:o.prec||'bf16',val:clamp(+o.val||.05,.01,.2),where:o.where||'all',ckEvery:clamp(+o.ck||5,1,25),mix:mixOf(ds),q:mean('q'),uniqueTok:dat.unique,dup:dat.dup,div:mean('div'),pii:mean('pii'),contam:mean('contam'),risk:ds.length?Math.max(...ds.map(d=>d.risk||0)):0,synth:tok?sum(ds,d=>d.synth?d.tok:0)/tok:0,diverged:0};
+}
+export function divergenceRisk(S,t) {
+  return Math.max(0,t.lr-8)*.0006+(t.prec==='fp8'?(has(S,'quant8')?.00006:.00025):0)+(t.batch<64?.0004:0);
+}
 export function startTraining(S, o) {
-  const sp = planSpec(o); if (sp.arch !== 'denso' && sp.arch !== 'especialista' && ARCH[sp.arch].need && !has(S, ARCH[sp.arch].need)) return no('Requer pesquisa antes.');
+  const config=trainingInputs(S,o), {sp,ds,tok,epochs,prec,batch,where}=config; if (sp.arch !== 'denso' && sp.arch !== 'especialista' && ARCH[sp.arch].need && !has(S, ARCH[sp.arch].need)) return no('Requer pesquisa antes.');
   if (sp.ctx > 32 && !has(S, 'atencao')) return no('Contextos acima de 32 mil tokens exigem Atenção eficiente.');
   const P = PURPOSE[sp.purpose]; if (!P) return no('Finalidade inválida.'); if (P.need&&!has(S,P.need)) return no('Requer Geração de mídia.'); if (P.mod === 'vid' && !has(S, 'video')) return no('Requer Geração de mídia.'); if (P.mod === 'vis' && !has(S, 'visao')) return no('Requer Codificador de visão.'); if (P.mod === 'aud' && !has(S, 'audio')) return no('Requer Fala e som.');
-  const ds = (o.data || []).map(id => S.datasets.find(d => d.id === id)).filter(d => d && !d.work && !d.human); if (!ds.length) return no('Selecione ao menos um conjunto de dados de pré-treino.');
+  if (!ds.length || !tok) return no('Selecione ao menos um conjunto de dados de pré-treino.');
   if(P.media&&!ds.some(d=>(d.mix?.[P.mod]||0)>0))return no('Selecione dados da modalidade escolhida.');
-  const dat = trainingDataStats(ds), tok = dat.total, epochs = clamp(+o.epochs || 1, 1, 8), steps = flops(sp.a, tok, epochs), pool = trainPool(S, o.where || 'all');
+  const steps = flops(sp.a, tok, epochs), pool = trainPool(S, where);
   if (!pool.raw) return no('Nenhum servidor ou GPU alugada na função Treino.');
-  const prec = o.prec || 'bf16', mem = trainMem(sp.p, prec, 'full', +o.batch || 512); if (mem > pool.vram * .92) return no(`Memória insuficiente: precisa de ~${Math.ceil(mem)} GB de VRAM entre as GPUs de treino; há ${pool.vram} GB. Reduza o modelo ou some GPUs.`);
+  const mem = trainMem(sp.p, prec, 'full', batch); if (mem > pool.vram * .92) return no(`Memória insuficiente: precisa de ~${Math.ceil(mem)} GB de VRAM entre as GPUs de treino; há ${pool.vram} GB. Reduza o modelo ou some GPUs.`);
   if(!canAllocate(S,{key:'new',kind:'pre',where:o.where||'all',mem,order:S.hour+1}))return no('Memória compartilhada insuficiente: pause outro treino ou adicione GPUs.');
-  const val = clamp(+o.val || .05, .01, .2), t = {
-    id: uid(S, 'tr'), started:S.hour, sp, data: ds.map(d => d.id), tok, epochs, lr: clamp(+o.lr || 3, .1, 30), batch: +o.batch || 512, prec, val, where: o.where || 'all', ckEvery: clamp(+o.ck || 5, 1, 25), status: 'rodando', done: 0, total: steps, last: 0, ck: 0, loss: [], vloss: [], log: [], hours: 0, cost: 0, kwh: 0, fail: 0,
-    mix: mixOf(ds), q: sum(ds, d => d.q * d.tok) / tok, uniqueTok:dat.unique, dup:dat.dup, div: sum(ds, d => d.div * d.tok) / tok, pii: sum(ds, d => d.pii * d.tok) / tok, contam: sum(ds, d => d.contam * d.tok) / tok, risk: Math.max(...ds.map(d => d.risk)), synth: sum(ds, d => (d.synth ? d.tok : 0)) / tok, diverged: 0,
-  };
+  const {ds: selected,...inputs}=config;
+  const t={...inputs,id:uid(S,'tr'),started:S.hour,status:'rodando',done:0,total:steps,last:0,ck:0,loss:[],vloss:[],log:[],hours:0,cost:0,kwh:0,fail:0};
   S.trainings.unshift(t); trimTrainings(S); emit('sfx', 'train'); note(S, 'info', `Treinamento de ${sp.n} iniciado: ${(steps / 1e21).toFixed(2)} ZFLOP necessários.`, 'laboratorio');
   return yes('Treinamento iniciado. Acompanhe a perda (loss) de treino e validação.', { t });
 }
@@ -143,7 +149,7 @@ export function tickTraining(S,alloc=trainingAllocations(S)) {
   const prec = t.prec === 'fp8' ? 1.55 : t.prec === 'fp32' ? .5 : 1, bs = t.batch < 128 ? .7 : t.batch > 4096 ? .9 : 1, thr = pool.eff * prec * bs * 3600;
   t.done = Math.min(t.total,t.done+thr); t.hours++; t.thr = thr / 3600; t.pool = pool;
   // instabilidade: taxa de aprendizado alta demais ou precisão de 8 bits sem cuidado
-  const risk = Math.max(0, t.lr - 8) * .0006 + (t.prec === 'fp8' ? (has(S, 'quant8') ? .00006 : .00025) : 0) + (t.batch < 64 ? .0004 : 0);
+  const risk = divergenceRisk(S,t);
   if (!t.diverged && rnd(S) < risk) { t.diverged = 1; tlogT(S, t, 'Loss explodiu (divergência). Volte a um checkpoint e reduza a taxa de aprendizado.'); note(S, 'ruim', `${t.sp.n}: a perda explodiu.`, 'laboratorio'); emit('sfx', 'fail'); }
   // falhas de hardware: muitas GPUs → interrupções frequentes; sem checkpoint, perde-se progresso
   if (rnd(S) < pool.n * .00004 * S.diff.risk * (has(S, 'prevent') ? .6 : 1)) { const recovered = checkpointRecovery(S,t), lost = t.done - recovered; t.done = recovered; t.fail++; tlogT(S, t, `Falha de nó: retomado do checkpoint, ${(lost / t.total * 100).toFixed(1)}% de progresso perdido.`); emit('sfx', 'fail'); }
@@ -162,15 +168,19 @@ export function trainCtl(S, id, a) {
   else if (a === 'cancelar') t.status = 'cancelado'; else return no('Ação indisponível.'); return yes('Feito.');
 }
 /** Resultado: notas por domínio a partir da perda final, mistura de dados e propósito */
-function finishTraining(S, t) {
-  const existing = S.models.find(m => m.id === t.modelId) || S.models.find(m => m.train === t.id && !m.derivedFrom && !m.stage?.includes('destilado'));
-  if (existing) { t.modelId = existing.id; return; }
-  const f = clamp(t.done / (flops(t.sp.a, t.tok, t.epochs)), 0, 1), L = lossAt(t, f), gen = clamp(82 - (L.va - 1.9) * 36, 5, 96), P = PURPOSE[t.sp.purpose], spec = t.sp.arch === 'especialista';
+export function trainingOutcome(S,t,f=1) {
+  const L = lossAt(t, f), gen = clamp(82 - (L.va - 1.9) * 36, 5, 96), P = PURPOSE[t.sp.purpose], spec = t.sp.arch === 'especialista';
   const s = {}; for (const k of DK) {
     const mod = k === 'vis' || k === 'aud' || k === 'vid'; if (mod && !(P.mod === k || (t.sp.arch === 'multimodal' && (k === 'vis' || (k === 'aud' && has(S, 'audio')))) || (P.mod === 'vid' && k === 'vis'))) { s[k] = 0; continue; }
     const d = t.mix[k] || 0, foc = P.dom[k] || 0, cover = clamp(Math.sqrt(d * 6), .25, 1.25);
     s[k] = clamp(gen * (.55 + .45 * cover) + foc * (spec ? 12 : 6) - (spec && !foc ? 14 : 0) - t.synth * 18 + (k === 'seg' ? -12 - t.risk * 4 : 0) + (k === 'fac' ? -8 : 0) - (mod && !d ? 25 : 0), 3, 97);
   }
+  return {s,L};
+}
+function finishTraining(S, t) {
+  const existing = S.models.find(m => m.id === t.modelId) || S.models.find(m => m.train === t.id && !m.derivedFrom && !m.stage?.includes('destilado'));
+  if (existing) { t.modelId = existing.id; return; }
+  const f=clamp(t.done/flops(t.sp.a,t.tok,t.epochs),0,1), {s,L}=trainingOutcome(S,t,f);
   const m = { id: uid(S, 'md'), n: t.sp.n, ...nextModelVersion(S,t.sp.n), sp: t.sp, p: t.sp.p, a: t.sp.a, ctx: t.sp.ctx, base: { ...s }, s, stage: ['pré-treino'], data: t.data, contam: t.contam, pii: t.pii, risk: t.risk, published: false, lic: 'prop', access: [], card: '', users: 0, evals: [], born: S.hour, gen: L.va, trust: 0, vers: [], train: t.id };
   t.modelId = m.id; S.models.push(m); S.stat.bestModel = Math.max(S.stat.bestModel || 0, avgScore(s)); emit('sfx', 'success');
   note(S, 'bom', `${m.n} terminou o pré-treinamento. Perda de validação: ${L.va.toFixed(2)}. Avalie antes de publicar.`, 'laboratorio');
