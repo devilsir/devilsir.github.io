@@ -20,7 +20,7 @@ export function broadcastStory(n){
    const [label,detail]=FX[k]||[k,k], int=Number.isFinite(n.int)?n.int:1;
    const additive=k==='tempUp'||k==='oni', delta=additive?v*int:(v-1)*int*100;
    const rendered=(delta>0?'+':'')+num(delta,Math.abs(delta-Math.round(delta))>.01?1:0)+(additive?' °C':'%');
-   return {label,detail,rendered};
+   return {key:k,label,detail,rendered,delta,unit:additive?'°C':'%'};
  });
  const scope=n.region?REGIONS[n.region]?.n:n.reg?(ROTAS[n.reg]?.n||'exposição a controles comerciais'):null;
  const label=n.kind==='ficcao'?'Cenário':kindName(n.kind)||'Notícia';
@@ -35,16 +35,17 @@ export function createTVNews(G,openHistory){
  const studio=presenter();
  const title=h('h3'),label=h('span.tv-label'),speech=h('p.tv-dialogue',{'aria-live':'polite'}),pageText=h('span.tv-page');
  const source=h('a.tv-source',{target:'_blank',rel:'noopener'},'Fonte do acontecimento');
+ const progress=h('div.tv-progress',{'aria-hidden':'true'},h('i'));
  const next=btn('Próximo',()=>advance(),{cls:'sm'}), prev=btn('Voltar',()=>showPage(0),{cls:'sm'});
  const panel=h('aside.tv-news',{hidden:true,'aria-label':'Telejornal do jogo'},
    h('header.tv-head',h('strong','Telejornal'),label,h('button.tv-x',{type:'button','aria-label':'Fechar telejornal',title:'Fechar',onclick:()=>dismiss()},'×')),
-   studio.node,title,speech,source,
+   studio.node,progress,title,speech,source,
    h('footer.tv-footer',prev,pageText,next,btn('Histórico',()=>{dismiss();openHistory();},{cls:'sm'})));
- const pending=[];let active=null,story=null,page=0,remaining=0,cooldown=0;
+ const pending=[];let active=null,story=null,page=0,remaining=0,total=0,cooldown=0;
  function showPage(p){
    if(!active)return;page=p;speech.textContent=p?story.impact:story.introduction;
    speech.scrollTop=0;pageText.textContent=(p+1)+'/2';prev.hidden=p===0;
-   next.textContent=p?'Encerrar':'Próximo';remaining=Math.max(8,Math.min(45,4+speech.textContent.length/15));
+   next.textContent=p?'Encerrar':'Próximo';remaining=total=Math.max(8,Math.min(45,4+speech.textContent.length/15));progress.firstChild?.style?.setProperty?.('width','0%');
    studio.story(active,story,p,speech.textContent,remaining);panel.setAttribute('data-page',p);
  }
  function start(n){active=n;story=broadcastStory(n);label.textContent=story.label;title.textContent=story.headline;source.hidden=!/^https?:\/\//i.test(n.src||'');if(!source.hidden)source.setAttribute('href',n.src);showPage(0);panel.hidden=false;}
@@ -59,7 +60,7 @@ export function createTVNews(G,openHistory){
  function update(dt,paused,blocked){
    panel.setAttribute('data-paused',paused||blocked?'true':'false');
    if(blocked){panel.hidden=true;return;}
-   if(active){studio.update(dt,paused,G.opts?.reduce||globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);if(panel.hidden)panel.hidden=false;if(!paused&&!(panel.matches?.(':hover'))&&!panel.contains?.(document.activeElement)){remaining-=dt;if(remaining<=0)advance();}return;}
+   if(active){const held=!!(panel.matches?.(':hover')||panel.contains?.(document.activeElement));studio.update(dt,paused||held,G.opts?.reduce||globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);if(panel.hidden)panel.hidden=false;if(!paused&&!held){remaining-=dt;progress.firstChild?.style?.setProperty?.('width',Math.max(0,Math.min(100,100*(1-remaining/total)))+'%');if(remaining<=0)advance();}return;}
    if(paused)return;
    cooldown=Math.max(0,cooldown-dt);
    if(!cooldown&&pending.length)start(pending.shift());

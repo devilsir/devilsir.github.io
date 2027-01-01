@@ -321,3 +321,11 @@ input.menu-search-input:focus-visible { outline:0; }
 .hw-bulk-item span{min-width:0;overflow-wrap:anywhere}.hw-bulk-item small{display:block;color:var(--dim)}
 .hardware-assembly .row select{flex:1;min-width:0;max-width:100%}
 .hardware-assembly .card .row{justify-content:space-between}
+.tv-progress{height:3px;border-radius:4px;background:var(--card2);overflow:hidden;flex:none}
+.tv-progress i{display:block;width:0;height:100%;background:var(--acc2);border-radius:4px}
+.tv-news{width:min(352px,calc(100vw - 28px))}
+.tv-screen{border-width:2px;box-shadow:inset 0 0 0 1px #7e9caf}
+.tv-dialogue{font-size:13px;line-height:1.5}
+@media(max-width:900px){.tv-news{width:min(340px,calc(100vw - 20px))}.tv-news .tv-screen{max-height:148px}}
+@media(max-width:480px){.tv-news{padding:8px;gap:5px}.tv-news .tv-dialogue{max-height:124px;font-size:12.5px}}
+@media(max-height:500px){.tv-news .tv-screen{display:none}.tv-news .tv-dialogue{max-height:78px}}
