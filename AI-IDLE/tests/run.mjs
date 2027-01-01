@@ -19,7 +19,7 @@ import { inferCap, hosting, trainMem, getModel } from '../src/sim/compute.js';
 import { serialize, parse } from '../src/sim/save.js';
 import { PARTS, KITS } from '../src/data/hardware.js';
 import { MODEL } from '../src/data/models.js';
-import { now, fmtDate } from '../src/sim/core.js';
+import { now, fmtDate, post, can, setSandboxCash, setSandboxUnlimited, sandboxUnlimited, MAX_SANDBOX_CASH } from '../src/sim/core.js';
 
 let pass = 0, fail = 0; const out = [];
 const [parte, de] = (process.argv[2] || '1/1').split('/').map(Number); let vez = 0; const minha = () => vez++ % de === parte - 1;
@@ -140,6 +140,31 @@ t('níveis: andar, subsolo e pátio com regras, cabos e aluguel', () => {
   const L = I.layout(S, st); eq(L.slots.filter(s => s.net).length, 2, 'rede sobe e desce'); near(L.air.find(a => a.m.t === 'torre').left, 900 * 1.15, 1); const m = st.mods.find(m => m.f === 1); ok(I.moveMod(S, st, m.id, 3, 3, 0, 0).ok); eq(m.f, undefined); const S2 = parse(serialize(S)); eq(S2.sites.at(-1).patio, 5); step(S, 48);
 });
 t('falência após 45 dias de caixa negativo', () => { const S = newGame({ seed: 3, cash: -1000 }); step(S, 24 * 50); eq(S.over, 'falencia'); });
+
+t('sandbox: caixa inicial e data configuráveis, sem valores inválidos', () => {
+  const S = newGame({ mode: 'sandbox', cash: 123456789, startDate: '2025-06-01', allTech: true, unlimited: false });
+  eq(S.cash, 123456789); eq(S.start, Date.parse('2025-06-01')); ok(S.research.done.length > 30); eq(newGame({ mode: 'sandbox', cash: NaN, startDate: 'invalid' }).cash, 200000);
+  eq(newGame({ mode: 'sandbox', cash: -100 }).cash, 0); eq(newGame({ mode: 'sandbox', cash: 1e15 }).cash, MAX_SANDBOX_CASH);
+});
+t('sandbox: recursos ilimitados sem ocultar custos e sem dinheiro infinito no save', () => {
+  const S = newGame({ mode: 'sandbox', cash: 0, unlimited: true }); ok(can(S, 1000)); post(S, 'rh', -1000);
+  eq(S.cash, 0); eq(S.month.rh, -1000); eq(S.month.sandbox, 1000); eq(S.stat.profitTotal, -1000);
+  ok(I.place(S, S.sites[0], 'mesa', 0, 5).ok); eq(S.cash, 0); ok(Number.isFinite(S.assets)); ok(sandboxUnlimited(parse(serialize(S))));
+  ok(setSandboxCash(S, 777777).ok); eq(S.cash, 777777); ok(!setSandboxCash(S, Infinity).ok); ok(!setSandboxCash(S, -1).ok);
+  ok(setSandboxUnlimited(S, false).ok); ok(!can(S, 888888)); eq(sandboxUnlimited(parse(serialize(S))), false);
+  const L = newGame({ mode: 'livre', cash: 0, unlimited: true }); ok(!can(L, 1000)); ok(!setSandboxCash(L, 1000).ok); ok(!setSandboxUnlimited(L, true).ok);
+});
+t('sandbox: salvamento antigo mantém saldo e não ativa recursos ilimitados sozinho', () => {
+  const S = newGame({ mode: 'sandbox', cash: 4000 }); delete S.sandbox; const T = parse(serialize(S));
+  eq(T.cash, 4000); eq(sandboxUnlimited(T), false); post(T, 'rh', -5000); eq(T.cash, -1000); ok(setSandboxUnlimited(T, true).ok); eq(T.cash, 0);
+  eq(T.over, null);
+});
+t('sandbox: mesmos eventos procedurais e climáticos do modo livre, mais contrafactuais', () => {
+  const L = newGame({ seed: 55, mode: 'livre', region: 'in', cash: 200000 }), S = newGame({ seed: 55, mode: 'sandbox', region: 'in', cash: 200000, startDate: '2022-12-01', unlimited: false });
+  for (let d = 1; d <= 365; d++) { L.hour = S.hour = d * 24; So.dailyEvents(L); So.dailyEvents(S); }
+  eq(JSON.stringify(L.news), JSON.stringify(S.news)); eq(JSON.stringify(L.events), JSON.stringify(S.events)); ok(S.news.some(e => e.kind === 'ficcao')); ok(S.news.some(e => e.kind === 'clima'));
+  ok(So.scenario(S, 'chips').ok); ok(S.events.some(e => e.id.startsWith('cf_chips'))); ok(!So.scenario(L, 'chips').ok);
+});
 
 // ---------- simulação de equilíbrio: estratégia passiva x ativa
 const sim = (label, strat, days) => { const S = newGame({ seed: 11 }); strat(S, true); for (let d = 0; d < days && !S.over; d++) { step(S, 24); strat(S, false, d); } return { label, cash: Math.round(S.cash), users: S.stat.users, jobs: S.stat.jobsOk, bad: S.stat.jobsBad, val: Math.round(S.stat.valuation), over: S.over, date: fmtDate(now(S)) }; };

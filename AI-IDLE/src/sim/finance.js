@@ -28,7 +28,7 @@ export function raiseRound(S) {
 }
 export function dailyFinance(S) {
   for (const l of S.loans) { const int = l.left * l.r / 365; post(S, 'juros', -int); }
-  if (S.cash < 0) { S.bankrupt++; post(S, 'juros', S.cash * .0006); if (S.bankrupt === 1) note(S, 'alerta', 'Caixa negativo! Corte custos, venda ativos, peça crédito ou busque investidores. Após 45 dias, a empresa fecha.', 'financas'); if (S.bankrupt > 45 && S.mode !== 'sandbox') S.over = 'falencia'; } else S.bankrupt = 0;
+  if (S.cash < 0) { S.bankrupt++; post(S, 'juros', S.cash * .0006); if (S.bankrupt === 1) note(S, 'alerta', S.mode === 'sandbox' ? 'Caixa negativo no sandbox: ajuste o saldo ou ative recursos ilimitados em Finanças.' : 'Caixa negativo! Corte custos, venda ativos, peça crédito ou busque investidores. Após 45 dias, a empresa fecha.', 'financas'); if (S.bankrupt > 45 && S.mode !== 'sandbox') S.over = 'falencia'; } else S.bankrupt = 0;
   S.today = {};
 }
 export function monthly(S) {

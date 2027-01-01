@@ -35,15 +35,31 @@ export function note(S, kind, text, link) { // kind: bom | ruim | info | alerta
 export const CATS = {
   encomendas: ['Encomendas', 1], assinaturas: ['Assinaturas', 1], api: ['API vendida', 1], contratos: ['Contratos corporativos', 1], capacidade: ['Aluguel de GPUs', 1], licencas: ['Licenciamento', 1], calor: ['Venda de calor', 1], revenda: ['Revenda de equipamentos', 1, 'cap'],
   salarios: ['Salários', 0], predios: ['Aluguel de imóveis', 0], energia: ['Energia', 0], agua: ['Água', 0], nuvem: ['GPUs em nuvem', 0], apis: ['APIs contratadas', 0], planos: ['Planos de aplicativo', 0], dados: ['Dados', 0], pesquisa: ['Pesquisa', 0], marketing: ['Marketing', 0], manutencao: ['Manutenção', 0], rh: ['Seleção e formação', 0], social: ['Programas sociais', 0], multas: ['Multas e indenizações', 0], juros: ['Juros', 0], impostos: ['Impostos', 0], logistica: ['Frete e importação', 0],
+  sandbox: ['Ajustes de caixa (sandbox)', 1, 'fin'],
   hardware: ['Compra de hardware', 0, 'cap'], obras: ['Obras e módulos', 0, 'cap'], emprestimo: ['Empréstimos (entrada/amortização)', 1, 'fin'], investidores: ['Aportes de investidores', 1, 'fin'],
 };
 export function post(S, cat, v) {
   if (!Number.isFinite(v) || !v) return;
+  if (v < 0 && sandboxUnlimited(S) && S.cash + v < 0) post(S, 'sandbox', -(S.cash + v));
   S.cash += v; S.month[cat] = (S.month[cat] || 0) + v; S.today[cat] = (S.today[cat] || 0) + v;
   if (!CATS[cat][2]) S.stat.profitTotal += v;
   if (CATS[cat][2] === 'cap') S.assets = Math.max(0, S.assets - v);
 }
-export const can = (S, v) => S.cash >= v;
+export const MAX_SANDBOX_CASH = 1e12;
+export const sandboxUnlimited = S => S.mode === 'sandbox' && S.sandbox?.unlimited === true;
+export const can = (S, v) => Number.isFinite(v) && (sandboxUnlimited(S) || S.cash >= v);
+export function setSandboxCash(S, value) {
+  if (S.mode !== 'sandbox') return no('Somente no sandbox.');
+  if (!Number.isFinite(value) || value < 0 || value > MAX_SANDBOX_CASH) return no('Informe um caixa entre US$ 0 e US$ 1 trilhão.');
+  post(S, 'sandbox', Math.round(value) - S.cash); S.bankrupt = 0;
+  return yes('Caixa do sandbox atualizado.');
+}
+export function setSandboxUnlimited(S, value) {
+  if (S.mode !== 'sandbox') return no('Somente no sandbox.');
+  S.sandbox = { ...S.sandbox, unlimited: value === true };
+  if (sandboxUnlimited(S) && S.cash < 0) setSandboxCash(S, 0);
+  return yes(sandboxUnlimited(S) ? 'Recursos ilimitados ativados.' : 'Recursos ilimitados desativados.');
+}
 export const no = msg => ({ ok: false, msg });
 export const yes = (msg, extra) => ({ ok: true, msg, ...extra });
 

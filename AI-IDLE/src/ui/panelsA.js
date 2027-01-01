@@ -3,7 +3,7 @@ import { h, g, num, short, usd, pct, tok, dateStr, params, bar, stat, tag, btn, 
 import { MODELS, MODEL, VENDORS, LIC, PLANS, API_TIERS, DOM, DK } from '../data/models.js';
 import { AGENT_ROLES, ROLES, DEPTS, SK, TRAITS, STAGES } from '../data/people.js';
 import { GOALS } from '../data/market.js';
-import { now, day, frontier, has, sum, CATS, post } from '../sim/core.js';
+import { now, day, frontier, has, sum, CATS, post, can } from '../sim/core.js';
 import { getModel, hosting, avgScore } from '../sim/compute.js';
 import * as W from '../sim/work.js';
 import { MISSIONS } from '../sim/missions.js';
@@ -151,7 +151,7 @@ export const pessoas = {
   id: 'pessoas', n: 'Pessoas', tabs: ['Equipe', 'Contratar', 'Departamentos'],
   render(G, tab) {
     const S = G.S;
-    if (tab === 'Contratar') return h('div', edu('Competência depende de habilidades e experiência individuais. Contratos temporários custam mais e terminam em 120 dias; terceirizados custam um pouco mais e não pagam rescisão.'), btn('Nova seleção (US$ 400)', () => { if (S.cash < 400) return; post(S, 'rh', -400); W.refreshPool(S); G.rerender(); }, { cls: 'sm' }),
+    if (tab === 'Contratar') return h('div', edu('Competência depende de habilidades e experiência individuais. Contratos temporários custam mais e terminam em 120 dias; terceirizados custam um pouco mais e não pagam rescisão.'), btn('Nova seleção (US$ 400)', () => { if (!can(S, 400)) { RES({ ok: false, msg: 'Caixa insuficiente.' }); return; } post(S, 'rh', -400); W.refreshPool(S); G.rerender(); }, { cls: 'sm' }),
       S.pool.map(p => personCard(G, p, true)));
     if (tab === 'Departamentos') return h('div', Object.entries(DEPTS).map(([k, d]) => { const ps = S.staff.filter(p => p.dept === k); return h('div.card', h('h4', d.n, h('span.r', `${ps.length} · força ${num(W.deptPower(S, k), 1)}`)), h('p', d.d), h('div.muted', ps.map(p => p.n).join(', ') || 'ninguém')); }));
     return h('div', S.strike ? h('div.card.bad', h('h4', 'Greve em andamento'), h('p', 'A equipe parou. Satisfação média baixa: salários, carga ou ambiente.'), h('div.row', btn('Acordo: +8% e jornada revista', () => { RES(W.settleStrike(S, 'acordo')); G.rerender(); }, { cls: 'pri sm' }), btn('Folga coletiva de 6 dias', () => { RES(W.settleStrike(S, 'folga')); G.rerender(); }, { cls: 'sm' }))) : null,

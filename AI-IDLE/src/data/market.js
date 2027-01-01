@@ -66,7 +66,7 @@ export const GOALS = {
 export const MODES = {
   historico: { n: 'Campanha histórica', d: 'De novembro de 2022 em diante, com acontecimentos reais, fontes e efeitos simulados. Depois do último registro, a história segue de forma procedural.' },
   livre: { n: 'Modo livre', d: 'Os mesmos sistemas com acontecimentos fictícios sorteados. Os modelos do mercado seguem as datas de lançamento.' },
-  sandbox: { n: 'Sandbox', d: 'Recursos ajustáveis, tecnologias liberadas e cenários contrafactuais que você dispara. Nada aqui é previsão ou fato.' },
+  sandbox: { n: 'Sandbox', d: 'Caixa ajustável ou ilimitado, tecnologias opcionais e os mesmos eventos do modo livre, mais cenários contrafactuais manuais. Efeitos simulados, não previsões.' },
   desafio: { n: 'Desafios', d: 'Situações prontas com prazo e meta.' },
 };
 export const CHALLENGES = [

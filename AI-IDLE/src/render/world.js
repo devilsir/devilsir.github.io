@@ -332,12 +332,15 @@ export function createWorld(el, getS, opts) {
   }
   function floorCell(e) { mira(e); ray.setFromCamera(ptr, camera); const p = V(0, 0, 0); if (!ray.ray.intersectPlane(new THREE.Plane(EIXO_Y, 0), p)) return null; return [p.x + W / 2, p.z + H / 2]; }
   function setBuild(t, move) {
-    if (ghost) { root?.remove(ghost); soltar(ghost); ghost = null; } build = t ? { t, r: build?.r || 0, move } : null; U.uGrade.value = build ? .8 : 0; if (!t || !root) return;
+    if (ghost) { root?.remove(ghost); soltar(ghost); ghost = null; } build = t ? { t, r: build?.r || 0, move, cell: build?.t === t && build?.move === move ? build.cell : null } : null; U.uGrade.value = build ? .8 : 0; if (!t || !root) return;
     ghost = new THREE.Group(); const k = new Lote(); BUILD[t]?.(k, dados('fantasma')); for (const q of ['op', 'fo', 'vd', 'tl']) { const g = k.geometria(q); if (g) ghost.add(new THREE.Mesh(g, FANTASMA)); } const [w, h] = dims(t, 0);
-    const pad = new THREE.Mesh(new THREE.PlaneGeometry(w, h), solto(new THREE.MeshBasicMaterial({ color: 0x59d39a, transparent: true, opacity: .3, depthWrite: false }))); pad.rotation.x = -Math.PI / 2; pad.position.y = .025; ghost.add(pad); ghost.userData.pad = pad; root.add(ghost);
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(w, h), solto(new THREE.MeshBasicMaterial({ color: 0x59d39a, transparent: true, opacity: .3, depthWrite: false }))); pad.rotation.x = -Math.PI / 2; pad.position.y = .025; ghost.add(pad); ghost.userData.pad = pad; root.add(ghost); ghost.rotation.y = -build.r * Math.PI / 2; if (build.cell) updateGhost(build.cell);
   }
   function ghostAt(e) {
-    if (!build || !ghost) return null; const c = floorCell(e); if (!c) return null; const S = getS(), st = S.sites.find(s => s.id === siteId), [w, h] = dims(build.t, build.r), x = Math.round(c[0] - w / 2), y = Math.round(c[1] - h / 2);
+    if (!build || !ghost) return null; const c = floorCell(e); if (!c) return null; build.cell = c; return updateGhost(c);
+  }
+  function updateGhost(c) {
+    if (!build || !ghost) return null; const S = getS(), st = S.sites.find(s => s.id === siteId), [w, h] = dims(build.t, build.r), x = Math.round(c[0] - w / 2), y = Math.round(c[1] - h / 2);
     const fp = nivel === 0 && st.patio && c[0] > W + .5 ? 'p' : nivel, dx = desloca(st, fp), ok = nivel !== 'f' && fits(st, build.t, x - dx, y, build.r, build.move, fp), k = ok ? 0x59d39a : 0xff5050; ghost.position.copy(cell2w(x + w / 2, y + h / 2)); ghost.rotation.y = -build.r * Math.PI / 2; FANTASMA.uniforms.c.value.set(k); ghost.userData.pad.material.color.set(k); return { x: x - dx, y, r: build.r, f: fp, ok };
   }
 
@@ -366,7 +369,7 @@ export function createWorld(el, getS, opts) {
     passo(Math.min(.1, fdt / 1000));
   }
   const world = {
-    renderer, camera, scene, controls: ctl, fps: 60, setQuality, resize, rebuild, passo, pick, floorCell, setBuild, ghostAt, get build() { return build; }, rotateBuild() { if (build) build.r = (build.r + 1) % 4; },
+    renderer, camera, scene, controls: ctl, fps: 60, setQuality, resize, rebuild, passo, pick, floorCell, setBuild, ghostAt, get build() { return build; }, rotateBuild() { if (!build) return; build.r = (build.r + 1) % 4; if (ghost) { if (build.cell) updateGhost(build.cell); else ghost.rotation.y = -build.r * Math.PI / 2; } },
     show(id) { if (id !== siteId) { siteId = id; nivel = 0; salto = true; rebuild(); this.frameSite(); } else rebuild(); }, get site() { return siteId; },
     frameSite() { const ex = st0()?.patio ? st0().patio + 1 : 0, d = Math.max(W + ex * .7, H) * (camera.aspect < 1.2 ? Math.min(1.9, 1.2 / camera.aspect) : 1), p = V(d * .98 + ex * .35, d * .98, d * 1.02); ctl.target.set(ex * .35, 0, 0); focus = null; if (opts.reduce) camera.position.copy(p); else { voo = { t: 0, d: 1.7, de: p.clone().multiplyScalar(1.32).setY(p.y * 1.75), para: p, giro: -.3 }; camera.position.copy(voo.de); } ctl.update(); },
     /** Centraliza a cena px à direita (ou à esquerda, se negativo) do meio da tela */

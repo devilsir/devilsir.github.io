@@ -43,7 +43,7 @@ A navegação tem cinco destinos na lateral (Trabalho, IA, Servidores, Mundo e E
 | Sociedade e Notícias | Grupos de interesse por região, protestos com causas materiais, respostas e programas; linha do tempo histórica com fonte, tipo (fato, lançamento, projeção, ficção) e efeito simulado. |
 | Saber e Ajustes | Artigos, glossário, conquistas; saves, exportação e importação, som, gráficos e acessibilidade. |
 
-Modalidades: campanha histórica (a partir de dezembro de 2022), modo livre, sandbox (com contrafactuais) e seis desafios. Inclui pausa, quatro velocidades e progresso offline limitado (no máximo 8 h reais, que viram até 7 dias de jogo em ritmo reduzido).
+Modalidades: campanha histórica (a partir de dezembro de 2022), modo livre, sandbox (caixa inicial ajustável, recursos ilimitados opcionais, tecnologias opcionais e contrafactuais) e seis desafios. No sandbox, Empresa → Finanças permite definir o saldo ou alternar recursos ilimitados a qualquer momento; os gastos continuam registrados no resultado, e as reposições aparecem separadamente como ajustes de financiamento. Todos os eventos procedurais e climáticos do modo livre continuam ativos; marcos históricos automáticos permanecem exclusivos da campanha histórica. Inclui pausa, quatro velocidades e progresso offline limitado (no máximo 8 h reais, que viram até 7 dias de jogo em ritmo reduzido).
 
 Gráficos: quatro níveis em Ajustes. Baixa e Média usam sombra calculada uma vez por mudança na instalação; Alta e Ultra ligam sombras dinâmicas, reflexo do piso e oclusão ambiente. O jogo reduz o nível sozinho se o FPS cair. O ajuste fino fica em `QUALITY`, em `src/render/world.js`.
 

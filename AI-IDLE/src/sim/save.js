@@ -16,6 +16,7 @@ function check(o) {
 /** Migrações entre versões do formato */
 export function migrate(S, v) {
   if (v < 1) { S.v = 1; }
+  if (S.mode === 'sandbox') S.sandbox = { unlimited: S.sandbox?.unlimited === true };
   S.diff = { ...DIFFS[S.diffKey || 'normal'] }; S.research.pubs ??= 0; S.programs.water ??= 0; S.decisions ??= []; S.stat.devs ??= 0;
   if (v < 2) { S.v = 2; for (const r in S.society) { S.society[r].res ??= Math.max(10, 96 - REGIONS[r].stress * 46); S.society[r].resH ??= []; }
   }

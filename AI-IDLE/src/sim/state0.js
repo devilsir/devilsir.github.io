@@ -5,7 +5,7 @@ import { PORTES } from '../data/geo.js';
 import { ROLES, SK, FIRST, LAST, EDU, TRAITS } from '../data/people.js';
 import { SPECS, DIFFS, RIVALS, CHALLENGES } from '../data/market.js';
 import { TECH } from '../data/research.js';
-import { rnd, rr, pick, uid, clamp } from './core.js';
+import { rnd, rr, pick, uid, clamp, MAX_SANDBOX_CASH } from './core.js';
 
 export const VERSION = 3;
 export const S0 = {
@@ -25,11 +25,14 @@ const GROUPS = ['comunidade', 'trabalhadores', 'artistas', 'ambientalistas', 'pe
 export function newGame(o = {}) {
   const ch = o.mode === 'desafio' ? CHALLENGES.find(c => c.id === o.challenge) || CHALLENGES[0] : null;
   const D = DIFFS[o.diff] || DIFFS.normal, sp = SPECS[o.spec] ? o.spec : 'agentes', reg = ch?.region || (REGIONS[o.region] ? o.region : 'br');
-  const start = Date.parse(ch?.start || (o.mode === 'sandbox' && o.startDate) || '2022-12-01');
+  const sandbox = o.mode === 'sandbox';
+  const chosenDate = typeof o.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.startDate) ? Date.parse(o.startDate) : NaN;
+  const start = sandbox ? (Number.isFinite(chosenDate) ? clamp(chosenDate, Date.parse('2022-12-01'), Date.parse('2026-12-31')) : Date.parse('2024-01-01')) : Date.parse(ch?.start || '2022-12-01');
+  const initialCash = sandbox ? (Number.isFinite(o.cash) ? Math.round(clamp(o.cash, 0, MAX_SANDBOX_CASH)) : 200000) : Math.round(ch?.cash ?? o.cash ?? D.cash);
   const S = {
     v: VERSION, seed: (o.seed ?? Math.floor(Math.random() * 1e9)) | 0, rng: 0, nextId: 1, start, hour: 8, mode: o.mode || 'historico', challenge: ch?.id || null, diffKey: DIFFS[o.diff] ? o.diff : 'normal', diff: { ...D }, goal: o.goal || 'valor',
     company: { name: (o.name || 'Aurora IA').slice(0, 28), color: /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#f2b35d', logo: o.logo || 'prisma', region: reg, spec: sp }, specBonus: { ...SPECS[sp].bonus },
-    cash: Math.round(ch?.cash ?? o.cash ?? D.cash), assets: 0, month: {}, today: {}, months: [], hist: [], loans: [], equity: 1, log: [], news: [], events: [], fired: {}, econ: { infl: 1, energia: 1, juros: 1 },
+    cash: initialCash, ...(sandbox ? { sandbox: { unlimited: o.unlimited === true } } : {}), assets: 0, month: {}, today: {}, months: [], hist: [], loans: [], equity: 1, log: [], news: [], events: [], fired: {}, econ: { infl: 1, energia: 1, juros: 1 },
     rep: { trust: 50 + (SPECS[sp].bonus.trust || 0), green: 50, transp: 45 }, stat: { valuation: 0, users: 0, profitTotal: 0, placed: 0, failures: 0, overheats: 0, jobsOk: 0, jobsBad: 0, tokIn: 0, tokOut: 0, incidents: 0, gpuOcc: .5, agentsCost: 0, kwIT: 0 }, tot: { kwh: 0, wd: 0, wc: 0, co2: 0 },
     staff: [], pool: [], agents: [], tasks: [], offers: [], flow: { rounds: 3, budget: 60, timeout: 45, approve: false, who: { plano: 'qualquer', fazer: 'qualquer', testar: 'qualquer', revisar: 'qualquer' }, auto: false }, reuse: 0,
     subs: [], apis: {}, spentTok: {}, sites: [], stock: [], inventory: [], orders: [], sold: {}, cloud: [], datasets: [], models: [], trainings: [], products: [], deals: [], dealOffers: [], rivals: [], research: { done: [], active: null, pts: 0, log: [], pubs: 0 }, society: {}, programs: { requal: 0, criadores: 0, relatorio: 0, water: 0 }, protec: { carga: 0, chips: 0, clima: 0, lic: 0 }, marketing: 0,
