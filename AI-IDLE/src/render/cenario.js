@@ -1,3 +1,4 @@
+import {BRAND_SYMBOLS,cleanBrand,brandAccent} from '../data/branding.js';
 // Cenário fixo de uma instalação: piso, paredes, terreno, rua, vegetação e prédios, mais o mapa de luz.
 // As paredes e prédios ficam em quatro lados independentes; a cena mostra só os dois opostos à câmera.
 import * as THREE from 'three';
@@ -110,9 +111,9 @@ export function montarCenario(R, S, st) {
 }
 
 /** Luminoso com o nome da empresa, preso à parede do fundo */
-export function letreiro(texto, cor, dc) {
+export function letreiro(texto, cor, dc, symbol='prisma') {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 160; const x = c.getContext('2d'); let t = 104; x.textBaseline = 'middle'; do x.font = `700 ${t}px "Segoe UI", system-ui, sans-serif`; while (x.measureText(texto).width > 820 && (t -= 6) > 30); const w = x.measureText(texto).width + 140;
-  x.translate(66, 80); x.fillStyle = cor; x.shadowColor = cor; x.shadowBlur = 22; x.beginPath(); for (let i = 0; i < 6; i++) x.lineTo(Math.sin(i * 1.047) * 46, -Math.cos(i * 1.047) * 46); x.closePath(); x.moveTo(0, -25); for (let i = 5; i >= 0; i--) x.lineTo(Math.sin(i * 1.047) * 25, -Math.cos(i * 1.047) * 25); x.fill('evenodd'); x.fillStyle = '#fff6e6'; x.shadowBlur = 16; x.fillText(texto, 62, 4);
+  x.translate(66,80);const b=cleanBrand({color:cor,logo:symbol}),shape=BRAND_SYMBOLS[b.logo];x.save();x.translate(-46,-46);x.scale(92/32,92/32);x.shadowColor=brandAccent(b.color);x.shadowBlur=22;x.fillStyle=b.color;x.strokeStyle=b.color;x.lineJoin='round';x.lineCap='round';if(typeof Path2D!=='undefined'){const path=new Path2D(shape.d);if(shape.stroke){x.lineWidth=shape.width;x.stroke(path);}else x.fill(path,'evenodd');}else{x.beginPath();for(let i=0;i<6;i++)x.lineTo(16+Math.sin(i*1.047)*14,16-Math.cos(i*1.047)*14);x.closePath();for(let i=0;i<6;i++){const px=16+Math.sin(i*1.047)*7,py=16-Math.cos(i*1.047)*7;if(!i)x.moveTo(px,py);else x.lineTo(px,py);}x.closePath();x.fill('evenodd');}x.restore(); x.fillStyle = '#fff6e6'; x.shadowBlur = 16; x.fillText(texto, 62, 4);
   const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; tx.repeat.set(w / 1024, 1); const m = new THREE.Mesh(new THREE.PlaneGeometry(w / 160 * .46, .46), new THREE.MeshBasicMaterial({ map: tx, transparent: true, toneMapped: false, depthWrite: false })); m.raycast = () => {}; m.position.y = dc ? 2.12 : 2.42; return m;
 }
 

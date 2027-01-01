@@ -1,3 +1,5 @@
+import {brandAccent} from './data/branding.js';
+import {brandPicker} from './ui/branding.js';
 // Ponto de entrada: menu, HUD, navegação, relógio de simulação (separado do FPS), saves e entrada.
 import { syncModelLifecycle } from './sim/model-lifecycle.js';
 import { h, fill, num, short, usd, pct, dateStr, tag, btn, toast, RES, initTips, bar, meter, stat, refreshReadouts, liveReadout } from './ui/dom.js';
@@ -41,7 +43,7 @@ const OPT_KEY = 'aiidle.opts';
 const opts = Object.assign({ quality: 'medio', auto: true, reduce: matchMedia('(prefers-reduced-motion: reduce)').matches, contrast: false, bigtext: false, bubbles: true, departments: true, muted: false, vol: null, missionHidden: false }, JSON.parse(localStorage.getItem(OPT_KEY) || '{}'));
 const saveOpts = () => localStorage.setItem(OPT_KEY, JSON.stringify(opts));
 function applyOpts() { document.body.classList.toggle('reduce', !!opts.reduce); document.body.classList.toggle('contrast', !!opts.contrast); document.body.classList.toggle('bigtext', !!opts.bigtext); }
-const marca = c => document.documentElement.style.setProperty('--acc', c);
+const marca = c => document.documentElement.style.setProperty('--acc', brandAccent(c));
 applyOpts(); A.initAudio(opts.vol); A.setMuted(opts.muted);
 if (!localStorage.getItem(OPT_KEY)) { const gl = document.createElement('canvas').getContext('webgl2'); const r = gl?.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL || 0x1F01) || ''; if (/GT \d{3}\b|Intel|HD Graphics|llvmpipe|SwiftShader|Mali|Adreno/i.test(r) || (navigator.hardwareConcurrency || 4) <= 4) opts.quality = 'baixo'; }
 
@@ -66,7 +68,7 @@ function buildHUD() {
   tvNews = createTVNews(G,()=>go('noticias','Manchetes'));
   G.replayNews = n => { notificationsUI?.close(); closePanel(); inspect(null); tvNews.replay(n); };
   notificationsUI = createNotifications(G, n => { if (n.site) { world.show(n.site); if(n.link==='construir')G.form.site=n.site; else G.form['mail.site'] = n.site; } go(n.link, n.tab); }, () => { if (G.panel) closePanel(); });
-  top = h('header.top', h('div.brand', logo(S.company.color), h('b', S.company.name)),
+  top = h('header.top', h('div.brand', logo(S.company.color,S.company.logo), h('b', S.company.name)),
     h('div.kpis', h('button.kpi', { type: 'button', onclick: () => go('financas', 'Resultado'), 'data-t': 'Dinheiro disponível e resultado do último mês fechado.' }, kp.caixa = h('b', '—'), kp.mes = h('b.mes', '—')), ind('usuarios', 'Usuários', ['produtos'], 'Pessoas usando seus produtos.'),ind('fama','Fama',['painel','Visão geral'],'Reconhecimento de mercado por usuários, tarefas, modelos, pesquisa e divulgação. Não é confiança.'),ind('tarefas','Entregues',['trabalho','Tarefas'],'Encomendas entregues corretamente.')),
     h('div.clock', { role: 'group', 'aria-label': 'Tempo' }, h('span.date'), h('button.spd.play', { type: 'button', onclick: () => setSpeed(speed ? 0 : lastSpeed) }), h('button.spd.vel', { type: 'button', onclick: () => setSpeed(lastSpeed % 4 + 1) })),
     notificationsUI.trigger, h('button.iconbtn', { type: 'button', 'data-g2': 'menu', title: 'Menu: salvar, som, imagem e ajuda', 'aria-label': 'Menu', onclick: () => toggleGrupo(HUBS.at(-1)) }, icone('menu', 19)));
@@ -128,7 +130,7 @@ function closePanel() { if (!G.panel) return; G.panel = null; panelEl.classList.
 let lastRender = 0;
 function renderPanel(force, entra) {
   if (!G.panel || !S) return; const P = PANELS.find(p => p.id === G.panel), a = document.activeElement;
-  if (!force && panelEl.contains(a) && (/INPUT|SELECT|TEXTAREA/.test(a.tagName) || a.closest?.('.menu-search'))) return; // não atrapalhar quem está digitando
+  if (!force && panelEl.contains(a) && (/INPUT|SELECT|TEXTAREA/.test(a.tagName) || a.closest?.('.menu-search,.brand-picker'))) return; // não atrapalhar quem está digitando
   if (!force && (pressing || (panelEl.matches(':hover') && performance.now() - lastHover < 250) || performance.now() - lastClick < 1200)) return;
   const body = panelEl.querySelector('.pb');
   if (!entra && panelEl.dataset.panelKey === P.id && ((P.hub && P.refresh(G,body?.querySelector('.hub'))) || (!force && !P.hub && P.refresh?.(G,body,G.tab)))) { lastRender=performance.now();return; }
@@ -141,6 +143,7 @@ function renderPanel(force, entra) {
 }
 let lastHover = 0, lastClick = 0, pressing = false; document.addEventListener('pointermove', e => { if (panelEl?.contains(e.target)) lastHover = performance.now(); });
 document.addEventListener('pointerdown', e => { if (panelEl?.contains(e.target)) { pressing = true; lastClick = performance.now(); } }, true); document.addEventListener('pointerup', () => { pressing = false; }, true);
+G.applyBrand=()=>{marca(S.company.color);const brand=top?.querySelector('.brand');if(brand)fill(brand,logo(S.company.color,S.company.logo),h('b',S.company.name));world.rebuild();};
 G.rerender = () => { refreshHUD(); renderPanel(true); };
 G.nivel = f => { inspect(null); buildEl.hidden = true; G._move = null; world.setNivel(f); A.sfx('click'); G.rerender(); }; G.go = go; G.setView = setView; G.missao = m => go(...(MISSAO[m.id] || [m.go]));
 G.decisionCard = d => h('div.card.hl', h('h4', d.t, d.ate ? h('span.r', `${Math.max(1, Math.ceil((d.ate - S.hour) / 24))} dias`) : null), h('p', d.x), d.opts.map(([k, n, x]) => h('div.opcao', btn(n, () => { RES(So.decide(S, d.id, k)); G.rerender(); }, { cls: 'sm' }), x ? h('span.muted', x) : null)));
@@ -227,13 +230,13 @@ function startGame(state, off) {
 /** Menu: uma coisa por tela. A cena ao fundo mostra ao vivo a cor, o nome e a região escolhidos */
 function showMenu() {
   G.view = 'site'; world.setView('site'); app.innerHTML = ''; G.panel = null; document.body.classList.remove('com-painel', 'com-largo'); const caixa = h('div'), M = meta(), slots = Object.entries(M).sort((a, b) => b[1].t - a[1].t);
-  const cfg = { name: 'Aurora IA', founder: '', color: '#f2b35d', region: 'br', spec: 'agentes', diff: 'normal', goal: 'valor', mode: 'historico', challenge: 'enxuta', cash: 200000, unlimited: true, allTech: false, startDate: '2024-01-01' };
-  const cena = () => { DEMO.company.color = cfg.color; DEMO.company.name = cfg.name || 'Aurora IA'; DEMO.sites[0].region = cfg.region; marca(cfg.color); world.show(DEMO.sites[0].id); };
+  const cfg = { name: 'Aurora IA', founder: '', color: '#f2b35d', logo:'prisma', region: 'br', spec: 'agentes', diff: 'normal', goal: 'valor', mode: 'historico', challenge: 'enxuta', cash: 200000, unlimited: true, allTech: false, startDate: '2024-01-01' };
+  const cena = () => { DEMO.company.color = cfg.color; DEMO.company.logo=cfg.logo; DEMO.company.name = cfg.name || 'Aurora IA'; DEMO.sites[0].region = cfg.region; marca(cfg.color); world.show(DEMO.sites[0].id); };
   const tela = (cls, ...k) => { const d = h('div' + cls, ...k); caixaAtual.replaceWith(d); caixaAtual = d; d.closest('.menu')?.scrollTo(0, 0); }; let caixaAtual = caixa;
   const abrir = k => { A.unlock(); const r = load(k); if (!r) return toast('Save ilegível.', 'erro'); if (r.restored) toast('O save principal estava corrompido; a cópia de segurança foi restaurada.', 'alerta'); startGame(r.S, Date.now() - r.saved); };
   const comecar = () => { A.unlock(); A.sfx('launch'); const o = { ...cfg }; if (cfg.mode !== 'sandbox') { delete o.cash; delete o.startDate; delete o.unlimited; } else if (!Number.isFinite(o.cash) || o.cash < 0 || o.cash > MAX_SANDBOX_CASH) { toast('Informe um caixa inicial entre US$ 0 e US$ 1 trilhão.', 'erro'); passo(1); return; } startGame(newGame(o)); };
   const voltar = (f, n = 'Voltar') => h('button.voltar', { type: 'button', onclick: () => { A.sfx('click'); f(); } }, icone('volta', 16), n), item = (n, d, f, cls = '') => h('button' + cls, { type: 'button', onclick: () => { A.sfx('click'); f(); } }, n, d ? h('small', d) : null);
-  const inicio = () => tela('', logo(cfg.color), h('h1', 'AI IDLE'), h('p.sub', 'Funde uma empresa de inteligência artificial e conviva com as escolhas, os custos e as consequências.'),
+  const inicio = () => tela('', logo(cfg.color,cfg.logo), h('h1', 'AI IDLE'), h('p.sub', 'Funde uma empresa de inteligência artificial e conviva com as escolhas, os custos e as consequências.'),
     h('div.lista', slots.length ? item('Continuar', `${slots[0][1].name}, ${dateStr(slots[0][1].date)}`, () => abrir(slots[0][0]), '.pri') : null, item('Nova partida', null, () => passo(0), slots.length ? '' : '.pri'), slots.length > 1 ? item('Carregar', null, carregar) : null, item('Som e imagem', null, opcoes), item('Sobre', null, sobre)));
   const carregar = () => tela('.passo', voltar(inicio), h('h2', 'Carregar'), h('div.lista', slots.map(([k, m]) => item(m.name, `${dateStr(m.date)} · ${k === 'auto' ? 'automático' : 'manual'}, ${new Date(m.t).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}`, () => abrir(k)))));
   const opcoes = () => tela('.passo', voltar(inicio), h('h2', 'Som e imagem'), ajustes.render(G, 'Som e imagem'));
@@ -242,7 +245,7 @@ function showMenu() {
   const escolha = (k, ops, ao) => { const d = h('p.desc', { 'aria-live': 'polite' }), bs = ops.map(([v, n, x]) => h('button', { type: 'button', onclick: () => { cfg[k] = v; A.sfx('click'); marcaOp(); ao?.(); } }, n)), marcaOp = () => { ops.forEach(([v], i) => { bs[i].classList.toggle('on', cfg[k] === v); bs[i].setAttribute('aria-pressed', cfg[k] === v); }); d.textContent = ops.find(o => o[0] === cfg[k])?.[2] || ''; }; marcaOp(); return [h('div.escolhas', bs), d]; };
   const PASSOS = [
     () => ['Sua empresa', h('label.f', 'Nome da empresa', h('input', { type: 'text', value: cfg.name, maxLength: 28, oninput: e => cfg.name = e.target.value, onchange: cena })), h('label.f', 'Seu nome', h('input', { type: 'text', value: cfg.founder, maxLength: 24, placeholder: 'Você', oninput: e => cfg.founder = e.target.value })),
-      h('h3', 'Cor da marca'), h('div.colors', ['#f2b35d', '#7ec8e3', '#a99bf5', '#59d39a', '#ff9ec7', '#ff6b6b'].map(c => h('button' + (cfg.color === c ? '.on' : ''), { type: 'button', style: { background: c, color: c }, 'aria-label': 'Cor ' + c, onclick: e => { cfg.color = c; e.target.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === e.target)); cena(); } })))],
+      h('h3','Identidade da empresa'),brandPicker(cfg,b=>{Object.assign(cfg,b);cena();},{previewName:'Marca da empresa'})],
     () => ['Como quer jogar?', escolha('mode', Object.entries(MODES).map(([k, m]) => [k, m.n, m.d]), () => passo(1)), cfg.mode === 'desafio' ? [h('h3', 'Desafio'), escolha('challenge', CHALLENGES.map(c => [c.id, c.n, c.d]))] : null,
       cfg.mode === 'sandbox' ? h('div.card', h('div.grid2', h('label.f', 'Caixa inicial (US$)', h('input', { type: 'number', value: cfg.cash, min: 0, max: MAX_SANDBOX_CASH, step: 1, oninput: e => cfg.cash = e.target.valueAsNumber })), h('label.f', 'Data de início', h('input', { type: 'date', value: cfg.startDate, min: '2022-12-01', max: '2030-12-31', oninput: e => cfg.startDate = e.target.value }))), h('label.ck', h('input', { type: 'checkbox', checked: cfg.unlimited, onchange: e => cfg.unlimited = e.target.checked }), 'Recursos ilimitados (reposição automática de caixa)'), h('p.muted', 'Eventos aleatórios e climáticos do modo livre continuam ativos. Após 2026, a cronologia de modelos inclui hipóteses simuladas até 2030. Configure o saldo durante o jogo em Empresa → Finanças.'), h('label.ck', h('input', { type: 'checkbox', checked: cfg.allTech, onchange: e => cfg.allTech = e.target.checked }), 'Todas as tecnologias pesquisadas')) : null],
     () => ['Onde começa?', escolha('region', Object.entries(REGIONS).map(([k, r]) => [k, r.n.split(' · ')[0], `${r.n.split(' · ')[1]}. ${r.d}`]), cena)],

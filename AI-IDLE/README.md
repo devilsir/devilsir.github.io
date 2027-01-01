@@ -166,3 +166,13 @@ Os indicadores Usuários e Entregues mantêm seus totais e exibem as novas ades�
 - `src/sim/market.js`, `src/sim/work.js`, `src/sim/game.js`: registros de lançamentos, adesão, cancelamentos, viralização, descontinuação e entregas. Entrega correta não é contada duas vezes.
 - `src/ui/hud-metrics.js`, `src/main.js` e CSS: atualização direta dos textos, explicações acessíveis, segundo nível do HUD no celular sem eliminar os controles de tempo.
 - `tests/hud-metrics.mjs`: teste do progresso real, coortes, janela de tempo, versões antigas de save e DOM.
+
+## Identidade visual
+
+A empresa e cada IA própria podem ter símbolos e cores independentes. O menu de criação da empresa e Ajustes → Jogo oferecem 24 símbolos vetoriais originais e 24 cores nomeadas, mais seletor de cor personalizada e entrada hexadecimal. O símbolo é exibido no cabeçalho e no letreiro 3D da instalação; o contraste da interface é adaptado para cores muito escuras sem mudar a cor escolhida do emblema. Em Laboratório → Treinar, a identidade é opcional; em Laboratório → Modelos, pode ser modificada após o treinamento. Os cartões de modelos próprios, produtos que os utilizam e benchmarks exibem suas marcas. Alterar a aparência não altera notas, custos ou pesos. Modelos antigos sem identidade usam a marca da empresa até receberem uma própria.
+
+- `src/data/branding.js`: catálogo de formas SVG, paleta, validação, contraste.
+- `src/sim/branding.js` e persistência: edição de identidade, herança para versões novas e migração segura.
+- `src/ui/branding.js`, `src/ui/icones.js`, menus e CSS: seletor reutilizável com prévia, opções acessíveis e layout móvel.
+- `src/render/cenario.js`/`world.js`: símbolo selecionado também no letreiro, com a mesma geometria vetorial.
+- `tests/branding.mjs`: catálogo, cor personalizada, treinamento, seleção nos painéis, independência modelo/empresa e saves.

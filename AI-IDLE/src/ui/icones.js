@@ -1,3 +1,4 @@
+import {BRAND_SYMBOLS,cleanBrand,brandBackdrop} from '../data/branding.js';
 // Ícones de traço único em grade de 24 px, para toda a interface falar a mesma língua visual.
 const T = {
   carrinho: 'M3 3h2l3 13h11l3-9H6 M9 21h.01 M18 21h.01',
@@ -22,4 +23,12 @@ const T = {
   local: 'M4 11l8-7 8 7M6 9.500V20h12V9.500M10 20v-5h4v5', camadas: 'M12 4l9 5-9 5-9-5zM3 14l9 5 9-5', alvo: 'M12 5v14M5 12h14',
 };
 export function icone(k, n = 20) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); for (const [a, v] of Object.entries({ viewBox: '0 0 24 24', width: n, height: n, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) s.setAttribute(a, v); const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', T[k]); s.appendChild(p); return s; }
-export function logo(c) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 32 32'); s.setAttribute('class', 'logo'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = `<path d="M16 2 29 9v14L16 30 3 23V9zM16 9l-7 3.600v6.800L16 23l7-3.600v-6.800z" fill="${c}" fill-rule="evenodd"/>`; return s; }
+export function logo(c,k='prisma') {
+ const b=cleanBrand({color:c,logo:k}),v=BRAND_SYMBOLS[b.logo],ns='http://www.w3.org/2000/svg',s=document.createElementNS(ns,'svg');
+ for(const [a,val] of Object.entries({viewBox:'0 0 32 32',class:'logo','aria-hidden':'true','data-brand-symbol':b.logo,'data-brand-color':b.color}))s.setAttribute(a,val);
+ if(brandBackdrop(b.color)==='#e8eef5'){const bg=document.createElementNS(ns,'rect');for(const [a,val] of Object.entries({x:0,y:0,width:32,height:32,rx:5,fill:'#e8eef5'}))bg.setAttribute(a,val);s.appendChild(bg);}
+ const p=document.createElementNS(ns,'path');p.setAttribute('d',v.d);
+ if(v.stroke){p.setAttribute('fill','none');p.setAttribute('stroke',b.color);p.setAttribute('stroke-width',v.width);p.setAttribute('stroke-linecap','round');p.setAttribute('stroke-linejoin','round');}
+ else{p.setAttribute('fill',b.color);p.setAttribute('fill-rule','evenodd');}
+ s.appendChild(p);return s;
+}

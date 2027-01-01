@@ -1,3 +1,4 @@
+import {cleanBrand} from '../data/branding.js';
 // Laboratório: dados → arquitetura → treinamento → pós-treino → avaliação → publicação.
 // O modelo de desempenho é uma lei de escala SIMPLIFICADA (estilo Chinchilla) e não reproduz números reais.
 import { DK, DOM, LIC } from '../data/models.js';
@@ -128,7 +129,7 @@ export function startTraining(S, o) {
   const mem = trainMem(sp.p, prec, 'full', batch); if (mem > pool.vram * .92) return no(`Memória insuficiente: precisa de ~${Math.ceil(mem)} GB de VRAM entre as GPUs de treino; há ${pool.vram} GB. Reduza o modelo ou some GPUs.`);
   if(!canAllocate(S,{key:'new',kind:'pre',where:o.where||'all',mem,order:S.hour+1}))return no('Memória compartilhada insuficiente: pause outro treino ou adicione GPUs.');
   const {ds: selected,...inputs}=config;
-  const t={...inputs,id:uid(S,'tr'),started:S.hour,status:'rodando',done:0,total:steps,last:0,ck:0,loss:[],vloss:[],log:[],hours:0,cost:0,kwh:0,fail:0};
+  const t={...inputs,brand:cleanBrand(o.brand,S.company),id:uid(S,'tr'),started:S.hour,status:'rodando',done:0,total:steps,last:0,ck:0,loss:[],vloss:[],log:[],hours:0,cost:0,kwh:0,fail:0};
   S.trainings.unshift(t); trimTrainings(S); emit('sfx', 'train'); note(S, 'info', `Treinamento de ${sp.n} iniciado: ${(steps / 1e21).toFixed(2)} ZFLOP necessários.`, 'laboratorio');
   return yes('Treinamento iniciado. Acompanhe a perda (loss) de treino e validação.', { t });
 }
@@ -181,7 +182,7 @@ function finishTraining(S, t) {
   const existing = S.models.find(m => m.id === t.modelId) || S.models.find(m => m.train === t.id && !m.derivedFrom && !m.stage?.includes('destilado'));
   if (existing) { t.modelId = existing.id; return; }
   const f=clamp(t.done/flops(t.sp.a,t.tok,t.epochs),0,1), {s,L}=trainingOutcome(S,t,f);
-  const m = { id: uid(S, 'md'), n: t.sp.n, ...nextModelVersion(S,t.sp.n), sp: t.sp, p: t.sp.p, a: t.sp.a, ctx: t.sp.ctx, base: { ...s }, s, stage: ['pré-treino'], data: t.data, contam: t.contam, pii: t.pii, risk: t.risk, published: false, lic: 'prop', access: [], card: '', users: 0, evals: [], born: S.hour, gen: L.va, trust: 0, vers: [], train: t.id };
+  const m = { id: uid(S, 'md'), n: t.sp.n,brand:cleanBrand(t.brand,S.company), ...nextModelVersion(S,t.sp.n), sp: t.sp, p: t.sp.p, a: t.sp.a, ctx: t.sp.ctx, base: { ...s }, s, stage: ['pré-treino'], data: t.data, contam: t.contam, pii: t.pii, risk: t.risk, published: false, lic: 'prop', access: [], card: '', users: 0, evals: [], born: S.hour, gen: L.va, trust: 0, vers: [], train: t.id };
   t.modelId = m.id; S.models.push(m); S.stat.bestModel = Math.max(S.stat.bestModel || 0, avgScore(s)); emit('sfx', 'success');
   note(S, 'bom', `${m.n} terminou o pré-treinamento. Perda de validação: ${L.va.toFixed(2)}. Avalie antes de publicar.`, 'laboratorio');
 }
@@ -217,7 +218,7 @@ export function tickPost(S,alloc=trainingAllocations(S)) {
     if (P.dom) { const k = j.dom; m.s[k] = clamp(m.s[k] + (P.full ? 12 : 9) * qa * (1 - m.s[k] / 115), 1, 97); if (P.full) for (const q of DK) if (q !== k && m.s[q] > 0) m.s[q] = clamp(m.s[q] - 2.5, 1, 97); }
     if (j.kind === 'raciocinio') m.reason = 1;
     if (j.kind === 'interp') { const k = DK.filter(q => m.s[q] > 0).sort((a, b) => m.s[a] - m.s[b])[0]; m.s[k] = clamp(m.s[k] + 10, 1, 97); }
-    if (j.kind === 'destila') { const r = j.ratio, d = { ...m, id: uid(S, 'md'), derivedFrom: m.id, continuous: null,n: `${m.n} Mini`, ...nextModelVersion(S,m.n+' Mini'), evalOk:null, p: +(m.p * r).toFixed(2), a: +(m.a * r).toFixed(2), s: {}, published: false, users: 0, evals: [], vers: [], born: S.hour, stage: [...m.stage, 'destilado'], access: [], lic: 'prop' }; for (const k of DK) d.s[k] = m.s[k] ? clamp(m.s[k] - (1 - r) * 14, 1, 97) : 0; S.models.push(d); note(S, 'bom', `${d.n} criado por destilação: ${d.p}B parâmetros.`, 'laboratorio'); m.vers.pop(); continue; }
+    if (j.kind === 'destila') { const r = j.ratio, d = { ...m, brand:cleanBrand(m.brand,S.company), id: uid(S, 'md'), derivedFrom: m.id, continuous: null,n: `${m.n} Mini`, ...nextModelVersion(S,m.n+' Mini'), evalOk:null, p: +(m.p * r).toFixed(2), a: +(m.a * r).toFixed(2), s: {}, published: false, users: 0, evals: [], vers: [], born: S.hour, stage: [...m.stage, 'destilado'], access: [], lic: 'prop' }; for (const k of DK) d.s[k] = m.s[k] ? clamp(m.s[k] - (1 - r) * 14, 1, 97) : 0; S.models.push(d); note(S, 'bom', `${d.n} criado por destilação: ${d.p}B parâmetros.`, 'laboratorio'); m.vers.pop(); continue; }
     Object.assign(m,nextModelVersion(S,m.n)); m.stage.push(P.n); S.stat.bestModel = Math.max(S.stat.bestModel || 0, avgScore(m.s)); note(S, 'bom', `${m.n} ${m.ver}: ${P.n} concluído.`, 'laboratorio'); }
 }
 export function rollback(S, mid) { const m = S.models.find(x => x.id === mid); const v = m?.vers.pop(); if (!v) return no('Não há versão anterior.'); m.s = v.s; m.stage = v.stage; m.ver = v.ver; ensureUniqueCurrentVersion(S,m); S._host = null; return yes(`Voltou para ${m.ver}.`); }

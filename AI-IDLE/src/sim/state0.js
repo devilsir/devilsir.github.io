@@ -1,3 +1,4 @@
+import {cleanBrand} from '../data/branding.js';
 // Criação do estado inicial de uma partida.
 import { REGIONS } from '../data/regions.js';
 import { SITE_TYPES } from '../data/hardware.js';
@@ -32,7 +33,7 @@ export function newGame(o = {}) {
   const initialCash = sandbox ? (Number.isFinite(o.cash) ? Math.round(clamp(o.cash, 0, MAX_SANDBOX_CASH)) : 200000) : Math.round(ch?.cash ?? o.cash ?? D.cash);
   const S = {
     v: VERSION, seed: (o.seed ?? Math.floor(Math.random() * 1e9)) | 0, rng: 0, nextId: 1, start, hour: 8, mode: o.mode || 'historico', challenge: ch?.id || null, diffKey: DIFFS[o.diff] ? o.diff : 'normal', diff: { ...D }, goal: o.goal || 'valor',
-    company: { name: (o.name || 'Aurora IA').slice(0, 28), color: /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#f2b35d', logo: o.logo || 'prisma', region: reg, spec: sp }, specBonus: { ...SPECS[sp].bonus },
+    company: { name: (o.name || 'Aurora IA').slice(0, 28), ...cleanBrand(o), region: reg, spec: sp }, specBonus: { ...SPECS[sp].bonus },
     cash: initialCash, ...(sandbox ? { sandbox: { unlimited: o.unlimited === true } } : {}), assets: 0, month: {}, today: {}, months: [], hist: [], loans: [], equity: 1, log: [], notifications: [], notificationSeq: 0, news: [], events: [], fired: {}, econ: { infl: 1, energia: 1, juros: 1 },
     rep: { trust: 50 + (SPECS[sp].bonus.trust || 0), green: 50, transp: 45 }, stat: { valuation: 0, users: 0, profitTotal: 0, placed: 0, failures: 0, overheats: 0, jobsOk: 0, jobsBad: 0, tokIn: 0, tokOut: 0, incidents: 0, gpuOcc: .5, agentsCost: 0, kwIT: 0 }, tot: { kwh: 0, wd: 0, wc: 0, co2: 0 },
     hudMetrics:{since:8,hours:[]},staff: [], pool: [], agents: [], tasks: [], offers: [], flow: { rounds: 3, budget: 60, timeout: 45, approve: false, who: { plano: 'qualquer', fazer: 'qualquer', testar: 'qualquer', revisar: 'qualquer' }, auto: false }, reuse: 0,

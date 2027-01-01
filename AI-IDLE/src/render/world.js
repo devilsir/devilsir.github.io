@@ -76,8 +76,8 @@ export function createWorld(el, getS, opts) {
     const havia = st.id === siteId && !mudou && modG.size ? new Set(modG.keys()) : null; clear(); siteId = st.id; W = st.w; H = st.h; root = new THREE.Group(); scene.add(root); modG = new Map(); ledInfo = []; ventos = []; links = []; holos = []; brilhoInfo = []; spins = []; tanques = []; gates = []; pickables = []; obra = null; assentos = { desk: [], rest: [], meet: [] };
     const dc = st.type === 'datacenter'; scene.environment = envs[st.type] ||= ambiente(renderer, dc); hemi.intensity = dc ? .7 : .5; sun.color.set(dc ? 0xffeedd : 0xffcf9e); sun.intensity = dc ? 3.6 : 4.6;
     // cenário: refeito apenas quando muda o terreno, a região ou a marca
-    const ch = [st.id, W, H, st.type, st.porte, st.patio || 0, st.agua?.fonte, st.region, S.company.color, S.company.name].join('|');
-    if (ch !== cenCh) { if (cen) { if(cen.caminhao?.activeIds?.length)deliveryQueue.set(st.id,[...(deliveryQueue.get(st.id)||[]),...cen.caminhao.activeIds]); scene.remove(cen.raiz); soltar(cen.raiz); } cen = montarCenario(R, S, st); placa = letreiro(S.company.name, S.company.color, dc); solto(placa.material); cen.lados[0].add(placa); placa.position.x = -W * .02; placa.position.z = -H / 2 + (dc ? .13 : .08); scene.add(cen.raiz); povoar(st); manancial(S, st); cen.delivery = createDeliveryProps(st, cen, S.company.color); cenCh = ch; ctl.maxDistance = Math.max(70, Math.max(W+(st.patio||0),H)*3.2); }
+    const ch = [st.id, W, H, st.type, st.porte, st.patio || 0, st.agua?.fonte, st.region, S.company.color,S.company.logo, S.company.name].join('|');
+    if (ch !== cenCh) { if (cen) { if(cen.caminhao?.activeIds?.length)deliveryQueue.set(st.id,[...(deliveryQueue.get(st.id)||[]),...cen.caminhao.activeIds]); scene.remove(cen.raiz); soltar(cen.raiz); } cen = montarCenario(R, S, st); placa = letreiro(S.company.name, S.company.color, dc,S.company.logo); solto(placa.material); cen.lados[0].add(placa); placa.position.x = -W * .02; placa.position.z = -H / 2 + (dc ? .13 : .08); scene.add(cen.raiz); povoar(st); manancial(S, st); cen.delivery = createDeliveryProps(st, cen, S.company.color); cenCh = ch; ctl.maxDistance = Math.max(70, Math.max(W+(st.patio||0),H)*3.2); }
     montarBloco(S, st); U.uRoof.value = nivel==='r' ? 1 : 0; if (nivel !== -1 && cen.delivery) { pickables.push(cen.delivery.g); deliveryLabel = lbl('Entregas', 'sign'); } if (nivel==='r' && bloco?.piso) { bloco.piso.userData.pick={kind:'floor'}; pickables.push(bloco.piso); } else if(nivel!== 'f' && nivel!=='p') { pickables.push(cen.piso); cen.piso.userData.pick = { kind: 'floor' }; } U.uPiso.value.set(-W / 2, -H / 2, 1 / W, 1 / H);
     const alc = Math.max(W, H) * .5 + 7; const fs = Math.max(1, W / 24); sun.position.set((W * .55 + 10), 16 * fs, H * .1 + 2.5); Object.assign(sun.shadow.camera, { left: -alc, right: alc, top: alc * .8, bottom: -alc * .8, near: 1, far: 70 * fs }); sun.shadow.camera.updateProjectionMatrix();
     if (st.building) { const k = new Lote(); andaimes(k); obra = new THREE.Group(); k.malhas(R, obra); root.add(obra); labels.push({ el: lbl('Em obra', 'alert'), pos: V(0, 4, 0) }); }
@@ -127,7 +127,7 @@ export function createWorld(el, getS, opts) {
       const floors=(st.up||0)+1;
       if(nivel==='f'||nivel==='p'){
         bloco={g:corpo(R,S,st,0,floors,true)};
-        const l=letreiro(S.company.name,S.company.color,0);solto(l.material);l.scale.setScalar(1.9);l.position.set(0,floors*ALT-.75,H/2+.36);bloco.g.add(l);
+        const l=letreiro(S.company.name,S.company.color,0,S.company.logo);solto(l.material);l.scale.setScalar(1.9);l.position.set(0,floors*ALT-.75,H/2+.36);bloco.g.add(l);
       } else if(nivel==='r'){
         bloco={g:corpo(R,S,st,-ALT*floors,floors,true)};
         const roof=laje(R,st);bloco.g.add(roof.g);bloco.piso=roof.piso;
