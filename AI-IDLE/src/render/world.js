@@ -19,6 +19,7 @@ import { incoming, mailbox } from '../sim/deliveries.js';
 import { createDeliveryProps, updateDeliveryProps } from './delivery-scene.js';
 import { deliveryFrame, deliveryDelta } from './delivery-sequence.js';
 import { monitorTask, monitorDepartment } from './workflow-screen.js';
+import {desktopGroup,desktopFrame,desktopAnimationRate} from './desktop-screen.js';
 import { meetingAccess,routeClear } from './seat-access.js';
 import { createGlobe } from './globe.js';
 import { Nav } from './nav.js';
@@ -88,7 +89,7 @@ export function createWorld(el, getS, opts) {
       const ini = [lote.buf.op.i.length, lote.buf.vd.i.length, lote.buf.tl.p.length / 3], [w, h] = dims(m.t, m.r), c = cell2w(m.x + desloca(st, m.f) + w / 2, m.y + h / 2), ry = -m.r * Math.PI / 2, k = m.wait > 0 ? espera : lote, d = dados(m.id), M = MODULES[m.t]; if(isFence(m.t))d.fencePaths=fenceLocalPlan(m,st.mods);if(m.f==='r')c.y=(nivel==='r'?0:ALT*((st.up||0)+1))+.037; k.reset(); k.em(c.x, c.y, c.z, ry, 0, 0, k => (BUILD[m.t] || (k => k.caixa(.8, .8, .8, P.cinza)))(k, d));
       const g = new THREE.Group(); g.position.copy(c); g.rotation.y = ry; g.updateMatrixWorld(true); g.userData = { pick: { kind: 'mod', id: m.id }, mod: m, d, topo: k.max.y }; root.add(g); modG.set(m.id, g); pickables.push(g); const t = k.max.clone().sub(k.min), alvo = new THREE.Mesh(new THREE.BoxGeometry(Math.max(.2, t.x), Math.max(.2, t.y), Math.max(.2, t.z)), INVIS); alvo.position.copy(k.min).add(k.max).multiplyScalar(.5).sub(c).applyAxisAngle(EIXO_Y, -ry); alvo.rotation.y = -ry; alvo.visible = false; g.add(alvo);
       if (m.wait > 0) { labels.push({ el: lbl('', ''), pos: c.clone().setY(k.max.y + .35), mod: m }); continue; }
-      const postos = postosDe(lote.buf.tl, ini[2], d.assentos.map(a => V(a[0], 0, a[1]).applyMatrix4(g.matrixWorld)));
+      const postos = postosDe(lote.buf.tl, ini[2], d.assentos.map(a => V(a[0], 0, a[1]).applyMatrix4(g.matrixWorld)),desktopGroup(hash(m.id)));
       nav.rasterizar(lote.buf.op, ini[0]); nav.rasterizar(lote.buf.vd, ini[1]);
       if(d.fence&&(m.f!=='r'||nivel==='r'))nav.barreira(c.x,c.z,m.r,m.t,fencePlan(m,st.mods));
       if(d.gate){
@@ -107,6 +108,7 @@ export function createWorld(el, getS, opts) {
       if (d.gira) { const q = new THREE.Mesh(new THREE.TorusKnotGeometry(.24, .068, 120, 14), OURO); q.position.copy(loc(...d.gira)); q.castShadow = true; q.raycast = () => {}; root.add(q); spins.push(q); }
       const tipo = M.desk || M.lab || M.data || M.noc || M.secmon ? 'desk' : M.rest ? 'rest' : M.meet ? 'meet' : null; if (tipo) for (const [i, [x, z, r, q, pose]] of d.assentos.entries()) { const p = loc(x, 0, z), posto = postos[i + 1], grupo = postos[0]; assentos[tipo].push({ posto, grupo, p, ry: ry + r, h: q, pose, m, g, pr: M.desk ? 0 : 1 }); if (M.holo) assentos.meet.push({ posto, grupo, p, ry: ry + r, h: q, pose, m, g }); }
     }
+    const initPosto=U.tPosto.value.image.data;initPosto.fill(0);for(let i=1;i<Math.min(1024,nPosto);i++)initPosto[i*4]=.20;U.tPosto.value.needsUpdate=true;
     assentos.desk.sort((a, b) => a.pr - b.pr); lote.malhas(R, root); for (const k of ['op', 'fo', 'vd']) { const g = espera.geometria(k); if (g) { const m = new THREE.Mesh(g, PROJETO); m.raycast = () => {}; root.add(m); } }
     for (const g of modG.values()) for (const c of g.children) c.raycast = THREE.Mesh.prototype.raycast;
     // frentes com LEDs (servidores, switches, visores)
@@ -152,8 +154,8 @@ export function createWorld(el, getS, opts) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix); const m = new THREE.Mesh(g, FLUXO[k]); m.raycast = () => {}; m.castShadow = true; m.frustumCulled = false; root.add(m); tubos[k] = m; }
   }
   /** Dá a cada tela o número do assento à sua frente; painéis altos seguem o grupo do móvel; sem assento, ficam apagadas */
-  function postosDe(B, ini, seats) {
-    const g = Math.min(1023, nPosto++), ids = [g, ...seats.map(() => Math.min(1023, nPosto++))]; for (let v = ini; v < B.p.length / 3; v += 4) { let x = 0, y = 0, z = 0; for (let i = 0; i < 4; i++) { x += B.p[(v + i) * 3] / 4; y += B.p[(v + i) * 3 + 1] / 4; z += B.p[(v + i) * 3 + 2] / 4; } let id = 0, md = 1.35; if (y > 1.05) id = g; else seats.forEach((s, i) => { const dx = s.x - x, dz = s.z - z, nx = B.n[v * 3], nz = B.n[v * 3 + 2], fr = dx * nx + dz * nz, d = Math.hypot(dx, dz); if (fr > .08 && Math.abs(dx * nz - dz * nx) < .82 && d < md) { md = d; id = ids[i + 1]; } }); for (let i = 0; i < 4; i++) B.s[(v + i) * 4] = id; } return ids;
+  function postosDe(B, ini, seats,group) {
+    const g = Math.min(1023, nPosto++), ids = [g, ...seats.map(() => Math.min(1023, nPosto++))]; for (let v = ini; v < B.p.length / 3; v += 4) { let x = 0, y = 0, z = 0; for (let i = 0; i < 4; i++) { x += B.p[(v + i) * 3] / 4; y += B.p[(v + i) * 3 + 1] / 4; z += B.p[(v + i) * 3 + 2] / 4; } let id = 0, md = 1.35; if (y > 1.05) id = g; else seats.forEach((s, i) => { const dx = s.x - x, dz = s.z - z, nx = B.n[v * 3], nz = B.n[v * 3 + 2], fr = dx * nx + dz * nz, d = Math.hypot(dx, dz); if (fr > .08 && Math.abs(dx * nz - dz * nx) < .82 && d < md) { md = d; id = ids[i + 1]; } }); for (let i = 0; i < 4; i++) {B.s[(v + i) * 4] = id;B.s[(v+i)*4+1]=group;} } return ids;
   }
   const emUso = new Set(), stageByScreen = new Map();
   function animarTelas(S, dt) {
@@ -177,12 +179,13 @@ export function createWorld(el, getS, opts) {
     const D = U.tPosto.value.image.data;
     for (let i = 1; i < Math.min(1024, nPosto); i++) {
       const on = emUso.has(i), info = stageByScreen.get(i);
-      D[i * 4] = Math.max(0, Math.min(1, D[i * 4] + (on ? 2.5 : -.9) * dt));
-      if (on) D[i * 4 + 1] += dt;
+      D[i * 4] = Math.max(.20, Math.min(1, D[i * 4] + (on ? 2.5 : -.9) * dt));
+      if (on&&!opts.reduce) D[i * 4 + 1] += dt*desktopAnimationRate(opts.simulationSpeed);
       if (on) { D[i * 4 + 2] = info?.stage || 0; D[i * 4 + 3] = info?.progress || 0; }
-      else if (!D[i * 4]) { D[i * 4 + 2] = 0; D[i * 4 + 3] = 0; }
+      else if (D[i * 4]<=.20) { D[i * 4 + 2] = 0; D[i * 4 + 3] = 0; }
     }
     U.tPosto.value.needsUpdate = true;
+    R.desktop.render(dt,{speed:opts.simulationSpeed,reduce:opts.reduce,paused:false,stages:[...new Set(Array.from(stageByScreen.values(),s=>s.stage))]});
   }
   /** Rua: pedestres na calçada oposta, alguém no ponto e na mesa da praça, e carros com farol */
   function povoar(st) {
@@ -393,7 +396,8 @@ export function createWorld(el, getS, opts) {
         }
         animar(g, 'andar', t, dt, { vel: Math.max(.3, w.v || 0) });
       } else { const a = w.lugar; let pose = w.st; if (a) { P0.x += (a.p.x - P0.x) * Math.min(1, dt * 5); P0.z += (a.p.z - P0.z) * Math.min(1, dt * 5); w.sentado = a.h > .1; vira(g, a.ry, dt, 6); } else if (w.olha) vira(g, Math.atan2(w.olha.x - P0.x, w.olha.z - P0.z), dt, 5); else if (w.st === 'protesta' || p.off) vira(g, 0, dt, 3);
-        if (w.aceno > 0) { w.aceno -= dt; pose = 'acena'; if (!a) vira(g, Math.atan2(camera.position.x - P0.x, camera.position.z - P0.z), dt, 9); } else if (pose === 'parado') { const q = Math.sin(t * .17 + w.h); pose = q > .55 ? 'telefone' : q < -.35 ? 'cruzado' : pose; } animar(g, pose, t, dt, { quadril: a?.h || undefined, sentado: a?.h > .1 }); }
+        if (w.aceno > 0) { w.aceno -= dt; pose = 'acena'; if (!a) vira(g, Math.atan2(camera.position.x - P0.x, camera.position.z - P0.z), dt, 9); } else if (pose === 'parado') { const q = Math.sin(t * .17 + w.h); pose = q > .55 ? 'telefone' : q < -.35 ? 'cruzado' : pose; } const activeScreen=a&&stageByScreen.get(a.posto||a.grupo),action=pose==='digita'&&activeScreen?.stage?desktopFrame(activeScreen.stage,desktopGroup(hash(a.m.id)),R.desktop.elapsed):null;
+        animar(g,pose,t,dt,{quadril:a?.h||undefined,sentado:a?.h>.1,desktopAction:opts.reduce?null:action}); }
       sombra(g.position, w.lugar && !w.path.length ? .8 : .66);
     }
     for(const gate of gates){

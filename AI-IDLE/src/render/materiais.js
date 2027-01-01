@@ -3,7 +3,7 @@
 // O mapa de luz (tLuz) cobre o terreno visto de cima: rgb = luz ambiente local, a = oclusão de contato.
 import * as THREE from 'three';
 import { atlasFolhas } from './flora.js';
-import { workflowScreenGLSL } from './workflow-screen.js';
+import {createDesktopRenderer,DESKTOP_W,DESKTOP_H,DESKTOP_GROUPS,DESKTOP_STAGES} from './desktop-screen.js';
 import { criarTexturas, criarTelas, mancha, EMISSIVA, CAMADA } from './texturas.js';
 
 const vazia = (r, g, b, a) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, a]), 1, 1); t.needsUpdate = true; return t; };
@@ -11,7 +11,7 @@ const vazia = (r, g, b, a) => { const t = new THREE.DataTexture(new Uint8Array([
 export const U = {
   tAlb: { value: null }, tNor: { value: null }, tLuz: { value: vazia(128, 128, 128, 255) }, uLuz: { value: new THREE.Vector4(0, 0, 1, 1) },
   tMapa: { value: vazia(0, 0, 0, 0) }, uPiso: { value: new THREE.Vector4(0, 0, 1, 1) }, uGrade: { value: 0 },
-  tRef: { value: vazia(0, 0, 0, 255) }, uRefM: { value: new THREE.Matrix4() }, uRef: { value: 0 }, uTempo: { value: 0 }, tTelas: { value: null }, tFolha: { value: null },
+  tRef: { value: vazia(0, 0, 0, 255) }, uRefM: { value: new THREE.Matrix4() }, uRef: { value: 0 }, uTempo: { value: 0 }, tTelas: { value: null }, tDesktop: {value:null}, tFolha: { value: null },
   // um texel por posto de trabalho: r = brilho da tela, g = tempo de uso acumulado (a rolagem para quando a pessoa sai)
   tPosto: { value: (() => { const t = new THREE.DataTexture(new Float32Array(1024 * 4), 1024, 1, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; })() },
   // estado do lugar: seca (0..1), chão molhado, apagão interno e apagão da rua
@@ -162,8 +162,19 @@ let R = null;
 /** Cria (uma vez) os materiais e texturas da cena */
 export function recursos(tam, aniso) {
   if (R) return R; const t = criarTexturas(tam, aniso); U.tAlb.value = t.alb; U.tNor.value = t.nor; U.tTelas.value = criarTelas(); U.tFolha.value = atlasFolhas();
+  const desktopData=new Uint8Array(DESKTOP_W*DESKTOP_H*4*DESKTOP_GROUPS*DESKTOP_STAGES);
+  const desktopTexture=new THREE.DataArrayTexture(desktopData,DESKTOP_W,DESKTOP_H,DESKTOP_GROUPS*DESKTOP_STAGES);
+  desktopTexture.format=THREE.RGBAFormat;desktopTexture.type=THREE.UnsignedByteType;desktopTexture.colorSpace=THREE.SRGBColorSpace;desktopTexture.minFilter=THREE.LinearFilter;desktopTexture.magFilter=THREE.LinearFilter;desktopTexture.generateMipmaps=false;
+  U.tDesktop.value=desktopTexture;
+  const desktop=createDesktopRenderer({canvas:document.createElement('canvas'),upload(layer,pixels){
+    const row=DESKTOP_W*4,offset=layer*DESKTOP_H*row;
+    for(let y=0;y<DESKTOP_H;y++)desktopData.set(pixels.subarray(y*row,(y+1)*row),offset+(DESKTOP_H-1-y)*row);
+    desktopTexture.addLayerUpdate(layer);desktopTexture.needsUpdate=true;
+  }});
+  desktop.render(0,{paused:true});
   const base = o => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, dithering: true, ...o });
   return R = {
+    desktop,
     op: estender(base()), piso: estender(base(), { PISO: '' }),
     folha: estender(base({ side: THREE.DoubleSide }), {}), // folhas de palmeira e tecidos finos
     ext: estender(new THREE.MeshLambertMaterial({ vertexColors: true, dithering: true }), { EXT: '' }), extFolha: estender(new THREE.MeshLambertMaterial({ vertexColors: true, dithering: true, side: THREE.DoubleSide }), { EXT: '' }),
@@ -171,12 +182,13 @@ export function recursos(tam, aniso) {
     vd: estender(base({ transparent: true, opacity: .13, depthWrite: false }), { VIDRO: '' }),
     leds: estender(base(), { LEDS: '' }),
     tl: new THREE.ShaderMaterial({ // telas: conteúdo em camadas, rolagem no código e no terminal
-      uniforms: { tTelas: U.tTelas, tPosto: U.tPosto, uApagao: U.uApagao }, defines: {},
-      vertexShader: 'precision highp sampler2D; uniform sampler2D tPosto; attribute vec4 aSurf; varying vec2 vU; varying float vT; varying float vF; varying vec4 vP; varying vec3 vN2, vV2; void main(){ vU = uv; vP = texelFetch(tPosto, ivec2(int(aSurf.x + .5), 0), 0); vT = aSurf.z; vF = aSurf.w; vec4 mv = modelViewMatrix * vec4(position, 1.); vN2 = normalMatrix * normal; vV2 = -mv.xyz; gl_Position = projectionMatrix * mv; }',
-      fragmentShader: `precision highp sampler2DArray; uniform sampler2DArray tTelas; uniform float uApagao; varying vec2 vU; varying vec4 vP; varying float vT, vF; varying vec3 vN2, vV2;
-        ${workflowScreenGLSL}
+      uniforms: { tTelas: U.tTelas,tDesktop:U.tDesktop, tPosto: U.tPosto, uApagao: U.uApagao }, defines: {},
+      vertexShader: 'precision highp sampler2D; uniform sampler2D tPosto; attribute vec4 aSurf; varying vec2 vU; varying float vT; varying float vF; varying float vG; varying float vSeat; varying vec4 vP; varying vec3 vN2, vV2; void main(){ vU = uv; vP = texelFetch(tPosto, ivec2(int(aSurf.x + .5), 0), 0); vT = aSurf.z; vF = aSurf.w;vG=aSurf.y;vSeat=aSurf.x; vec4 mv = modelViewMatrix * vec4(position, 1.); vN2 = normalMatrix * normal; vV2 = -mv.xyz; gl_Position = projectionMatrix * mv; }',
+      fragmentShader: `precision highp sampler2DArray; uniform sampler2DArray tTelas;uniform sampler2DArray tDesktop; uniform float uApagao; varying vec2 vU; varying vec4 vP; varying float vT, vF,vG,vSeat; varying vec3 vN2, vV2;
         void main(){ float c = floor(vT + .5); vec2 u = vU; float rola = c < 1.5 ? 1. : 0.; u.y -= rola * floor(vP.y * (2. + vF * 3.) + vF * 20.) / 20.;
-          vec3 k = vP.z > .5 ? workflowScreen(vU, vP.z, vP.w, vP.y, vF) : texture(tTelas, vec3(u, c)).rgb; float nv = max(0., dot(normalize(vN2), normalize(vV2))), borda = smoothstep(0., .02, min(min(vU.x, 1. - vU.x), min(vU.y, 1. - vU.y)));
+          float layer=clamp(floor(vP.z+.5),0.,11.)*3.+clamp(floor(vG+.5),0.,2.);
+          vec3 k = vSeat>.5 ? texture(tDesktop,vec3(clamp(vU,vec2(.002),vec2(.998)),layer)).rgb : texture(tTelas, vec3(u, c)).rgb;
+          if(vSeat>.5&&vP.z>.5&&vU.y<.016){k=mix(vec3(.06,.10,.14),vec3(.25,.85,.65),step(vU.x,clamp(vP.w,0.,1.)));} float nv = max(0., dot(normalize(vN2), normalize(vV2))), borda = smoothstep(0., .02, min(min(vU.x, 1. - vU.x), min(vU.y, 1. - vU.y)));
           vec2 pt = (vU - vec2(.955, .07)) * vec2(1.7, 1.); float led = (1. - smoothstep(.008, .018, length(pt))) * (1. - vP.x) * (1. - uApagao);
           gl_FragColor = vec4(vec3(.9, .42, .08) * led + k * 1.35 * vP.x * (1. - .97 * uApagao) * (.55 + .45 * nv) * borda + vec3(.05, .07, .1) * pow(clamp(1. - nv, 0., 1.), 3.), 1.);
           #include <colorspace_fragment>

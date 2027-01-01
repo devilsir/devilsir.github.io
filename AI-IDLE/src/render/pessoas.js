@@ -90,9 +90,15 @@ export function animar(g, estado, t, dt, v = {}) {
     const vel = v.vel || 1.3, m = Math.min(1, vel / 1.25); const A = Math.max(.14, .52 * m); u.fase += dt * vel * 2.28 / Math.sin(A); const p = u.fase, q = s(p), c = Math.cos(p), jo = x => .1 + Math.pow(Math.max(0, s(x + 1.95)), 1.4) * 1.05 * m;
     poe(a, .69 - .012 * m + Math.abs(c) * .024 * m, .02 + .05 * m, .03 + .03 * m, q * .15 * m, -.04, -q * .11 * m + olha * .25, q * .52 * m, .08, -.3 - Math.max(0, -q) * .45 * m, -q * .52 * m, -.08, -.3 - Math.max(0, q) * .45 * m, -q * A - .05 * m, jo(p), q * A - .05 * m, jo(p + Math.PI), c * .035 * m, -c * .02 * m);
   } else if (estado === 'digita') {
-    const alonga = s(f * .13) > .955, pensa = !alonga && s(f * .31) > .72, k = pensa || alonga ? 0 : 1;
+    const ds=v.desktopAction;
+    const alonga=!ds&&s(f*.13)>.955,pensa=!ds&&!alonga&&s(f*.31)>.72,k=ds?Number(ds.action==='type'):pensa||alonga?0:1;
     if (alonga) poe(a, H, 0, -.2, 0, -.28, 0, -2.75, .34, -.5, -2.75, -.34, -.5, -1.35, 1.2, -1.35, 1.25, s(f * .9) * .04, 0, .5, -.5);
     else poe(a, H, 0, .07 + resp, olha * .15, .1, olha * .5, -.5 + s(f * 13) * .02 * k, -.1, -1.05 + s(f * 17) * .05 * k, pensa ? -1.15 : -.5 + s(f * 14 + 1) * .02, pensa ? .12 : .1, pensa ? -2 : -1.05 + s(f * 19 + 2) * .05, -1.5, 1.42, -1.5, 1.5, 0, pensa ? .07 : 0, .22, pensa ? .25 : -.22);
+    if(ds&&ds.action!=='type'){
+      const x=(ds.cursor[0]-128)/128,y=(ds.cursor[1]-80)/80,click=ds.action==='click'?Math.sin(ds.t*18)*.035:0;
+      a[8]=-1.05;a[9]=-.38+y*.068;a[10]=-.20-x*.08;a[11]=-.94+click;a[19]=-.18+x*.14;
+      a[5]=x*.10;a[4]=y*.06;
+    }
   } else if (estado === 'acena') { const o = s(t * 9) * .32, st = v.sentado; poe(a, st ? H : .7, 0, -.02, 0, -.08, 0, st ? -.4 : .03, .1, st ? -1 : -.2, -2.55, -.42 + o * .4, -.45, st ? -1.45 : -.02, st ? 1.4 : .03, st ? -1.45 : .03, st ? 1.4 : .03, .03, .06, 0, -o); }
   else if (estado === 'inclina') poe(a, H + .02, .12, .46, 0, -.22, 0, -.5, .1, -.55, -.5, -.1, -.55, -1.42, 1.62, -1.42, 1.62); // leva o tronco à frente antes de levantar
   else if (estado === 'telefone') poe(a, .7, 0, .06 + resp, olha * .2, .3, s(f * .4) * .12, -.02, .1, -.25, -.62, .1, -1.72 + s(f * 3) * .02, -.02, .03, .06, .14, .035, 0, 0, -.5);

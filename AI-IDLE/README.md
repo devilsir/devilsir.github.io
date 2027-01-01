@@ -231,3 +231,13 @@ Os detalhes utilizam os mesmos lotes de materiais e texturas, sem novos modelos 
 
 - `src/render/models3d.js`: componentes reaproveitados e geometria refinada.
 - `tests/furniture-polished.mjs`: referências geométricas anteriores, quatro rotações, orçamento de vértices, assentos/encaixes e carregamento de saves.
+
+## Telas animadas das estações
+
+Os monitores ocupados agora desenham interfaces em canvas com três estilos originais inspirados em áreas de trabalho de janelas, dock e painel livre. O estilo é determinado pela identidade estável do móvel. Todos os 24 tipos de atividade das quatro etapas de projetos continuam presentes, além das sete funções departamentais. Há editor de código com digitação progressiva, terminal, testes e revisão, calendários, tarefas arrastáveis, planilhas, gráficos, rede, alertas e mensagens. O mouse move-se, seleciona abas, arrasta, abre menus e confirma caixas de diálogo; as mãos e braços do personagem acompanham o tipo de ação com as articulações existentes. O conteúdo detalhado do aplicativo é ilustrativo; a faixa inferior indica o progresso real recebido da tarefa.
+
+A textura de trabalho usa um atlas compartilhado de 36 camadas de 256×160, com atualização parcial apenas das atividades necessárias no nível em vista, até 8 quadros por segundo. Não cria canvas separado por móvel nem nova chamada de desenho. A velocidade visual acompanha as velocidades da simulação, limitada a 3× para manter legíveis os gestos e controlar o custo. A pausa congela os quadros; a redução de movimento mantém o quadro estático. Estações vazias mostram bloqueio em brilho reduzido. As telas sem posto de trabalho preservam sua textura anterior.
+
+- `src/render/desktop-screen.js`: composição de canvas e sequência de ações, atlas compartilhado e relógio visual.
+- `src/render/materiais.js` e `world.js`: textura em camadas, ocupação, estado real e identidade das estações; `pessoas.js`: gestos de mão e braço.
+- `tests/desktop-screen.mjs`: cobertura de departamentos, variantes, quadros e comandos de desenho, mudanças de aba, digitação, mouse, pausa e limite de atualização. O teste opcional de pixels por canvas nativo é ativado à parte por AI_IDLE_REAL_CANVAS=1.
