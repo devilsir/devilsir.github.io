@@ -6,6 +6,7 @@ import { REGIONS, HUB, ROTAS } from '../data/regions.js';
 import { rotas } from '../sim/geo.js';
 import { estagio, nivel } from '../sim/agua.js';
 import { oni, fase } from '../sim/clima.js';
+import { subsolarPoint } from '../sim/daylight.js';
 import { TEMPO } from '../data/clima.js';
 import { day, envelope } from '../sim/core.js';
 import { idx } from '../sim/core.js';
@@ -104,7 +105,7 @@ export function createGlobe(renderer, getS) {
   return {
     camera, refresh,
     resize(w, h) { camera.aspect = w / h; camera.updateProjectionMatrix(); },
-    frame(dt, t) { ctl.enabled = true; ctl.update(); tempo.value = t; markers.children.forEach(o => { if (o.userData.pulse) o.scale.setScalar(1 + Math.sin(t * 4) * .4); }); for (const o of markers.children) if (o.userData.onda) { const q = (t * .8) % 1; o.scale.setScalar(1 + q * 1.3); o.material.opacity = 1 - q * .85; }
+    frame(dt, t) { ctl.enabled = true; ctl.autoRotate = dt > 0; ctl.update(); tempo.value = t; const solar=subsolarPoint(getS()); sol.value.copy(ll2v(solar.lat,solar.lon)); markers.children.forEach(o => { if (o.userData.pulse) o.scale.setScalar(1 + Math.sin(t * 4) * .4); }); for (const o of markers.children) if (o.userData.onda) { const q = (t * .8) % 1; o.scale.setScalar(1 + q * 1.3); o.material.opacity = 1 - q * .85; }
       frota.forEach((n, i) => { const m = mares[n.i]; n.t = (n.t + dt * .011 * n.d * (.5 + m.fl * .5) + 1) % 1; const vivo = n.j < Math.round(m.n * m.fl); m.c.getPointAt(n.t, nv); m.c.getTangentAt(n.t, ntg).multiplyScalar(n.d); nb.position.copy(nv); nb.up.copy(nv).normalize(); nb.lookAt(ntg.add(nv)); nb.scale.setScalar(vivo ? 1 : .0001); nb.updateMatrix(); navios.setMatrixAt(i, nb.matrix); }); navios.instanceMatrix.needsUpdate = true;
       if (t - tR > 3) { tR = t; if (day(getS()) !== diaV) refresh(); } renderer.render(scene, camera);
       for (const l of labels) { v.copy(l.p).applyMatrix4(g.matrixWorld); const facing = v.clone().normalize().dot(camera.position.clone().normalize()) > .15; v.project(camera); l.el.style.visibility = facing ? 'visible' : 'hidden'; l.el.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; l.el.style.top = ((1 - v.y) / 2 * innerHeight) + 'px'; } lab.style.display = ''; },

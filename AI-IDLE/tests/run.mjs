@@ -3,6 +3,9 @@
 import { newGame, S0, makePerson } from '../src/sim/state0.js';
 import { step, startResearch, offline, updateMissions } from '../src/sim/game.js';
 import * as I from '../src/sim/infra.js';
+import { deliveryFrame, DELIVERY_TIMES } from '../src/render/delivery-sequence.js';
+import { dayLight, localTime, weatherAt, lightningRisk, strikeLightning, subsolarPoint } from '../src/sim/daylight.js';
+import { impedido, tamanho, niveisVisiveis, limites, realocarLegado, subida } from '../src/sim/niveis.js';
 import { mailbox, incoming, collectDelivery, readyCount } from '../src/sim/deliveries.js';
 import { notificationList, addNotification, unreadNotifications, markNotificationsRead, dismissNotification, clearNotifications } from '../src/sim/notifications.js';
 import * as W from '../src/sim/work.js';
@@ -93,7 +96,7 @@ t('protesto surge com aprovação baixa e responde a ação material', () => {
 });
 /** Datacenter com torres e racks cheios, para os testes de água */
 const comTorres = (reg, seed = 42, n = 3) => {
-  const S = newGame({ seed, cash: 9e7, mode: 'sandbox', allTech: false, startDate: '2025-06-01' }); S.diff.risk = 0; const st = I.newSite(S, 'datacenter', reg, null, 'campus').site; st.building = 0; st._l = null; for (let i = 0; i < 3; i++) I.place(S, st, 'torre', i * 2, 0);
+  const S = newGame({ seed, cash: 9e7, mode: 'sandbox', allTech: false, startDate: '2025-06-01' }); S.diff.risk = 0; const st = I.newSite(S, 'datacenter', reg, null, 'campus').site; st.building = 0; st._l = null; for (let i = 0; i < 3; i++) ok(I.place(S, st, 'torre', i * 2, 0,0,'r').ok);
   for (let i = 0; i < n; i++) { const a = I.place(S, st, 'salao', 0, 3 + i * 2), b = I.place(S, st, 'switch', 7, 3 + i * 2); ok(a.ok && b.ok, a.msg + b.msg); S.inventory.push(...I.kitParts(KITS[6]).map(([part, qty]) => ({ part, qty: qty * 24 }))); }
   const r = I.implantar(S, KITS[6].id, st.id); ok(r.ok, r.msg); for (const v of st.servers) v.role = 'treino'; S.trainings.push({ status: 'rodando', where: 'all' }); return { S, st };
 };
@@ -117,7 +120,7 @@ t('dilemas: abrem, cobram, têm efeito e expiram', () => {
   Ge.abrirDilema(S, 'humanitaria'); step(S, 24 * 22); ok(!S.decisions.some(x => x.dil === 'humanitaria'), 'expira'); for (const k in Ge.DILEMAS) ok(Ge.DILEMAS[k].ops.at(-1).k === 'nada', k);
 });
 t('acontecimentos históricos: ordenados, com fonte e sem repetição', () => { const ids = new Set(); let a = 0; for (const e of TIMELINE) { ok(!ids.has(e.id), e.id); ids.add(e.id); ok(e.at >= a, 'ordem ' + e.id); a = e.at; ok(Number.isFinite(e.at), e.id); if (e.kind !== 'ficcao') ok(/^https:/.test(e.src) && e.chk, 'fonte ' + e.id); } });
-t('save antigo (v1) ganha água, porte e proteções', () => { const S = fresh({ startDate: '2025-06-01' }); const st = I.newSite(S, 'datacenter', 'br').site; st.building = 0; for (let i = 0; i < 3; i++) I.place(S, st, 'torre', i * 2, 0); const o = JSON.parse(serialize(S)); o.v = 1; delete o.S.protec; for (const s of o.S.sites) { delete s.agua; delete s.porte; } for (const r in o.S.society) { delete o.S.society[r].res; delete o.S.society[r].resH; } const S2 = parse(JSON.stringify(o)), d = S2.sites[1]; eq(d.porte, 'regional'); ok(Ag.outorga(d) >= 120, 'outorga cobre as torres existentes: ' + Ag.outorga(d)); step(S2, 48); ok(Number.isFinite(S2.cash) && Number.isFinite(S2.society.br.res), 'números');
+t('save antigo (v1) ganha água, porte e proteções', () => { const S = fresh({ startDate: '2025-06-01' }); const st = I.newSite(S, 'datacenter', 'br').site; st.building = 0; for (let i = 0; i < 3; i++) st.mods.push({id:'legado'+i,t:'torre',x:i*2,y:0,r:0}); const o = JSON.parse(serialize(S)); o.v = 1; delete o.S.protec; for (const s of o.S.sites) { delete s.agua; delete s.porte; } for (const r in o.S.society) { delete o.S.society[r].res; delete o.S.society[r].resH; } const S2 = parse(JSON.stringify(o)), d = S2.sites[1]; eq(d.porte, 'regional'); ok(Ag.outorga(d) >= 120, 'outorga cobre as torres existentes: ' + Ag.outorga(d)); step(S2, 48); ok(Number.isFinite(S2.cash) && Number.isFinite(S2.society.br.res), 'números');
   const H = newGame({ seed: 4, cash: 5e6 }); step(H, 24 * 1100); const p = JSON.parse(serialize(H)); p.v = 1; for (const e of ['galio', 'suez', 'stargate', 'redata']) delete p.S.fired[e]; p.S.events = []; const n0 = p.S.news.length, H2 = parse(JSON.stringify(p)); step(H2, 24); ok(H2.news.length <= n0 + 2, 'sem enxurrada: ' + (H2.news.length - n0)); ok(H2.events.some(e => e.id === 'redata' && e.d0 < 1100), 'efeito no meio da duração'); ok(!H2.events.some(e => e.id === 'galio'), 'efeito vencido não volta'); });
 t('campanha inteira (4 anos) sem números inválidos', () => { const S = newGame({ seed: 9, cash: 5e6 }); const st = I.newSite(S, 'datacenter', 'eu').site; ok(st); step(S, 24 * 1490); ok(Number.isFinite(S.cash), 'caixa'); for (const r in S.society) { const v = S.society[r]; ok(v.res >= 0 && v.res <= 100, r + ' ' + v.res); for (const g of Object.values(v.groups)) ok(Number.isFinite(g.v), r); } ok(S.news.some(n => n.id === 'nylei'), 'último marco'); });
 t('El Niño: campanha segue a tabela da NOAA; outros modos sorteiam pela semente', () => {
@@ -227,6 +230,49 @@ t('sandbox: mesmos eventos procedurais e climáticos do modo livre, mais contraf
   ok(So.scenario(S, 'chips').ok); ok(S.events.some(e => e.id.startsWith('cf_chips'))); ok(!So.scenario(L, 'chips').ok); eq(So.kindName('ficcao'), 'Simulação'); eq(S.news[0].kind, 'ficcao'); eq(So.kindName('fato'), 'Fato histórico');
 });
 
+t('dia e noite: posição do Sol, fusos regionais e estações', () => {
+  const S=fresh({startDate:'2025-06-21',region:'br'}); S.hour=12;
+  eq(localTime(S,'br').hour,12);eq(localTime(S,'us').hour,10);eq(localTime(S,'in').hour,20.5);
+  ok(dayLight(S,'br',0).sun===0);ok(dayLight(S,'br',12).sun>.6);
+  const jun=dayLight(S,'no',12);const dec=fresh({startDate:'2025-12-21',region:'br'});const dez=dayLight(dec,'no',12);
+  ok(jun.sunset-jun.sunrise>dez.sunset-dez.sunrise+5);
+  const v=subsolarPoint(S);ok(v.lat>22&&v.lat<24);ok(Math.abs(v.lon+45)<.01);
+});
+t('tempo local: temperatura varia, chuva sazonal e condições determinísticas',()=>{
+  const S=fresh({startDate:'2025-06-01',region:'br'}); let rainIndia=0,rainGolfo=0;
+  for(let d=0;d<30;d++)for(let h=0;h<24;h++){
+    const a=weatherAt(S,'in',d*24+h),b=weatherAt(S,'gc',d*24+h);rainIndia+=a.rain;rainGolfo+=b.rain;
+    for(const q of [a,b]){ok(Number.isFinite(q.temp));ok(q.cloud>=0&&q.cloud<=1&&q.rain>=0&&q.rain<=1);}
+  }
+  ok(rainIndia>rainGolfo+10);ok(weatherAt(S,'br',15).temp>weatherAt(S,'br',3).temp+3);
+  const T=parse(serialize(S));eq(JSON.stringify(weatherAt(T,'in',75)),JSON.stringify(weatherAt(S,'in',75)));
+});
+t('raio: somente em tempestade, proteção reduz reparos, registro persistente',()=>{
+  const A=fresh({startDate:'2025-06-01'}),B=fresh({startDate:'2025-06-01'}),a=A.sites[0],b=B.sites[0];B.protec.clima=1;
+  eq(lightningRisk(A,a,{storm:0}),0);ok(!strikeLightning(A,a,{storm:0},0));ok(strikeLightning(A,a,{storm:1},0));ok(strikeLightning(B,b,{storm:1},0));
+  ok(a.live.out>=2);eq(b.live.out,1);near(B.month.manutencao,A.month.manutencao*.3,1);
+  ok(notificationList(A)[0].text.includes('Raio atingiu'));eq(parse(serialize(A)).sites[0].live.lightningAt,A.hour);
+  const cash=A.cash;ok(!strikeLightning(A,a,{storm:1},0));eq(A.cash,cash);
+});
+t('laje/pátio: máquinas ao ar livre não entram no prédio, telhado e expansão não consomem andares',()=>{
+  const S=fresh({startDate:'2025-06-01'}),st=S.sites[0];eq(tamanho(st,'r').join(),[st.w,st.h].join());ok(niveisVisiveis(st).includes('r'));
+  for(const k of ['solar','freecool','torre','subest'])ok(!!impedido(k,0),k);
+  ok(!I.place(S,st,'solar',0,0).ok);ok(I.place(S,st,'solar',0,0,0,'r').ok);ok(!I.place(S,st,'mesa',0,0,0,'r').ok);
+  const m=st.mods.find(x=>x.t==='solar');const id=m.id,area=[m.x,m.y,m.f].join();eq(subida(m,{f:0},st),3);
+  ok(I.ampliar(S,st,'andar').ok);ok(I.ampliar(S,st,'patio').ok);for(const q of Object.values(I.obrasAtivas(st)))q.h=1;step(S,1);
+  eq([m.x,m.y,m.f].join(),area);eq(subida(m,{f:0},st),6);eq(st.patio,5);ok(I.moveMod(S,st,id,0,0,0,'p').ok);
+  ok(!I.moveMod(S,st,id,0,0,0,0).ok);eq(m.f,'p');ok(I.ampliar(S,st,'patio').ok);I.obrasAtivas(st).patio.h=1;step(S,1);eq(st.patio,10);ok(limites(st).patio>10);eq(parse(serialize(S)).sites[0].mods.find(x=>x.id===id).f,'p');
+});
+t('save legado: módulos externos vão para a laje, os que não cabem são preservados',()=>{
+  const S=fresh({startDate:'2025-06-01'}),st=S.sites[0];st.mods.push({id:'oldsolar',t:'solar',x:0,y:0,r:0},{id:'oldsub',t:'subest',x:0,y:0,r:0});
+  const T=parse(serialize(S)),a=T.sites[0].mods.find(x=>x.id==='oldsolar'),b=T.sites[0].mods.find(x=>x.id==='oldsub');
+  eq(a.f,'r');ok(b.legacyExterior);eq(T.sites[0].mods.length,st.mods.length);
+});
+t('entrega: sequência de entrada, parada, descarga e saída sem liberar antes',()=>{
+  const a=deliveryFrame(0,-10,2,15),b=deliveryFrame(2,-10,2,15),c=deliveryFrame(DELIVERY_TIMES.approach+1,-10,2,15),d=deliveryFrame(DELIVERY_TIMES.approach+DELIVERY_TIMES.drop+.01,-10,2,15),e=deliveryFrame(20,-10,2,15);
+  eq(a.phase,'approach');ok(b.x>a.x&&b.x<2);eq(c.phase,'unload');eq(c.x,2);ok(!c.drop);
+  ok(d.drop);ok(!d.finished);ok(e.finished);eq(e.x,15);
+});
 t('notificações: histórico separado do diário, leitura, exclusão e save', () => {
   const S=fresh(); note(S,'bom','Entrega de teste','hardware',{tab:'Entregas',site:'s0'});
   eq(unreadNotifications(S),1); eq(notificationList(S)[0].site,'s0'); eq(notificationList(S)[0].tab,'Entregas');

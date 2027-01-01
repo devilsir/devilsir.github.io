@@ -15,7 +15,7 @@ export const U = {
   // um texel por posto de trabalho: r = brilho da tela, g = tempo de uso acumulado (a rolagem para quando a pessoa sai)
   tPosto: { value: (() => { const t = new THREE.DataTexture(new Float32Array(1024 * 4), 1024, 1, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; })() },
   // estado do lugar: seca (0..1), chão molhado, apagão interno e apagão da rua
-  uSeca: { value: 0 }, uMolhado: { value: 0 }, uApagao: { value: 0 }, uRuaOff: { value: 0 },
+  uSeca: { value: 0 }, uMolhado: { value: 0 }, uApagao: { value: 0 }, uRuaOff: { value: 0 }, uNight: { value: 0 }, uRoof: { value: 0 },
   // tempo: rajadas nas copas, neve acumulada e pó de areia nas superfícies de fora
   uVento: { value: 0 }, uNeve: { value: 0 }, uPo: { value: 0 },
 };
@@ -44,7 +44,7 @@ vR = uRefM * vec4(vW, 1.);
 #endif
 `, FRAG_PARS = `
 precision highp sampler2DArray;
-uniform sampler2DArray tAlb, tNor; uniform sampler2D tLuz; uniform vec4 uLuz, uPiso; uniform float uTempo, uSeca, uMolhado, uApagao, uRuaOff, uNeve, uPo;
+uniform sampler2DArray tAlb, tNor; uniform sampler2D tLuz; uniform vec4 uLuz, uPiso; uniform float uTempo, uSeca, uMolhado, uApagao, uRuaOff, uNeve, uPo, uNight, uRoof;
 varying vec4 vS; varying vec2 vU; varying vec3 vW;
 #ifdef LEDS
 varying vec3 vL;
@@ -61,7 +61,7 @@ function estender(mat, defs = {}) {
   mat.defines = { ...mat.defines, ...defs };
   mat.customProgramCacheKey = () => 'uber' + Object.keys(mat.defines).join();
   mat.onBeforeCompile = s => {
-    for (const k of ['tFolha', 'tAlb', 'tNor', 'tLuz', 'uLuz', 'uTempo', 'tMapa', 'tRef', 'uPiso', 'uGrade', 'uRef', 'uRefM', 'uSeca', 'uMolhado', 'uApagao', 'uRuaOff', 'uVento', 'uNeve', 'uPo']) s.uniforms[k] = U[k];
+    for (const k of ['tFolha', 'tAlb', 'tNor', 'tLuz', 'uLuz', 'uTempo', 'tMapa', 'tRef', 'uPiso', 'uGrade', 'uRef', 'uRefM', 'uSeca', 'uMolhado', 'uApagao', 'uRuaOff', 'uNight', 'uRoof', 'uVento', 'uNeve', 'uPo']) s.uniforms[k] = U[k];
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + VERT_PARS).replace('#include <begin_vertex>', `#include <begin_vertex>
 #ifdef COPA
 float fz = uTempo * 1.15 + position.x * .32 + position.z * .41; transformed.xz += aSurf.x * .055 * vec2(sin(fz) + .45 * sin(fz * 2.9 + position.y * 4.), .7 * cos(fz * .83) + .4 * sin(fz * 3.3 + position.x * 5.)); transformed.y += aSurf.x * .018 * sin(fz * 2.3 + position.z * 6.);
@@ -119,7 +119,7 @@ float raj = .6 + .4 * sin(uTempo * 1.7 - position.x * .22 + position.z * .1); tr
         float paraCima = max(0., inverseTransformDirection(nonPerturbedNormal, viewMatrix).y);`)
       .replace('#include <emissivemap_fragment>', `
         #ifdef EXT
-        float acesa = 1. - .97 * uRuaOff;
+        float acesa = (1. - .97 * uRuaOff) * mix(.035, 1., uNight);
         #else
         float acesa = 1. - .95 * uApagao;
         #endif
@@ -129,6 +129,11 @@ float raj = .6 + .4 * sin(uTempo * 1.7 - position.x * .22 + position.z * .1); tr
         #elif !defined(COPA)
         totalEmissiveRadiance += (cam >= ${EMISSIVA}. ? vec3(1., .66, .34) * tN.b : vColor.rgb) * vS.w * acesa;
         #endif
+        vec2 localUV = (vW.xz - uPiso.xy) * uPiso.zw;
+        float inside = step(0.,localUV.x)*step(localUV.x,1.)*step(0.,localUV.y)*step(localUV.y,1.)*(1.-uRoof)*step(vW.y,3.05);
+        vec3 localLight = texture2D(tLuz, (vW.xz-uLuz.xy)*uLuz.zw).rgb*2.;
+        vec3 lamp = max(vec3(0.),localLight-vec3(.5,.52,.66));
+        totalEmissiveRadiance += diffuseColor.rgb*uNight*(inside*(vec3(.30,.28,.25)+lamp*.26)*(1.-.96*uApagao)+(1.-inside)*lamp*.24*(1.-.97*uRuaOff));
         #ifdef PISO
         totalEmissiveRadiance += mapa.rgb * mapa.a * .22 + vec3(.35, .65, 1.) * gl * .5;
         #endif`)

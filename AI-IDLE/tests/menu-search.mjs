@@ -81,3 +81,17 @@ const empresa=HUBS.find(q=>q.id==='empresa'),PE=painelHub(empresa,()=>false,g=>g
 const E=PE.render(G),other=E.querySelector('details');other.open=true;G.S.decisions.push({t:'Teste decisão'});PE.refresh(G,E);
 assert.ok(E.querySelector('.hub-urgent').textContent.includes('Teste decisão'));assert.equal(E.querySelector('details'),other);assert.ok(other.open);
 console.log(`${Object.keys(queries).length} consultas, ${routes.length} rotas, ${index.length} entradas, navegação/forma e 30 atualizações sem remontagem: OK.`);
+const {deliveries}=await import('../src/ui/panelsB.js');
+const {buyPart,inv}=await import('../src/sim/infra.js');
+const {step}=await import('../src/sim/game.js');
+const L=newGame({seed:42,mode:'sandbox',cash:1000000,startDate:'2025-06-01'});
+assert.ok(buyPart(L,'g12',2,'global',L.company.region,'s0').ok);
+L.orders[0].eta=1;step(L,1);
+let locked=true;
+const GD={S:L,form:{},world:{site:'s0',deliveryLocked:()=>locked},rerender(){}};
+const buttonsOf=v=>v.querySelectorAll('button');
+let panel=deliveries(GD), collect=buttonsOf(panel).find(b=>b.textContent==='Recolher todas');
+assert.ok(collect.attrs.disabled!==undefined);collect.click();assert.equal(inv(L,'g12'),0);
+locked=false; panel=deliveries(GD);collect=buttonsOf(panel).find(b=>b.textContent==='Recolher todas');
+assert.equal(collect.attrs.disabled,undefined);collect.click();assert.equal(inv(L,'g12'),2);assert.equal(L.sites[0].mailbox.length,0);
+console.log('Coleta bloqueada durante a descarga e liberada após conclusão: OK.');

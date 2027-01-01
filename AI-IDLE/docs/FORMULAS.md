@@ -56,12 +56,12 @@ Os números do jogo são **simulados**, em ordens de grandeza plausíveis, e ser
 - Borda, regional, campus e hiperescala mudam terreno, energia inicial, outorga, prazo, aluguel, tarifa (de +5% a −10%) e a aprovação mínima da comunidade (15, 30, 38 e 46).
 - Moratórias barram campus e hiperescala; as de alcance total só poupam a borda. O índice "obras" multiplica custo e prazo.
 
-## Andares, subsolo e pátio (`src/sim/niveis.js`)
+## Andares, subsolo, laje e pátio (`src/sim/niveis.js`)
 
-- Limites: escritório e datacenter regional têm até 3 andares extras, 1 subsolo e 10 m de pátio; borda tem 1 andar e 5 m; campus e hiperescala têm 15 m de pátio e até 3 e 2 andares.
+- Limites: até 3 andares extras e 1 subsolo no escritório e regional; borda tem 1 andar; campus 3 e hiperescala 2. O pátio cresce em etapas independentes de 5 m, até 20 m no escritório, 15 m na borda, 25 m no regional, 35 m no campus e 40 m na hiperescala. A laje ocupa a cobertura do último andar e acompanha as dimensões laterais.
 - Aluguel: cada andar soma 55% da área do térreo, o subsolo 35% e o pátio 15% por célula.
 - Cabos e tubos ligam níveis diferentes, mas cada andar de diferença conta como 3 células na distância máxima.
-- No pátio, torres e resfriadores rendem 15% mais e painéis solares, 25%. Racks, mesas e no-breaks precisam de cobertura. Torres, resfriadores secos, painéis e subestações não funcionam no subsolo nem nos andares.
+- No pátio e laje, torres e resfriadores rendem 15% mais e painéis solares, 25%. Racks, mesas e no-breaks precisam de cobertura. Torres, resfriadores secos e painéis solares só podem ser instalados no pátio ou laje; subestações, somente no pátio. Equipamento legado ao ar livre é transferido para uma área válida sem perda se houver espaço, ou preservado e sinalizado para realocação manual.
 
 ## Geopolítica (`src/sim/geo.js`)
 
@@ -105,3 +105,8 @@ Os números do jogo são **simulados**, em ordens de grandeza plausíveis, e ser
 ## O que foi simplificado
 
 Não modelamos atenção ou treinamento reais, preços reais, filas por usuário, arquiteturas de rede detalhadas, contabilidade completa ou legislação de países específicos. Os fabricantes de hardware são fictícios. Os concorrentes são fictícios.
+
+
+
+### Ciclo local e tempo horário
+A hora do relógio é a da sede, e as outras regiões usam diferenças de fuso fixas, sem horário de verão. A posição solar usa latitude, longitude e declinação sazonal aproximada; nascer e pôr do sol variam com a estação. O componente horário da temperatura usa um pico aproximado às 15h locais e amplitude regional, reduzida pelas nuvens. Chuvas de rotina são pseudoaleatórias por semente, região, estação e dia, sobrepostas aos eventos extremos e à influência do Pacífico. A produção solar usa a elevação positiva do Sol, a nebulosidade e os índices de eventos. Em tempestade, um sorteio determinístico por instalação e hora pode gerar uma interrupção e reparos; plano climático reduz os danos, e as regras de UPS e gerador já existentes determinam se a TI fica ligada. São aproximações pedagógicas, não meteorologia ou risco real previstos.

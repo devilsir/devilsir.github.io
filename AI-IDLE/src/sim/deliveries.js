@@ -16,20 +16,22 @@ export function advanceDeliveries(S) {
     const st = destination(S, o.reg, o.site);
     if (!st || st.building > 0) { o.eta = 1; pending.push(o); continue; }
     (st.mailbox ||= []).push({ ...o, site: st.id, eta: 0, arrived: S.hour });
-    batches.set(st.id, (batches.get(st.id) || 0) + 1);
+    const ids=batches.get(st.id)||[];ids.push(o.id);batches.set(st.id,ids);
   }
   S.orders = pending;
-  for (const [id, count] of batches) {
+  for (const [id, ids] of batches) {
+    const count=ids.length;
     const st = S.sites.find(x => x.id === id);
-    note(S, 'bom', `Entrega em ${st.name}: ${count} ${count === 1 ? 'encomenda' : 'encomendas'} aguardando retirada.`, 'hardware', {tab:'Entregas',site:id});
-    emit('delivery', { site: id, count });
+    note(S, 'bom', `Entrega em ${st.name}: ${count} ${count === 1 ? 'encomenda' : 'encomendas'} chegaram ao local.`, 'hardware', {tab:'Entregas',site:id});
+    emit('delivery', { site: id, count, ids });
     emit('sfx', 'deliver');
   }
 }
 export function collectDelivery(S, siteId, id = null) {
   const st = S.sites.find(s => s.id === siteId);
   if (!st) return no('Instalação não encontrada.');
-  const picked = mailbox(st).filter(o => id === null || o.id === id);
+  const requested=Array.isArray(id)?new Set(id):null;
+  const picked = mailbox(st).filter(o => id === null || (requested?requested.has(o.id):o.id === id));
   if (!picked.length) return no('Nenhuma encomenda disponível para retirada.');
   const ids = new Set(picked.map(o => o.id));
   st.mailbox = mailbox(st).filter(o => !ids.has(o.id));

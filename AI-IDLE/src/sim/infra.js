@@ -8,7 +8,7 @@ import { serverWatts, cloudPrice, cloudQuota } from './compute.js';
 import { PORTES, porteDe } from '../data/geo.js';
 import { disponivel, usar } from './agua.js';
 import { idxP, moratoria } from './geo.js';
-import { tempPacifico } from './clima.js';
+import { dayLight, weatherAt, strikeLightning } from './daylight.js';
 import { limites, nivelDe, nomeNivel, tamanho, desloca, impedido, ganho, subida, areaPaga } from './niveis.js';
 
 /** Parâmetros da instalação: escritório ou o porte do datacenter */
@@ -42,7 +42,7 @@ const siteGrid = (S, reg) => sum(S.sites.filter(s => s.region === reg), s => lay
 export function moveMod(S, st, id, x, y, r, f = 0) {
   const m = st.mods.find(q => q.id === id); if (!m) return no('Módulo não encontrado.');
   const imp = impedido(m.t, f); if (imp) return no(imp); if (!fits(st, m.t, x, y, r, id, f)) return no('Não cabe aqui.');
-  if (f) m.f = f; else delete m.f; m.x = x; m.y = y; m.r = r; st._l = null; emit('site', st.id); return yes('Reposicionado.');
+  if (f) m.f = f; else delete m.f; delete m.legacyExterior; m.x = x; m.y = y; m.r = r; st._l = null; emit('site', st.id); return yes('Reposicionado.');
 }
 export function removeMod(S, st, id) {
   const i = st.mods.findIndex(q => q.id === id); if (i < 0) return no('Módulo não encontrado.');
@@ -68,7 +68,7 @@ export function expand(S, st) {
   post(S, 'obras', -i.custo); st.w += i.dw; st.h += i.dh; st._l = null; emit('site', st.id); return yes(`${st.name} ampliado lateralmente.`);
 }
 export const expandCost = (S, st) => expandInfo(S, st).custo;
-export const OBRAS = { andar: { n: 'Mais um andar', k: 'up', d: 'Novo andar coberto, sem consumir o limite de expansão lateral.' }, subsolo: { n: 'Subsolo', k: 'sub', d: 'Nível enterrado independente para servidores, baterias e reservatórios.' }, patio: { n: 'Pátio externo', k: 'patio', d: 'Faixa a céu aberto ao lado do prédio, com largura e limite próprios.' } };
+export const OBRAS = { andar: { n: 'Mais um andar', k: 'up', d: 'Novo andar coberto, sem consumir o limite de expansão lateral.' }, subsolo: { n: 'Subsolo', k: 'sub', d: 'Nível enterrado independente para servidores, baterias e reservatórios.' }, patio: { n: 'Pátio externo', k: 'patio', d: 'Área a céu aberto que pode ser ampliada em etapas de 5 m, com limite independente do prédio.' } };
 export function obraInfo(S, st, q) {
   const o = OBRAS[q], lim = limites(st), dc = st.type === 'datacenter', passo = q === 'patio' ? 5 : 1, atual = st[o.k] || 0, area = st.w * st.h, taxa = (dc ? 260 : 85) * REGIONS[st.region].rent * inflation(S) * S.diff.cost;
   return { atual, max: lim[o.k], passo, cheio: atual + passo > lim[o.k], emAndamento: obrasAtivas(st)[q] || null, custo: Math.round(taxa * (q === 'andar' ? area * 1.1 * (1 + .15 * atual) : q === 'subsolo' ? area * 1.7 : 5 * st.h * .35)), dias: Math.round((q === 'andar' ? (dc ? 20 : 12) : q === 'subsolo' ? (dc ? 30 : 18) : 4) * (protest(S, st.region) ? 1.6 : 1)) };
@@ -114,7 +114,7 @@ export function layout(S, st) {
     if (M.cool) (M.liq ? L.liq : L.air).push({ m, M, left: M.cool }); if (M.slots) racks.push(m);
   }
   L.kwBuilt = L.kw; L.air.sort((a, b) => b.M.cop - a.M.cop);
-  const dist = (a, b) => { const p = center(a), q = center(b); return Math.abs(p[0] + desloca(st, a.f) - q[0] - desloca(st, b.f)) + Math.abs(p[1] - q[1]) + subida(a, b); };
+  const dist = (a, b) => { const p = center(a), q = center(b); return Math.abs(p[0] + desloca(st, a.f) - q[0] - desloca(st, b.f)) + Math.abs(p[1] - q[1]) + subida(a, b, st); };
   const liqLeft = L.liq.map(x => ({ x, left: x.M.cool }));
   for (const r of racks) {
     const M = MODULES[r.t], o = { m: r, M, net: M.small ? 1 : 0, fast: false, cdu: null };
@@ -226,7 +226,7 @@ export function rent(S, gpu, n, reserved) {
 export function unrent(S, id) { const i = S.cloud.findIndex(c => c.id === id); if (i < 0) return no('Aluguel não encontrado.'); if (S.cloud[i].res > S.hour) return no('Reserva de 90 dias ainda vigente.'); S.cloud.splice(i, 1); S._host = null; return yes('Aluguel encerrado.'); }
 
 // ---------- física horária
-export const ambient = (S, reg) => { const R = REGIONS[reg], doy = (now(S) / DAY + 10) % 365.25, ph = Math.cos(2 * Math.PI * (doy - 200) / 365.25) * (R.south ? -1 : 1), h = S.hour % 24; return R.temp + R.amp * ph + 4 * Math.cos(2 * Math.PI * (h - 15) / 24) + idx(S, 'tempUp', reg) + tempPacifico(S, reg); };
+export const ambient = (S, reg) => weatherAt(S, reg).temp;
 export function kwhPrice(S, st) {
   const R = REGIONS[st.region], C = ENERGY_CONTRACTS[st.energy.type], h = S.hour % 24, tou = h >= 17 && h < 21 ? 1.35 : h < 6 ? .8 : 1;
   if (C.vol === 0) return st.energy.price * inflation(S);
@@ -244,9 +244,10 @@ export function tickInfra(S, infraPower) {
   for (const st of S.sites) {
     if (st.building > 0) { if (--st.building <= 0) { note(S, 'bom', `${st.name}: obra concluída.`, 'construir'); emit('site', st.id); } continue; }
     for (const m of st.mods) if (m.wait > 0 && --m.wait <= 0) { st._l = null; note(S, 'bom', `${MODULES[m.t].n} energizado em ${st.name}.`); emit('site', st.id); }
-    tocarObra(S, st); const L = layout(S, st), R = REGIONS[st.region], amb = ambient(S, st.region), q = st.live;
+    tocarObra(S, st); const L = layout(S, st), R = REGIONS[st.region], weather = weatherAt(S, st.region), light = dayLight(S, st.region), amb = weather.temp, q = st.live;
     // queda de energia
     if (q.out > 0) q.out--; else if (rnd(S) < .00022 * (R.link < .7 ? 1.7 : 1) * S.diff.risk * (idx(S, 'energia', st.region) > 1.35 ? 2 : 1) * idx(S, 'risco', st.region) * (amb > 36 ? (S.protec?.clima ? 1.3 : 2.4) : 1)) { q.out = Math.ceil(rr(S, 1, 9)); q.outN = 0; note(S, 'alerta', `Queda de energia em ${st.name}.`, 'construir'); emit('sfx', 'alarm'); }
+    strikeLightning(S, st, weather);
     // potência de TI
     let it = 0, air = 0, liq = 0;
     for (const v of st.servers) {
@@ -277,7 +278,7 @@ export function tickInfra(S, infraPower) {
     let tot = powered ? it + cel + base + it * (L.ups ? .04 : .02) : 0; q.over = tot > L.kw; if (q.over) { thr *= L.kw / tot; tot = L.kw; if (!q.warnO) { q.warnO = 1; note(S, 'alerta', `${st.name}: demanda acima da potência disponível. Servidores limitados.`, 'construir'); } } else q.warnO = 0;
     for (const v of st.servers) { v.thr = thr; const tt = v.off || !v.on || v.state !== 'ok' ? q.room : q.room + 14 + 34 * v.util * (L.byMod[v.mod]?.M.liquid ? .55 : 1); v.temp += (tt - v.temp) * .5; }
     // solar e baterias
-    const h = S.hour % 24, sun = L.solar * R.sun * Math.min(1.1, idx(S, 'sol', st.region)) * Math.max(0, Math.sin((h - 6) / 12 * Math.PI)); let grid = Math.max(0, tot - sun - gen); q.sun = Math.min(sun, tot);
+    const h = light.hour, sun = L.solar * R.sun * Math.min(1.1, idx(S, 'sol', st.region)) * light.sun * (1 - .70 * weather.cloud); let grid = Math.max(0, tot - sun - gen); q.sun = Math.min(sun, tot);
     if (L.batt && powered && !q.out) { const cap = L.batt; if (h < 6 && q.bat < cap) { const k = Math.min(cap - q.bat, cap / 5); q.bat += k; grid += k * 1.08; } else if (h >= 17 && h < 21 && q.bat > 0) { const k = Math.min(q.bat, cap / 4, grid); q.bat -= k; grid -= k; } }
     const price = kwhPrice(S, st), C = ENERGY_CONTRACTS[st.energy.type];
     if (q.out > 0) grid = 0; post(S, 'energia', -(grid * price + gen * .42));

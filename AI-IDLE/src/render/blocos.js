@@ -20,8 +20,18 @@ export function corpo(R, S, st, y0, n, teto) {
         k.caixa(p * .74, 1.5, .06, P.grafite, px, .78, .01); for (const s of [-1, 1]) k.caixa(p * .33, 1.38, .05, acesa ? { c: 0xffcf96, e: .55, r: .2 } : { c: 0x22303f, r: .12, m: .2 }, px + s * p * .175, .84, .03, { b: 0 }); k.caixa(p * .8, .06, .16, P.claro, px, .72, .05); }
     });
   }
-  if (teto) { const y = y0 + n * ALT; k.caixa(W + .1, .03, H + .1, { c: 0x70747b, r: 1, l: 'asfalto' }, 0, y, 0, { b: 0 }); for (const [x, z, ry, L] of LADOS(W + .3, H + .3)) k.caixa(ry % Math.PI ? .18 : L + .2, .42, ry % Math.PI ? L + .2 : .18, par, x, y, z); k.caixa(2.2, 1.5, 1.8, par, -W * .22, y, -H * .2); k.caixa(.8, 1.15, .05, P.grafite, -W * .22, y, -H * .2 + .92); for (let i = 0; i < Math.max(2, W / 6 | 0); i++) { const x = -W * .05 + i * 1.7; if (x > W / 2 - 1) break; k.caixa(1.15, .75, .9, P.claro, x, y + .05, -H * .22, { b: .03 }); k.cil(.34, .34, .05, P.escuro, x, y + .8, -H * .22, 18); } for (let i = 0; i < Math.floor(W / 2.4); i++) k.caixa(1.9, .04, 1.1, P.solar, -W / 2 + 1.5 + i * 2.3, y + .35, H * .22, { rx: .32 }); }
+  if (teto) {
+    const y=y0+n*ALT;
+    k.caixa(W+.1,.03,H+.1,{c:0x70747b,r:1,l:'asfalto'},0,y,0,{b:0});
+    for(const [x,z,ry,L] of LADOS(W+.5,H+.5))k.caixa(ry%Math.PI?.18:L+.2,.42,ry%Math.PI?L+.2:.18,par,x,y,z);
+  }
   k.malhas(R, g, 1, 2, true); return g;
+}
+
+export function laje(R,st){
+  const k=new Lote(),g=new THREE.Group();
+  k.chao(-st.w/2,-st.h/2,st.w/2,st.h/2,.036,{c:0x858d96,r:.92,l:'reboco'});
+  const piso=new THREE.Mesh(k.geometria('op'),R.piso);piso.receiveShadow=true;piso.renderOrder=1;g.add(piso);return {g,piso};
 }
 
 /** Subsolo: paredes de concreto e a terra cortada em volta. lados[i] acompanha a câmera, como nas paredes normais */

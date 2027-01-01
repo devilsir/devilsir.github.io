@@ -78,7 +78,7 @@ export const painelHub = (q, avisos, topo) => ({
 });
 
 // Seções que nunca ficam recolhidas: o que é ação ou urgência
-const ABERTA = /^(Caixa de entregas|Disponíveis para retirada|Em trânsito|Decis|Propostas|Em andamento|Novo trein|Construir um|Seus conj|Entregas|Servidores (instalados|prontos)|Missões|Grupos|Contratos (ativos|de energia)|Implantar|Assinaturas|Onde você|Respostas|Montar|Imagem|Dados de pré|Investidores)/;
+const ABERTA = /^(Tempo local|Caixa de entregas|Disponíveis para retirada|Em trânsito|Decis|Propostas|Em andamento|Novo trein|Construir um|Seus conj|Entregas|Servidores (instalados|prontos)|Missões|Grupos|Contratos (ativos|de energia)|Implantar|Assinaturas|Onde você|Respostas|Montar|Imagem|Dados de pré|Investidores)/;
 /** Enxuga uma tela: mostra a primeira seção, recolhe as demais pelo título e deixa só três números à vista */
 export function enxugar(raiz, chave, G) {
   if (!raiz || raiz.tagName !== 'DIV') return raiz; const mem = G.abertas ||= {};

@@ -54,10 +54,14 @@ export function parcelPose(q, from, to) {
   return [from[0]+(to[0]-from[0])*ease,from[1]+(to[1]-from[1])*ease+Math.sin(Math.PI*t)*.32,from[2]+(to[2]-from[2])*ease];
 }
 export function updateDeliveryProps(props, count, incomingCount, truck, reduced, dt) {
-  const active=!truck.fora && truck.parar!=null && Math.abs(truck.g.position.x-truck.parar)<.32;
-  if(active && dt>0 && props.unloading===0) props.unloading=.001;
-  if(active && dt>0) props.unloading=Math.min(4.5,props.unloading+dt);
-  if(!active && props.unloading>0) props.unloading=0;
+  const scripted=truck.deliveryPhase!=null;
+  const active=scripted?truck.deliveryPhase==='unload':!truck.fora&&truck.parar!=null&&Math.abs(truck.g.position.x-truck.parar)<.32;
+  if(scripted)props.unloading=truck.unloadProgress||0;
+  else {
+    if(active&&dt>0&&props.unloading===0)props.unloading=.001;
+    if(active&&dt>0)props.unloading=Math.min(4.5,props.unloading+dt);
+    if(!active&&props.unloading>0)props.unloading=0;
+  }
   if (truck.fora || (props.unloading>=3.8)) props.inFlight=0;
   const delivering=!reduced && active && props.unloading<3.8 && count>0;
   props.moving.visible=delivering;

@@ -36,8 +36,9 @@ export const PORTES = {
 export const PROTECOES = {
   carga: { n: 'Seguro de carga e rotas alternativas', dia: 70, d: 'Corta 55% da alta do frete e dos atrasos em crises marítimas.' },
   chips: { n: 'Contrato prioritário de chips', dia: 110, d: 'Corta 40% da escassez de aceleradores e memória.' },
-  clima: { n: 'Plano para clima extremo', dia: 60, d: 'Libera mais água no racionamento, reduz quedas de energia em ondas de calor e corta 70% dos reparos após furacões, tufões e enchentes.' },
+  clima: { n: 'Plano para clima extremo', dia: 60, d: 'Libera mais água no racionamento, reduz quedas de energia em ondas de calor e corta 70% dos reparos após raios, furacões, tufões e enchentes.' },
 };
 export const portes = Object.keys(PORTES);
 /** Porte efetivo de uma instalação (saves antigos não têm o campo) */
 export const porteDe = st => st.type === 'datacenter' ? PORTES[st.porte] || PORTES.regional : null;
+

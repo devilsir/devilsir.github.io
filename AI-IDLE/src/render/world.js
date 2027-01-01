@@ -15,12 +15,15 @@ import { ST } from '../sim/work.js';
 import { stationRoster } from '../sim/stations.js';
 import { incoming, mailbox } from '../sim/deliveries.js';
 import { createDeliveryProps, updateDeliveryProps } from './delivery-scene.js';
+import { deliveryFrame } from './delivery-sequence.js';
 import { monitorTask } from './workflow-screen.js';
 import { createGlobe } from './globe.js';
 import { Nav } from './nav.js';
-import { corpo, subsolo, elevador, ALT } from './blocos.js';
-import { andares, desloca, nivelDe, nomeNivel } from '../sim/niveis.js';
+import { corpo, subsolo, elevador, laje, ALT } from './blocos.js';
+import { andares, niveisVisiveis, desloca, nivelDe, nomeNivel } from '../sim/niveis.js';
 import { materialAgua, criarClima, caminhao, NIVEL } from './paisagem.js';
+import { dayLight, weatherAt } from '../sim/daylight.js';
+import { createSkyCycle } from './daylight-scene.js';
 import { nivel as nivelAgua } from '../sim/agua.js';
 import { on, emit, envelope } from '../sim/core.js';
 
@@ -37,6 +40,7 @@ export function createWorld(el, getS, opts) {
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; renderer.shadowMap.type = THREE.PCFShadowMap; el.appendChild(renderer.domElement);
   const R = recursos(/alto|ultra/.test(opts.quality) ? 512 : 256, Math.min(opts.quality === 'baixo' ? 2 : 8, renderer.capabilities.getMaxAnisotropy()));
   const scene = new THREE.Scene(); scene.background = new THREE.Color(CEU); scene.fog = new THREE.Fog(CEU, 40, 90); const envs = {}; scene.environmentIntensity = .4;
+  const skyCycle = createSkyCycle(); scene.add(skyCycle.mesh,skyCycle.bolt);
   const camera = new THREE.PerspectiveCamera(32, 1, .5, 420); camera.position.set(18, 20, 18);
   const ctl = new OrbitControls(camera, renderer.domElement); ctl.enableDamping = true; ctl.maxPolarAngle = 1.25; ctl.minPolarAngle = .35; ctl.minDistance = 4; ctl.maxDistance = 70; ctl.screenSpacePanning = false;
   ctl.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
@@ -63,21 +67,21 @@ export function createWorld(el, getS, opts) {
 
   function clear() { if (root) { scene.remove(root); soltar(root); } labelsEl.innerHTML = ''; labels = []; deliveryLabel = null; alertEls = []; walkers.clear(); crowd = []; crowdCh = ''; ghost = null; }
   let nivelAnt = 0; /** Módulos do nível em vista; o pátio aparece junto com o térreo */
-  const emVista = st => st.mods.filter(m => m.f === 'p' ? nivel === 0 || nivel === 'f' : nivelDe(m) === nivel);
+  const emVista = st => st.mods.filter(m => m.f==='r' ? ['r','f','p'].includes(nivel) : m.f==='p' ? [0,'f','p'].includes(nivel) : nivelDe(m)===nivel);
   function rebuild() {
-    const S = getS(), st = S.sites.find(s => s.id === siteId) || S.sites[0]; if (!st) return; if (nivel !== 'f' && !andares(st).includes(nivel)) nivel = 0; const mudou = nivelAnt !== nivel; nivelAnt = nivel; const antes = new Map(st.id === siteId && !mudou ? [...walkers].map(([id, w]) => [id, w.g.position.clone()]) : []);
+    const S = getS(), st = S.sites.find(s => s.id === siteId) || S.sites[0]; if (!st) return; if (nivel !== 'f' && !niveisVisiveis(st).includes(nivel)) nivel = 0; const mudou = nivelAnt !== nivel; nivelAnt = nivel; const antes = new Map(st.id === siteId && !mudou ? [...walkers].map(([id, w]) => [id, w.g.position.clone()]) : []);
     const havia = st.id === siteId && !mudou && modG.size ? new Set(modG.keys()) : null; clear(); siteId = st.id; W = st.w; H = st.h; root = new THREE.Group(); scene.add(root); modG = new Map(); ledInfo = []; ventos = []; links = []; holos = []; brilhoInfo = []; spins = []; tanques = []; pickables = []; obra = null; assentos = { desk: [], rest: [], meet: [] };
     const dc = st.type === 'datacenter'; scene.environment = envs[st.type] ||= ambiente(renderer, dc); hemi.intensity = dc ? .7 : .5; sun.color.set(dc ? 0xffeedd : 0xffcf9e); sun.intensity = dc ? 3.6 : 4.6;
     // cenário: refeito apenas quando muda o terreno, a região ou a marca
     const ch = [st.id, W, H, st.type, st.porte, st.patio || 0, st.agua?.fonte, st.region, S.company.color, S.company.name].join('|');
-    if (ch !== cenCh) { if (cen) { scene.remove(cen.raiz); soltar(cen.raiz); } cen = montarCenario(R, S, st); placa = letreiro(S.company.name, S.company.color, dc); solto(placa.material); cen.lados[0].add(placa); placa.position.x = -W * .02; placa.position.z = -H / 2 + (dc ? .13 : .08); scene.add(cen.raiz); povoar(st); manancial(S, st); cen.delivery = createDeliveryProps(st, cen, S.company.color); cenCh = ch; ctl.maxDistance = Math.max(70, Math.max(W, H) * 2.7); }
-    montarBloco(S, st); if (nivel !== -1 && cen.delivery) { pickables.push(cen.delivery.g); deliveryLabel = lbl('Entregas', 'sign'); } pickables.push(cen.piso); cen.piso.userData.pick = { kind: 'floor' }; U.uPiso.value.set(-W / 2, -H / 2, 1 / W, 1 / H);
+    if (ch !== cenCh) { if (cen) { if(cen.caminhao?.activeIds?.length)deliveryQueue.set(st.id,[...(deliveryQueue.get(st.id)||[]),...cen.caminhao.activeIds]); scene.remove(cen.raiz); soltar(cen.raiz); } cen = montarCenario(R, S, st); placa = letreiro(S.company.name, S.company.color, dc); solto(placa.material); cen.lados[0].add(placa); placa.position.x = -W * .02; placa.position.z = -H / 2 + (dc ? .13 : .08); scene.add(cen.raiz); povoar(st); manancial(S, st); cen.delivery = createDeliveryProps(st, cen, S.company.color); cenCh = ch; ctl.maxDistance = Math.max(70, Math.max(W+(st.patio||0),H)*3.2); }
+    montarBloco(S, st); U.uRoof.value = nivel==='r' ? 1 : 0; if (nivel !== -1 && cen.delivery) { pickables.push(cen.delivery.g); deliveryLabel = lbl('Entregas', 'sign'); } if (nivel==='r' && bloco?.piso) { bloco.piso.userData.pick={kind:'floor'}; pickables.push(bloco.piso); } else if(nivel!== 'f' && nivel!=='p') { pickables.push(cen.piso); cen.piso.userData.pick = { kind: 'floor' }; } U.uPiso.value.set(-W / 2, -H / 2, 1 / W, 1 / H);
     const alc = Math.max(W, H) * .5 + 7; const fs = Math.max(1, W / 24); sun.position.set((W * .55 + 10), 16 * fs, H * .1 + 2.5); Object.assign(sun.shadow.camera, { left: -alc, right: alc, top: alc * .8, bottom: -alc * .8, near: 1, far: 70 * fs }); sun.shadow.camera.updateProjectionMatrix();
     if (st.building) { const k = new Lote(); andaimes(k); obra = new THREE.Group(); k.malhas(R, obra); root.add(obra); labels.push({ el: lbl('Em obra', 'alert'), pos: V(0, 4, 0) }); }
     // módulos: um lote para os prontos, outro (holográfico) para os que aguardam entrega
     const lote = new Lote(), espera = new Lote(), caixas = [], luzes = [...cen.luzes], L = layout(S, st);
-    nPosto = 1; const ext = nivel === 0 && st.patio ? st.patio + 1 : 0; nav = new Nav(W + ext, H, ext / 2); if (ext) { const zd = H * .175; for (const [z0, z1] of [[-H / 2, zd - .6], [zd + .6, H / 2]]) nav.caixa(W / 2 + .2, (z0 + z1) / 2, .18, (z1 - z0) / 2); } for (const m of emVista(st)) {
-      const ini = [lote.buf.op.i.length, lote.buf.vd.i.length, lote.buf.tl.p.length / 3], [w, h] = dims(m.t, m.r), c = cell2w(m.x + desloca(st, m.f) + w / 2, m.y + h / 2), ry = -m.r * Math.PI / 2, k = m.wait > 0 ? espera : lote, d = dados(m.id), M = MODULES[m.t]; k.reset(); k.em(c.x, 0, c.z, ry, 0, 0, k => (BUILD[m.t] || (k => k.caixa(.8, .8, .8, P.cinza)))(k, d));
+    nPosto = 1; const ext = (nivel === 0 || nivel==='p' || nivel==='f') && st.patio ? st.patio + 1 : 0; nav = new Nav(W + ext, H, ext / 2); if (ext) { const zd = H * .175; for (const [z0, z1] of [[-H / 2, zd - .6], [zd + .6, H / 2]]) nav.caixa(W / 2 + .2, (z0 + z1) / 2, .18, (z1 - z0) / 2); } for (const m of emVista(st)) {
+      const ini = [lote.buf.op.i.length, lote.buf.vd.i.length, lote.buf.tl.p.length / 3], [w, h] = dims(m.t, m.r), c = cell2w(m.x + desloca(st, m.f) + w / 2, m.y + h / 2), ry = -m.r * Math.PI / 2, k = m.wait > 0 ? espera : lote, d = dados(m.id), M = MODULES[m.t]; if(m.f==='r')c.y=(nivel==='r'?0:ALT*((st.up||0)+1))+.037; k.reset(); k.em(c.x, c.y, c.z, ry, 0, 0, k => (BUILD[m.t] || (k => k.caixa(.8, .8, .8, P.cinza)))(k, d));
       const g = new THREE.Group(); g.position.copy(c); g.rotation.y = ry; g.updateMatrixWorld(true); g.userData = { pick: { kind: 'mod', id: m.id }, mod: m, d, topo: k.max.y }; root.add(g); modG.set(m.id, g); pickables.push(g); const t = k.max.clone().sub(k.min), alvo = new THREE.Mesh(new THREE.BoxGeometry(Math.max(.2, t.x), Math.max(.2, t.y), Math.max(.2, t.z)), INVIS); alvo.position.copy(k.min).add(k.max).multiplyScalar(.5).sub(c).applyAxisAngle(EIXO_Y, -ry); alvo.rotation.y = -ry; alvo.visible = false; g.add(alvo);
       if (m.wait > 0) { labels.push({ el: lbl('', ''), pos: c.clone().setY(k.max.y + .35), mod: m }); continue; }
       const postos = postosDe(lote.buf.tl, ini[2], d.assentos.map(a => V(a[0], 0, a[1]).applyMatrix4(g.matrixWorld)));
@@ -107,9 +111,20 @@ export function createWorld(el, getS, opts) {
   /** Andares abaixo ou o prédio inteiro, e o subsolo; refeito só quando o nível ou a planta mudam */
   function montarBloco(S, st) {
     const ch = [st.id, nivel, st.up || 0, W, H, st.region, S.company.color, cenCh].join('|'); if (ch !== blocoCh) { blocoCh = ch; if (bloco) { scene.remove(bloco.g); soltar(bloco.g); bloco = null; }
-      if (nivel === 'f') bloco = { g: corpo(R, S, st, 0, (st.up || 0) + 1, 1) }; else if (nivel > 0) bloco = { g: corpo(R, S, st, -ALT * nivel, nivel) }; else if (nivel < 0) bloco = subsolo(R, st, cen.bioma.chao, !cen.bioma.neve && !cen.bioma.areia); if (nivel === 'f') { const l = letreiro(S.company.name, S.company.color, 0); solto(l.material); l.scale.setScalar(1.9); l.position.set(0, ((st.up || 0) + 1) * ALT - .75, H / 2 + .36); bloco.g.add(l); } else if (andares(st).length > 1) { bloco ||= { g: new THREE.Group() }; bloco.porta = elevador(R, st, S.company.color); bloco.g.add(bloco.porta); } if (bloco) scene.add(bloco.g); ladoAtual = -1; }
+      const floors=(st.up||0)+1;
+      if(nivel==='f'||nivel==='p'){
+        bloco={g:corpo(R,S,st,0,floors,true)};
+        const l=letreiro(S.company.name,S.company.color,0);solto(l.material);l.scale.setScalar(1.9);l.position.set(0,floors*ALT-.75,H/2+.36);bloco.g.add(l);
+      } else if(nivel==='r'){
+        bloco={g:corpo(R,S,st,-ALT*floors,floors,true)};
+        const roof=laje(R,st);bloco.g.add(roof.g);bloco.piso=roof.piso;
+      } else if(nivel>0)bloco={g:corpo(R,S,st,-ALT*nivel,nivel)};
+      else if(nivel<0)bloco=subsolo(R,st,cen.bioma.chao,!cen.bioma.neve&&!cen.bioma.areia);
+      if(!['f','p','r'].includes(nivel)&&andares(st).length>1){bloco||={g:new THREE.Group()};bloco.porta=elevador(R,st,S.company.color);bloco.g.add(bloco.porta);}
+      if(bloco)scene.add(bloco.g);ladoAtual=-1;
+    }
     cen.entrada.visible = nivel === 0; cen.rodape.visible = nivel !== -1;
-    cen.fora.visible = nivel !== -1; cen.fora.position.y = nivel > 0 ? -ALT * nivel : 0; cen.dentro.visible = nivel !== 'f'; cen.piso.visible = nivel !== -1;
+    cen.fora.visible = nivel !== -1; cen.fora.position.y = nivel==='r' ? -ALT*((st.up||0)+1) : nivel > 0 ? -ALT * nivel : 0; cen.dentro.visible = !['f','p','r'].includes(nivel); cen.piso.visible = nivel!==-1&&!['f','p','r'].includes(nivel);
   }
   /** Tubulações de água (CDU → racks) e cabos de rede (switch → racks), pelo alto, em uma malha por tipo */
   function ligar(L) {
@@ -160,53 +175,95 @@ export function createWorld(el, getS, opts) {
     const { z, larg } = cen.rua, cheio = Q.fx > .7, cores = [0xc8553a, 0x4d9a62, 0x4470c8, 0xd2a93f, 0x8a6ab8, 0xe3ded2], gente = (i, x, zz, extra) => { const g = pessoa(R, cores[i % 6], [i * 5 % 6, i * 2 % 6, i * 3 % 5], ['', 'professor', 'dev', '', 'comercial', 'designer'][i % 6], { v: (i * 5 + st.region.charCodeAt(0) + st.region.charCodeAt(1) * 3) % 12, roupa: ['listrada', '', '', 'camiseta', '', 'jaqueta'][i % 6], frio: st.region === 'no' || (st.region === 'eu' && i % 2) ? 1 : 0, shorts: ['br', 'sg', 'ke', 'in'].includes(st.region) && i % 3 === 0 ? 1 : 0, mochila: i % 3 === 2 ? 1 : 0 }); g.position.set(x, -.06, zz); cen.fora.add(g); const gc = guardaChuva(R, cores[(i * 2 + 1) % 6]); g.add(gc); return { g, gc, ...extra }; };
     const fx = [cen.calcada.faixa(z + larg + .42), cen.calcada.faixa(z + larg + 1.08)];
     cen.peds = Array.from({ length: cheio ? 5 : 3 }, (_, i) => gente(i, (i - 2) * 8 + (i % 2) * 3, z + larg + (i % 2 ? .42 : 1.08), { fx: fx[i % 2 ? 0 : 1], dir: i % 2 ? 1 : -1, vel: 1.05 + (i % 3) * .16 })); for (const p of cen.peds) { p.g.rotation.y = p.dir * Math.PI / 2; p.g.position.z = p.fx(p.g.position.x); } cen.quietos = [gente(3, W * .5 * .62 - .4, z - .93, { pose: 'relaxa', q: .44 })]; if (st.type !== 'datacenter') { const p = gente(4, -W * .26 + Math.cos(.5) * .58, H / 2 + 2.1 + Math.sin(.5) * .58, { pose: 'bebe', q: .42, mesa: 1 }); p.g.rotation.y = Math.atan2(-Math.cos(.5), -Math.sin(.5)); cen.quietos.push(p); }
-    cen.carros = Array.from({ length: cheio ? 3 : 2 }, (_, i) => { const k = new Lote(), g = new THREE.Group(), dir = i % 2 ? -1 : 1; carro(k, 0, 0, 0, [0x2f8f8a, 0xe8e4da, 0x7a3f8f][i], i === 1); k.malhas(R, g, 0, 2); const f = new THREE.Mesh(PLANO, FAROL); f.rotation.x = -Math.PI / 2; f.scale.set(3.6, 1.5, 1); f.position.set(2.5, -.085, 0); f.raycast = () => {}; f.renderOrder = 3; g.add(f); g.rotation.y = dir > 0 ? 0 : Math.PI; g.position.set(-30 + i * 23, 0, z + larg / 2 + dir * -.52); cen.fora.add(g); return { g, dir, vel: 4.2 + i * .7, v: 4 }; });
+    cen.carros = Array.from({ length: cheio ? 3 : 2 }, (_, i) => { const k = new Lote(), g = new THREE.Group(), dir = i % 2 ? -1 : 1; carro(k, 0, 0, 0, [0x2f8f8a, 0xe8e4da, 0x7a3f8f][i], i === 1); k.malhas(R, g, 0, 2); const f = new THREE.Mesh(PLANO, FAROL); f.rotation.x = -Math.PI / 2; f.scale.set(3.6, 1.5, 1); f.position.set(2.5, -.085, 0); f.raycast = () => {}; f.renderOrder = 3; g.add(f); g.rotation.y = dir > 0 ? 0 : Math.PI; g.position.set(-30 + i * 23, 0, z + larg / 2 + dir * -.52); cen.fora.add(g); return { g, dir, vel: 4.2 + i * .7, v: 4, headlight:f }; });
   }
   /** Água do manancial regional: o nível visto é o da simulação */
   function manancial(S, st) {
     const L = cen.lago, m = new THREE.Mesh(new THREE.PlaneGeometry(L.x1 - L.x0 - .2, L.z1 - L.z0 - .2), solto(materialAgua())); m.rotation.x = -Math.PI / 2; m.position.set(L.cx, NIVEL(nivelAgua(S, st.region)), L.cz); m.raycast = () => {}; m.renderOrder = 2; cen.fora.add(m); cen.agua = m;
     const k = new Lote(), b = { c: 0xb5532f, r: .5 }; k.loft([[0, .5, .16], [.12, .72, .26], [.2, .78, .29], [.2, .7, .22], [.07, .6, .18]], b, 0, 0, 0, 14); k.caixa(.1, .03, .46, P.madeira, .1, .14, 0); k.caixa(.1, .03, .4, P.madeira, -.35, .14, 0); cen.barco = new THREE.Group(); k.malhas(R, cen.barco, 0, 2); cen.barco.position.set(L.barco[0], 0, L.barco[1]); cen.fora.add(cen.barco);
     const ch = new THREE.Mesh(new THREE.PlaneGeometry(W + 90, H + 90), solto(materialAgua())); ch.rotation.x = -Math.PI / 2; ch.raycast = () => {}; ch.renderOrder = 2; ch.visible = false; { const u = ch.material.uniforms; u.turva.value = .12; u.raso.value.set(0x7a6240); u.fundo.value.set(0x42341f); u.ceu.value.set(0x8795a6); u.sol.value.set(0, -1, 0); } cen.fora.add(ch); cen.cheia = ch;
-    const c = new Lote(), g = new THREE.Group(); caminhao(c, S.company.color); c.malhas(R, g, 0, 2); g.visible = false; g.rotation.y = 0; cen.fora.add(g); cen.caminhao = { g, dir: 1, vel: 4.4, v: 0, parar: null, espera: 0, fora: true }; cen.carros.push(cen.caminhao);
+    const c = new Lote(), g = new THREE.Group(); caminhao(c, S.company.color); c.malhas(R, g, 0, 2); g.visible = false; g.rotation.y = 0; cen.fora.add(g); cen.caminhao = { g, dir: 1, vel: 4.4, v: 0, parar: null, espera: 0, fora: true }; 
   }
-  on('delivery', ({ site, count }) => deliveryQueue.set(site, (deliveryQueue.get(site) || 0) + count));
+  const canWatchDelivery=()=>view==='site'&&!noMenu&&[0,'f','p'].includes(nivel);
+  on('delivery', ({site,ids})=>{ if(site===siteId&&canWatchDelivery()&&!opts.reduce)deliveryQueue.set(site,[...(deliveryQueue.get(site)||[]),...ids]); });
+  function abandonDelivery() {
+    if(siteId)deliveryQueue.delete(siteId);const c=cen?.caminhao,d=cen?.delivery;
+    if(c){c.fora=true;c.g.visible=false;c.parar=null;c.deliveryPhase=null;c.activeIds=[];c.unloadProgress=0;}
+    if(d){d.inFlight=0;d.moving.visible=false;if(d.cart)d.cart.visible=false;}
+  }
+  function deliveryLocked(site,id) {
+    return site===siteId&&canWatchDelivery()&&!opts.reduce&&((deliveryQueue.get(site)||[]).includes(id)||(cen?.caminhao?.activeIds||[]).includes(id));
+  }
   function presentDeliveries(dt) {
-    const st = st0(), d = cen?.delivery, c = cen?.caminhao;
-    if (!st || !d || !c) return;
-    const S = getS(), n = mailbox(st).length;
-    if (d.lastHour !== S.hour || d.lastOrders !== S.orders.length) { d.lastHour = S.hour; d.lastOrders = S.orders.length; d.incoming = incoming(S, st).length; }
-    const pending = d.incoming || 0;
-    if (n && c.fora && deliveryQueue.get(st.id) && dt > 0 && nivel !== -1 && !opts.reduce) {
-      d.inFlight = Math.min(n, deliveryQueue.get(st.id)); deliveryQueue.delete(st.id); c.fora = false; c.g.visible = true; c.parar = d.x + 1.5; c.espera = 4.8; c.v = 4.4;
-      c.g.position.set(-W / 2 - 12, 0, cen.rua.z + cen.rua.larg / 2 - .52);
+    const st=st0(),d=cen?.delivery,c=cen?.caminhao;if(!st||!d||!c)return;
+    const S=getS(),n=mailbox(st).length;
+    if(d.lastHour!==S.hour||d.lastOrders!==S.orders.length){d.lastHour=S.hour;d.lastOrders=S.orders.length;d.incoming=incoming(S,st).length;}
+    const pending=d.incoming||0;
+    if(!canWatchDelivery()||opts.reduce)abandonDelivery();
+    const queued=(deliveryQueue.get(st.id)||[]).filter(id=>mailbox(st).some(o=>o.id===id));
+    if(c.fora&&queued.length&&dt>0&&canWatchDelivery()&&!opts.reduce){
+      d.inFlight=queued.length;deliveryQueue.delete(st.id);
+      c.fora=false;c.g.visible=true;c.activeIds=queued;c.elapsed=0;c.startX=d.x-Math.max(9,Math.min(W*.75,20));c.stopX=d.x+1.5;c.endX=d.x+Math.max(13,Math.min(W*.75,24));c.g.position.set(c.startX,0,cen.rua.z+cen.rua.larg/2-.52);
     }
-    if (!n || opts.reduce) deliveryQueue.delete(st.id);
-    updateDeliveryProps(d, n, pending, c, opts.reduce, dt);
-    if (deliveryLabel) {
-      const title = n ? `Entregas · ${n} para retirar` : pending ? `Entregas · ${pending} a caminho` : 'Entregas';
-      if (deliveryLabel.textContent !== title) deliveryLabel.textContent = title;
-      project(deliveryLabel, v2.copy(d.g.position).add(cen.fora.position).add(V(0, 1.52, 0)));
+    if(!c.fora){
+      c.elapsed+=dt;const frame=deliveryFrame(c.elapsed,c.startX,c.stopX,c.endX);c.deliveryPhase=frame.phase;c.unloadProgress=frame.unloading;c.parar=frame.phase==='unload'?c.stopX:null;
+      c.g.position.x=frame.x;c.g.position.y=0;
+      if(frame.drop){c.activeIds=[];d.inFlight=0;}
+      if(frame.finished){c.fora=true;c.g.visible=false;c.deliveryPhase=null;c.parar=null;c.activeIds=[];d.inFlight=0;}
+    }
+    updateDeliveryProps(d,n,pending,c,opts.reduce,dt);
+    if(deliveryLabel){
+      const title=!c.fora&&c.deliveryPhase==='approach'?'Caminhão chegando…':!c.fora&&c.deliveryPhase==='unload'&&c.activeIds?.length?'Descarregando…':n?`Entregas · ${n} para retirar`:pending?`Entregas · ${pending} a caminho`:'Entregas';
+      if(deliveryLabel.textContent!==title)deliveryLabel.textContent=title;
+      project(deliveryLabel,v2.copy(d.g.position).add(cen.fora.position).add(V(0,1.52,0)));
     }
   }
+  const lightningQueue = new Map(); on('lightning', e => lightningQueue.set(e.site,e.hour));
+  let lightView = null, weatherView = null, visualLight = null, visualCloud = 0, lastLightHour = -1, lastLightRegion = null, shadowClock = 0, lastShadowDir = V(0,0,0);
   const ceu0 = new THREE.Color(CEU), corTempo = new THREE.Color(), clima = criarClima(); scene.add(clima.g); const est = { seca: 0, calor: 0, chuva: 0, vento: 0, neve: 0, areia: 0, fumaca: 0, cheia: 0, raio: 0 }, APARENCIA = { seca: { seca: 1 }, calor: { calor: 1 }, chuva: { chuva: 1, vento: .25 }, tempestade: { chuva: 1, vento: 1, raio: 1 }, enchente: { chuva: .7, vento: .3, cheia: 1 }, neve: { neve: 1, vento: .45 }, areia: { areia: 1, vento: .9 }, fumaca: { fumaca: 1, vento: .1 } }; let salto = true, clarao = 0, proxRaio = 3, baseHemi = .5;
   /** Tempo e energia: acontecimentos da região mudam céu, chão, água, luzes e vento */
   function animarAmbiente(S, st, dt) {
-    const k = salto ? 1 : 1 - Math.exp(-dt * .9), alvo = {}, res = nivelAgua(S, st.region), q = st.live; for (const c in est) alvo[c] = 0; for (const e of S.events) if (e.clima && (!e.region || e.region === st.region)) { const x = e.tempo ? Math.min(1, envelope(S, e) * 2.5) : envelope(S, e), a = APARENCIA[e.clima]; for (const c in a) alvo[c] = Math.max(alvo[c], a[c] * x); }
+    const init=salto, k = init ? 1 : 1 - Math.exp(-dt * .9), res = nivelAgua(S, st.region), q = st.live;
+    if (lastLightHour !== S.hour || lastLightRegion !== st.region || salto || !lightView) {
+      lastLightHour=S.hour; lastLightRegion=st.region; lightView=dayLight(S,st.region); weatherView=weatherAt(S,st.region);
+    }
+    const blend=init||!visualLight?1:1-Math.exp(-dt*2);
+    if(!visualLight||init){visualLight={...lightView,direction:[...lightView.direction]};visualCloud=weatherView.cloud;}
+    else { for(const key of ['daylight','night','twilight','sun'])visualLight[key]+=(lightView[key]-visualLight[key])*blend; visualLight.direction=V(...visualLight.direction).lerp(V(...lightView.direction),blend).normalize().toArray(); visualCloud+=(weatherView.cloud-visualCloud)*blend; }
+    const w={...weatherView,cloud:visualCloud}, l=visualLight, alvo={seca:w.dry,calor:w.heat,chuva:w.rain,vento:w.wind,neve:w.snow,areia:w.dust,fumaca:w.smoke,cheia:w.flood,raio:w.storm};
     alvo.seca = Math.max(alvo.seca * .8, Math.max(0, (42 - res) / 34)) * (1 - alvo.chuva); for (const c in est) est[c] += (Math.min(1, alvo[c]) - est[c]) * k;
     const nevoa = st.region === 'no' ? .55 : 0, L = cen.lago; U.uSeca.value = nevoa ? 0 : est.seca; U.uMolhado.value = est.chuva; U.uVento.value = est.vento * (opts.reduce ? .3 : 1); U.uPo.value = est.areia; U.uNeve.value += (est.neve - U.uNeve.value) * (salto ? 1 : Math.min(1, dt * .5)); salto = false; U.uRuaOff.value += ((q.out > 0 ? 1 : 0) - U.uRuaOff.value) * Math.min(1, dt * 6); U.uApagao.value += ((q.powered === false ? 1 : 0) - U.uApagao.value) * Math.min(1, dt * 7);
     clima.ajustar(opts.reduce ? { ...est, chuva: est.chuva * .5 } : est, nevoa, ctl.target, Math.max(W, H) * 1.5 + 14, W, H);
-    // raios: clarão curto e espaçado; desligado com "reduzir movimento"
-    if (est.raio > .5 && !opts.reduce && (proxRaio -= dt) <= 0) { proxRaio = 6 + Math.random() * 9; clarao = 1; if (running && view === 'site') setTimeout(() => { if (!opts.paused) emit('sfx', 'trovao'); }, 400 + Math.random() * 900); } clarao = Math.max(0, clarao - dt * 2.6); const luz = clarao * clarao * .8;
-    const dc = st.type === 'datacenter', veu = Math.max(est.areia, est.fumaca), fecha = Math.min(1, est.chuva * .68 + veu * .5 + est.neve * .45); sun.intensity = (dc ? 3.6 : 4.6) * (1 - Math.min(.82, fecha)) * (1 + est.calor * .22); baseHemi = dc ? .7 : .5; hemi.intensity = baseHemi * (1 + est.neve * .5) + luz * 2.2; sun.color.set(dc ? 0xffeedd : 0xffcf9e).lerp(corTempo.set(0xff9a4a), Math.min(1, est.calor * .5 + est.fumaca * .7)).lerp(corTempo.set(0xdfe9ff), est.neve * .7);
-    scene.fog.color.copy(ceu0).lerp(corTempo.set(0x3a4454), est.chuva * .8).lerp(corTempo.set(0x6a4526), Math.max(est.calor, est.seca * .5) * .55).lerp(corTempo.set(0x9aa7b8), est.neve * .7).lerp(corTempo.set(0x8a6238), est.areia * .9).lerp(corTempo.set(0x7d6a5a), est.fumaca * .9).lerp(corTempo.set(0xc9d6f0), luz * .5); if (nivel === -1) { scene.fog.color.set(0x17110c); sun.intensity *= .45; hemi.intensity = .75; } clima.g.visible = nivel !== -1; scene.background.copy(scene.fog.color); nevoeiro = nivel === -1 ? 0 : Math.max(veu, est.neve * .5, est.chuva * .25);
+    const hit=lightningQueue.get(st.id);
+    const impact=dt>0&&hit!=null&&S.hour-hit<=5&&nivel!==-1;
+    if(hit!=null&&S.hour-hit>5)lightningQueue.delete(st.id);
+    if(impact){lightningQueue.delete(st.id);if(!opts.reduce){clarao=1;skyCycle.strike(W*.15,H*.15,(nivel==='f'?(st.up||0)+1:(st.up||0)+1-Math.max(0,nivel))*ALT,hit);emit('sfx','trovao');}}
+    else if(dt>0&&est.raio>.5&&!opts.reduce&&(proxRaio-=dt)<=0){proxRaio=6+Math.random()*9;clarao=.65;skyCycle.strike((W+10)*(Math.random()>.5?1:-1),-H/2-13,0,Math.round(tempo*100));if(running&&view==='site')setTimeout(()=>{if(!opts.paused)emit('sfx','trovao');},400+Math.random()*900);}
+    clarao=Math.max(0,clarao-dt*2.6);const luz=clarao*clarao*.8;
+    const dc=st.type==='datacenter',veu=Math.max(est.areia,est.fumaca),fecha=Math.min(1,w.cloud*.38+est.chuva*.48+veu*.5+est.neve*.45);
+    const target=V(...l.direction);if(l.sun<.02)target.multiplyScalar(-1);target.y=Math.max(.07,target.y);target.normalize();
+    const distance=Math.max(W,H)+25, nowDir=target.clone().multiplyScalar(distance);
+    sun.position.lerp(nowDir,init?1:Math.min(1,dt*3+.08));
+    shadowClock+=dt; if((init||shadowClock>.7)&&lastShadowDir.distanceTo(target)>.11){renderer.shadowMap.needsUpdate=true;lastShadowDir.copy(target);shadowClock=0;}
+    const daylight=l.daylight, night=Math.max(l.night,w.cloud*.23);
+    U.uNight.value+= (night-U.uNight.value)*(init?1:Math.min(1,dt*2+.07));
+    sun.intensity=(dc?3.6:4.6)*(.035+.965*Math.pow(l.sun,.52))*(1-Math.min(.85,fecha))*(1+est.calor*.18)+luz*.4;
+    scene.environmentIntensity=.14+.26*daylight;
+    baseHemi=(dc?.7:.5)*(.32+.68*daylight);
+    hemi.intensity=baseHemi*(1+est.neve*.25)+luz*2.2;
+    sun.color.set(0x8daaff).lerp(corTempo.set(dc?0xffeedd:0xffe0bb),daylight).lerp(corTempo.set(0xff924c),l.twilight*.75).lerp(corTempo.set(0xdfe9ff),est.neve*.7);
+    skyCycle.set(l,w,tempo,luz,camera,nivel!==-1);skyCycle.fade(clarao,nivel!==-1&&!opts.reduce);
+    scene.fog.color.copy(skyCycle.uniforms.horizon.value).lerp(corTempo.set(0x3a4454),est.chuva*.45).lerp(corTempo.set(0x6a4526),Math.max(est.calor,est.seca*.5)*.3).lerp(corTempo.set(0x9aa7b8),est.neve*.45).lerp(corTempo.set(0x8a6238),est.areia*.65).lerp(corTempo.set(0x7d6a5a),est.fumaca*.65).lerp(corTempo.set(0xc9d6f0),luz*.5);
+    if(nivel===-1){scene.fog.color.set(0x17110c);sun.intensity*=.25;hemi.intensity=q.powered===false?.12:.65;}
+    clima.g.visible=nivel!==-1;scene.background.copy(scene.fog.color);nevoeiro=nivel===-1?0:Math.max(veu,est.neve*.5,est.chuva*.25);
     if (cen.cheia) { const c = cen.cheia, y = -.16 + est.cheia * .125; c.visible = est.cheia > .04; c.position.y = y; c.material.uniforms.t.value = U.uTempo.value; }
     if (placa) placa.material.opacity = 1 - .94 * U.uApagao.value;
     if (cen.agua) { const y = NIVEL(res); cen.agua.position.y += (y - cen.agua.position.y) * k; cen.agua.visible = res > 2; const u = cen.agua.material.uniforms; u.t.value = U.uTempo.value; u.turva.value = Math.max(0, Math.min(1, (40 - res) / 32)); const b = cen.barco, seco = cen.agua.position.y < -1.35; b.position.y = Math.max(-1.42, cen.agua.position.y - .08 + Math.sin(tempo * 1.3) * .02); b.rotation.set(seco ? .22 : Math.sin(tempo) * .03, .5, seco ? .16 : Math.cos(tempo * .8) * .04); }
     const cap = layout(S, st).tank; for (const n of tanques) { const f = cap ? Math.max(.012, (q.tank || 0) / cap) : .012; n.q.scale.y += (n.h * f - n.q.scale.y) * k; n.q.position.y = n.y + n.q.scale.y / 2; }
   }
   function animarRua(dt, t, sombra0) {
-    if (!cen?.peds || nivel === -1) return; const oy = cen.fora.position.y, sombra = (p, r, y) => sombra0(p, r, y + oy); const lim = W / 2 + 30, molha = est.chuva > .22, pressa = 1 + Math.max(est.chuva, est.areia, est.vento * .5) * .35; for (const p of cen.peds) { p.gc.visible = molha && est.vento < .8; let v = p.vel; for (const o of cen.peds) if (o !== p && o.dir === p.dir) { const d = (o.g.position.x - p.g.position.x) * p.dir; if (d > 0 && d < 1.5) v = Math.min(v, o.vel * (d < 1.1 ? .8 : 1)); } p.v = (p.v ?? v) + (v - (p.v ?? v)) * Math.min(1, dt * 3); p.g.position.x += p.dir * p.v * pressa * dt; const dz = p.fx(p.g.position.x + p.dir * .35) - p.g.position.z, pz = Math.max(-1, Math.min(1, dz * 4)) * Math.min(Math.abs(dz), .9 * dt); p.g.position.z += pz; if (p.g.position.x * p.dir > lim) p.g.position.x = -lim * p.dir; vira(p.g, Math.atan2(p.dir * p.v, dt ? pz / dt : 0), dt, 7); animar(p.g, 'andar', t, dt, { vel: p.v * pressa, guarda: p.gc.visible }); sombra(p.g.position, .62, -.04); } for (const p of cen.quietos) { if (p.mesa) { p.g.visible = Math.max(est.chuva, est.areia, est.neve, est.cheia) < .35; if (!p.g.visible) continue; } animar(p.g, p.pose, t, dt, { quadril: p.q }); sombra(p.g.position, .62, -.03); }
-    for (const c of cen.carros) { if (c.fora) continue; let livre = 9; if (c.parar != null) { livre = Math.max(0, c.parar - c.g.position.x); if (livre < .25) { c.espera -= dt; if (c.espera <= 0) c.parar = null; } }  for (const o of cen.carros) if (o !== c && !o.fora && o.dir === c.dir) { const d = (o.g.position.x - c.g.position.x) * c.dir; if (d > 0) livre = Math.min(livre, d - 2.6); } c.v += (Math.min(c.vel * (1 - .55 * Math.max(est.cheia, est.neve * .6, est.areia * .5)), Math.max(0, livre)) - c.v) * Math.min(1, dt * 1.5); c.g.position.x += c.dir * c.v * dt; c.g.position.y = Math.sin(t * 11 + c.vel) * .003; if (c.g.position.x * c.dir > lim + 14) { if (c === cen.caminhao) { c.fora = true; c.g.visible = false; } else c.g.position.x = -(lim + 14) * c.dir; } }
+    if (!cen?.peds || nivel === -1) return; const oy = cen.fora.position.y, sombra = (p, r, y) => sombra0(p, r, y + oy); const lim = W / 2 + 30, molha = est.chuva > .22, pressa = 1 + Math.max(est.chuva, est.areia, est.vento * .5) * .35; for (const [i,p] of cen.peds.entries()) { p.g.visible = !visualLight || visualLight.daylight>.28 || i===0; if (!p.g.visible) continue; p.gc.visible = molha && est.vento < .8; let v = p.vel; for (const o of cen.peds) if (o !== p && o.dir === p.dir) { const d = (o.g.position.x - p.g.position.x) * p.dir; if (d > 0 && d < 1.5) v = Math.min(v, o.vel * (d < 1.1 ? .8 : 1)); } p.v = (p.v ?? v) + (v - (p.v ?? v)) * Math.min(1, dt * 3); p.g.position.x += p.dir * p.v * pressa * dt; const dz = p.fx(p.g.position.x + p.dir * .35) - p.g.position.z, pz = Math.max(-1, Math.min(1, dz * 4)) * Math.min(Math.abs(dz), .9 * dt); p.g.position.z += pz; if (p.g.position.x * p.dir > lim) p.g.position.x = -lim * p.dir; vira(p.g, Math.atan2(p.dir * p.v, dt ? pz / dt : 0), dt, 7); animar(p.g, 'andar', t, dt, { vel: p.v * pressa, guarda: p.gc.visible }); sombra(p.g.position, .62, -.04); } for (const p of cen.quietos) { if (p.mesa) { p.g.visible = (!visualLight || visualLight.daylight>.22) && Math.max(est.chuva, est.areia, est.neve, est.cheia) < .35; if (!p.g.visible) continue; } animar(p.g, p.pose, t, dt, { quadril: p.q }); sombra(p.g.position, .62, -.03); }
+    for (const c of cen.carros) { if (c.fora) continue; if(c.headlight)c.headlight.visible=!visualLight||visualLight.daylight<.65||est.chuva>.45; let livre = 9; if (c.parar != null) { livre = Math.max(0, c.parar - c.g.position.x); if (livre < .25) { c.espera -= dt; if (c.espera <= 0) c.parar = null; } }  for (const o of cen.carros) if (o !== c && !o.fora && o.dir === c.dir) { const d = (o.g.position.x - c.g.position.x) * c.dir; if (d > 0) livre = Math.min(livre, d - 2.6); } c.v += (Math.min(c.vel * (1 - .55 * Math.max(est.cheia, est.neve * .6, est.areia * .5)), Math.max(0, livre)) - c.v) * Math.min(1, dt * 1.5); c.g.position.x += c.dir * c.v * dt; c.g.position.y = Math.sin(t * 11 + c.vel) * .003; if (c.g.position.x * c.dir > lim + 14) { if (c === cen.caminhao) { c.fora = true; c.g.visible = false; } else c.g.position.x = -(lim + 14) * c.dir; } }
   }
   /** Efeito de instalação: moldura que se expande e um sopro de poeira */
   function assentar(g) { const [w, h] = dims(g.userData.mod.t, g.userData.mod.r), m = new THREE.Mesh(PLANO, solto(moldura())); m.rotation.x = -Math.PI / 2; m.position.copy(g.position).setY(.03); m.raycast = () => {}; m.renderOrder = 4; root.add(m); pulsos.push({ m, w, h, t: 0 }); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; emitP(mist, g.position.x + Math.cos(a) * w * .5, .08, g.position.z + Math.sin(a) * h * .5, .15); } }
@@ -247,7 +304,7 @@ export function createWorld(el, getS, opts) {
   function syncActors() {
     const S = getS(), st = S.sites.find(s => s.id === siteId); if (!st || st.building) return; const home = st.id === S.sites[0].id, ids = new Set(); let novo = false;
     const entra = (id, mk, kind, rid, pick, extra) => { ids.add(id); let w = walkers.get(id); if (!w) { const g = mk(); if (pick) { g.userData.pick = pick; pickables.push(g); } root.add(g); w = { g, kind, id: rid, path: [], st: 'parado', t: Math.random() * .6, h: hash(rid) }; walkers.set(id, w); novo = true; if (kind !== 'a') { const [x, z] = nivel === 0 ? lugarLivre((w.h % 5) * .7 - 1.4, H / 2 - .5, w) : lugarLivre(W / 2 - 1, -H / 2 + .8, w); g.position.set(x, 0, z); g.rotation.y = Math.PI; } } Object.assign(w, extra); if (kind === 'a' && !w.pos && w.station) { const d = w.station, p = V(w.lane ? .63 : -.63, 1.90, -.72).applyAxisAngle(EIXO_Y, d.ry + Math.PI).add(d.p); p.x = Math.max(-W/2+.36,Math.min(W/2-.36,p.x)); p.z = Math.max(-H/2+.36,Math.min(H/2-.36,p.z)); w.g.position.copy(p); w.g.rotation.y = d.ry + Math.PI; w.pos = 1; } };
-    if (nivel !== 'f') {
+    if (!['f','p','r'].includes(nivel)) {
       const roster = stationRoster(S), seats = new Map(assentos.desk.filter(a => MODULES[a.m.t]?.desk).map(a => [a.m.id, a]));
       const personAt = (p, seat, i) => entra(p.id, () => pessoa(R, ROLES[p.role].c, p.look, p.role, { v: hash(p.id) % 12 }), 'p', p.id, { kind: 'person', id: p.id }, { mesa: seat || null, ordem: i });
       for (const [i, station] of roster.stations.entries()) {
@@ -395,7 +452,7 @@ export function createWorld(el, getS, opts) {
   }
   function updateGhost(c) {
     if (!build || !ghost) return null; const S = getS(), st = S.sites.find(s => s.id === siteId), [w, h] = dims(build.t, build.r), x = Math.round(c[0] - w / 2), y = Math.round(c[1] - h / 2);
-    const fp = nivel === 0 && st.patio && c[0] > W + .5 ? 'p' : nivel, dx = desloca(st, fp), ok = nivel !== 'f' && fits(st, build.t, x - dx, y, build.r, build.move, fp), k = ok ? 0x59d39a : 0xff5050; ghost.position.copy(cell2w(x + w / 2, y + h / 2)); ghost.rotation.y = -build.r * Math.PI / 2; FANTASMA.uniforms.c.value.set(k); ghost.userData.pad.material.color.set(k); return { x: x - dx, y, r: build.r, f: fp, ok };
+    const fp = (nivel === 0 && st.patio && c[0] > W + .5) || nivel==='p' ? 'p' : nivel, dx = desloca(st, fp), ok = nivel !== 'f' && fits(st, build.t, x - dx, y, build.r, build.move, fp), k = ok ? 0x59d39a : 0xff5050; ghost.position.copy(cell2w(x + w / 2, y + h / 2)); ghost.rotation.y = -build.r * Math.PI / 2; FANTASMA.uniforms.c.value.set(k); ghost.userData.pad.material.color.set(k); return { x: x - dx, y, r: build.r, f: fp, ok };
   }
 
   // ---------- laço
@@ -409,17 +466,19 @@ export function createWorld(el, getS, opts) {
     if (focus) { v2.copy(focus).sub(ctl.target).multiplyScalar(Math.min(1, dt * 5)); ctl.target.add(v2); camera.position.add(v2); if (ctl.target.distanceTo(focus) < .05) focus = null; } ctl.update();
     const dist = camera.position.distanceTo(ctl.target), tam = Math.max(W, H); scene.fog.near = dist + tam * (.55 - nevoeiro * 1.05); scene.fog.far = dist + tam * .9 + 42 - nevoeiro * (31 + tam * .25);
     // paredes e prédios só do lado oposto à câmera
-    const lado = (camera.position.x > 0 ? 1 : 0) + (camera.position.z > 0 ? 2 : 0); if (cen) cen.lados.forEach((g, i) => { const v = i === 0 ? camera.position.z > 0 : i === 1 ? camera.position.x > 0 : i === 2 ? camera.position.z <= 0 : camera.position.x <= 0; g.visible = v && nivel !== -1; g.userData.fora.visible = v; if (bloco?.lados) bloco.lados[i].visible = v; if (i === 0 && bloco?.porta) bloco.porta.visible = v; });
+    const lado = (camera.position.x > 0 ? 1 : 0) + (camera.position.z > 0 ? 2 : 0); if (cen) cen.lados.forEach((g, i) => { const v = i === 0 ? camera.position.z > 0 : i === 1 ? camera.position.x > 0 : i === 2 ? camera.position.z <= 0 : camera.position.x <= 0; g.visible = v && nivel !== -1 && !['r','p','f'].includes(nivel); g.userData.fora.visible = v; if (bloco?.lados) bloco.lados[i].visible = v; if (i === 0 && bloco?.porta) bloco.porta.visible = v; });
     if (lado !== ladoAtual && placa) { ladoAtual = lado; const f = camera.position.z > 0 ? 0 : 2; cen.lados[f].add(placa); const z = H / 2 - (st0()?.type === 'datacenter' ? .13 : .08); placa.position.z = f ? z : -z; placa.rotation.y = f ? Math.PI : 0; }
     if (activeDt > 0) { animate(tempo, activeDt); updateActors(activeDt, tempo); }
     else {
       const st = st0();
+      if (st && (lastLightRegion!==st.region || lastLightHour!==getS().hour || salto)) animarAmbiente(getS(),st,0);
       if (st) alertLabels(getS(), st);
       for (const l of labels) project(l.el, l.pos);
       for (const w of walkers.values()) if (w.lbl) project(w.lbl, v2.copy(w.g.position).setY(w.g.position.y + .42));
       for (const c of crowd) if (c.lbl) project(c.lbl, v2.copy(c.g.position).setY(2.15));
     }
     if (!noMenu) presentDeliveries(activeDt); animarMarcas(activeDt);
+    skyCycle.mesh.position.copy(camera.position);
     if (reflexo && cen && root) reflexo.render(camera, [cen.piso, bloco?.piso, manchas].filter(Boolean)); if (pos) pos.render(); else renderer.render(scene, camera);
   }
   const enquadrar = () => { const w = el.clientWidth, h = el.clientHeight; if (Math.abs(desl) < .5) camera.clearViewOffset(); else camera.setViewOffset(w, h, -desl, 0, w, h); };
@@ -431,18 +490,18 @@ export function createWorld(el, getS, opts) {
     passo(Math.min(.1, fdt / 1000));
   }
   const world = {
-    renderer, camera, scene, controls: ctl, fps: 60, setQuality, resize, rebuild, passo, syncActors, resetDeliveries() { deliveryQueue.clear(); if (cen?.caminhao) { cen.caminhao.fora = true; cen.caminhao.g.visible = false; cen.caminhao.parar = null; } }, pick, floorCell, setBuild, ghostAt, get build() { return build; }, rotateBuild() { if (!build) return; build.r = (build.r + 1) % 4; if (ghost) { if (build.cell) updateGhost(build.cell); else ghost.rotation.y = -build.r * Math.PI / 2; } },
-    show(id) { if (id !== siteId) { siteId = id; nivel = 0; salto = true; rebuild(); this.frameSite(); } else rebuild(); }, get site() { return siteId; },
-    frameSite() { const ex = st0()?.patio ? st0().patio + 1 : 0, d = Math.max(W + ex * .7, H) * (camera.aspect < 1.2 ? Math.min(1.9, 1.2 / camera.aspect) : 1), p = V(d * .98 + ex * .35, d * .98, d * 1.02); ctl.target.set(ex * .35, 0, 0); focus = null; if (opts.reduce) camera.position.copy(p); else { voo = { t: 0, d: 1.7, de: p.clone().multiplyScalar(1.32).setY(p.y * 1.75), para: p, giro: -.3 }; camera.position.copy(voo.de); } ctl.update(); },
+    renderer, camera, scene, controls: ctl, fps: 60, setQuality, resize, rebuild, passo, syncActors, deliveryLocked, resetDeliveries() { deliveryQueue.clear(); lightningQueue.clear(); lastLightHour=-1; salto=true; abandonDelivery(); }, pick, floorCell, setBuild, ghostAt, get build() { return build; }, rotateBuild() { if (!build) return; build.r = (build.r + 1) % 4; if (ghost) { if (build.cell) updateGhost(build.cell); else ghost.rotation.y = -build.r * Math.PI / 2; } },
+    show(id) { if (id !== siteId) { abandonDelivery(); siteId = id; nivel = 0; salto = true; rebuild(); this.frameSite(); } else rebuild(); }, get site() { return siteId; },
+    frameSite() { const ex = nivel!=='r'&&st0()?.patio ? st0().patio + 1 : 0, d = Math.max(W + ex * .7, H) * (camera.aspect < 1.2 ? Math.min(1.9, 1.2 / camera.aspect) : 1), p = V(d * .98 + ex * .35, d * .98, d * 1.02); ctl.target.set(nivel==='p' ? W/2+1+(ex-1)/2 : nivel==='r'?0:ex*.35, 0, 0); if(nivel==='p')p.x+=W/2+1+(ex-1)/2; focus = null; if (opts.reduce) camera.position.copy(p); else { voo = { t: 0, d: 1.7, de: p.clone().multiplyScalar(1.32).setY(p.y * 1.75), para: p, giro: -.3 }; camera.position.copy(voo.de); } ctl.update(); },
     /** Centraliza a cena px à direita (ou à esquerda, se negativo) do meio da tela */
     deslocar(px, ja) { deslA = px; if (ja) { desl = px; enquadrar(); } }, menu(on) { noMenu = on; ctl.enabled = !on; },
     selecionar(p) { sel = p && (p.kind === 'mod' || p.kind === 'person' || p.kind === 'agent') ? { ...p, t: 0 } : null; if (sel?.kind === 'person') { const w = walkers.get(sel.id); if (w) w.aceno = 2.2; } },
     focusOn(kind, id) { const g = kind === 'mod' ? modG.get(id) : walkers.get(id)?.g; if (g) focus = g.position.clone().setY(0); },
-    setView(v) { view = v; labelsEl.style.display = v === 'site' ? '' : 'none'; ctl.enabled = v === 'site'; if (v === 'globe') globe.refresh(); else globe.hide(); }, get view() { return view; },
+    setView(v) { if(v==='globe')abandonDelivery(); view = v; labelsEl.style.display = v === 'site' ? '' : 'none'; ctl.enabled = v === 'site'; if (v === 'globe') globe.refresh(); else globe.hide(); }, get view() { return view; },
     /** Apoio a testes: quem está com o corpo dentro de um objeto sem estar sentando, sentado ou levantando */
     colisoes() { const r = []; for (const [id, w] of walkers) if (w.kind !== 'a' && !w.trans && !(w.lugar && !w.path.length) && nav.custo(w.g.position.x, w.g.position.z) === 90) r.push(id); const l = [...walkers.values()].filter(w => w.kind !== 'a'); let pares = 0; for (let i = 0; i < l.length; i++) for (let j = 0; j < i; j++) if (l[i].g.position.distanceTo(l[j].g.position) < .24) pares++; return { dentro: r, pares, andando: l.filter(w => w.path.length).length, sentados: l.filter(w => w.sentado).length, rua: cen.peds.filter(p => cen.calcada.custo(p.g.position.x, p.g.position.z) === 90).length, praca: crowd.filter(c => cen.praca.custo(c.g.position.x, c.g.position.z) === 90).length }; },
     /** Nível em vista: -1, 0, 1.. ou 'f' (prédio inteiro por fora) */
-    get nivel() { return nivel; }, setNivel(n) { if (n === nivel) return; nivel = n; if (build) { build = null; ghost = null; U.uGrade.value = 0; } rebuild(); },
+    get nivel() { return nivel; }, setNivel(n) { if (n === nivel) return; const old=nivel; if(![0,'p','f'].includes(n))abandonDelivery(); nivel=n; if(build?.move){build.cell=null;}else if(build){build=null;ghost=null;U.uGrade.value=0;} rebuild(); if(['p','r','f'].includes(n)||['p','r','f'].includes(old))this.frameSite(); },
     /** Aparência do tempo agora, para o som e os testes */
     get tempo() { return est; }, get nav() { return nav; }, get atores() { return walkers; },
     setOverlay(o) { overlay = o; floorT = 0; }, get overlay() { return overlay; }, globe,

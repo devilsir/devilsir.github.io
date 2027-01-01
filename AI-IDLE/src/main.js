@@ -1,7 +1,7 @@
 // Ponto de entrada: menu, HUD, navegação, relógio de simulação (separado do FPS), saves e entrada.
 import { h, fill, num, short, usd, pct, dateStr, tag, btn, toast, RES, initTips, bar, stat } from './ui/dom.js';
 import { icone, logo } from './ui/icones.js';
-import { andares, nomeNivel } from './sim/niveis.js';
+import { niveisVisiveis, nomeNivel } from './sim/niveis.js';
 import { createWorld } from './render/world.js';
 import { newGame } from './sim/state0.js';
 import { step, offline, updateMissions } from './sim/game.js';
@@ -9,6 +9,7 @@ import { on, now, note, sandboxUnlimited, MAX_SANDBOX_CASH } from './sim/core.js
 import { save, load, meta } from './sim/save.js';
 import * as I from './sim/infra.js';
 import { readyCount } from './sim/deliveries.js';
+import { dayLight, weatherAt, formatLocalHour } from './sim/daylight.js';
 import { addNotification } from './sim/notifications.js';
 import { createNotifications } from './ui/notifications.js';
 import * as So from './sim/society.js';
@@ -56,7 +57,7 @@ const seMudou = (k, v, f) => { const s = JSON.stringify(v); if (assin[k] !== s) 
 function buildHUD() {
   app.innerHTML = ''; kp = {}; assin = {}; marca(S.company.color);
   const ind = (k, n, ir, dica) => { const b = h('b', '—'); kp[k] = b; return h('button.kpi', { type: 'button', onclick: () => go(...ir), 'data-t': dica }, h('small', n), b); };
-  notificationsUI = createNotifications(G, n => { if (n.site) { world.show(n.site); G.form['mail.site'] = n.site; } go(n.link, n.tab); }, () => { if (G.panel) closePanel(); });
+  notificationsUI = createNotifications(G, n => { if (n.site) { world.show(n.site); if(n.link==='construir')G.form.site=n.site; else G.form['mail.site'] = n.site; } go(n.link, n.tab); }, () => { if (G.panel) closePanel(); });
   top = h('header.top', h('div.brand', logo(S.company.color), h('b', S.company.name)),
     h('div.kpis', h('button.kpi', { type: 'button', onclick: () => go('financas', 'Resultado'), 'data-t': 'Dinheiro disponível e resultado do último mês fechado.' }, kp.caixa = h('b', '—'), kp.mes = h('b.mes', '—')), ind('usuarios', 'Usuários', ['produtos'], 'Pessoas usando seus produtos.')),
     h('div.clock', { role: 'group', 'aria-label': 'Tempo' }, h('span.date'), h('button.spd.play', { type: 'button', onclick: () => setSpeed(speed ? 0 : lastSpeed) }), h('button.spd.vel', { type: 'button', onclick: () => setSpeed(lastSpeed % 4 + 1) })),
@@ -65,6 +66,7 @@ function buildHUD() {
   panelEl = h('section.panel.closed', { id: 'panel', 'aria-live': 'off', tabIndex: -1 });
   camadasEl = h('div.pop', { hidden: true });
   bottom = h('div.bottom', h('button.ticker', { type: 'button', onclick: () => go('noticias', 'Manchetes'), title: 'Abrir notícias' }),
+    h('button.weather-chip',{type:'button',onclick:()=>go('mundo','Clima'),title:'Horário local e clima da instalação','aria-label':'Clima local'}),
     h('div.views', camadasEl, h('button', { type: 'button', 'data-camadas': 1, onclick: () => { camadasEl.hidden = !camadasEl.hidden; } }, icone('camadas', 17), h('span', 'Camadas'))),
     h('div.views', h('button', { type: 'button', 'data-vista': 1, onclick: () => setView(G.view === 'site' ? 'globe' : 'site') })));
   missionEl = h('aside.mission', { hidden: true, 'aria-live': 'polite' }); alertsEl = h('div.alerts'); inspEl = h('aside.insp', { hidden: true }); buildEl = h('div.buildbar', { hidden: true }); overEl = h('div'); andaresEl = h('div.andares', { hidden: true, role: 'group', 'aria-label': 'Andares' });
@@ -82,7 +84,13 @@ function refreshHUD() {
     { const b = bottom.querySelector('[data-vista]'), s = G.view === 'site'; fill(b, icone(s ? 'mundo' : 'local', 17), s ? 'Ver globo' : 'Voltar ao local'); b.title = 'Tecla G'; } const c = bottom.querySelector('[data-camadas]'), nome = CAMADAS.find(x => x[0] === world.overlay)[1]; c.classList.toggle('on', world.overlay !== 'normal'); c.lastChild.textContent = world.overlay === 'normal' ? 'Camadas' : nome; c.parentNode.hidden = G.view !== 'site' || !tecnico;
     fill(camadasEl, CAMADAS.map(([k, n]) => h('button' + (k === world.overlay ? '.on' : ''), { type: 'button', onclick: () => { world.setOverlay(k); camadasEl.hidden = true; refreshHUD(); if (G.panel === 'construir') renderPanel(true); } }, n)));
   });
-  const sitio = S.sites.find(s => s.id === world.site), nv = sitio ? andares(sitio) : []; andaresEl.hidden = G.view !== 'site' || nv.length < 2;
+  const sitio = S.sites.find(s => s.id === world.site), nv = sitio ? niveisVisiveis(sitio) : []; andaresEl.hidden = G.view !== 'site' || nv.length < 2;
+  const reg=(G.view==='site'?sitio?.region:null)||S.company.region, l=dayLight(S,reg), weather=weatherAt(S,reg), celsius=Math.round(weather.temp);
+  seMudou('climaLocal',[reg,l.hour,l.period,celsius,weather.label],()=>{
+    const b=bottom.querySelector('.weather-chip'),icon=weather.storm>.45?'raio':weather.snow>.2?'neve':weather.rain>.18?'chuva':weather.cloud>.6?'nuvem':l.daylight<.25?'lua':'sol';
+    fill(b,icone(icon,18),h('span.weather-main',formatLocalHour(l.hour)+' · '+celsius+' °C'),h('small.weather-desc',weather.label));
+    b.setAttribute('aria-label',`${REGIONS[reg].n}: ${formatLocalHour(l.hour)}, ${celsius} graus Celsius, ${weather.label}. Abrir clima`);
+  });
   seMudou('andares', [nv, world.nivel], () => fill(andaresEl, [['f', 'Prédio'], ...nv.map(f => [f, nomeNivel(f)])].map(([f, nome]) => h('button' + (world.nivel === f ? '.on' : ''), { type: 'button', onclick: () => G.nivel(f) }, nome))));
   const n = S.news[0]; seMudou('noticia', [n?.t, n?.kind], () => fill(bottom.querySelector('.ticker'), n ? h('span.novo', n.kind === 'ficcao' ? n.t : [h('b', So.kindName(n.kind)), '  ' + n.t]) : ''));
   const m = MISSIONS[S.missions.cur], some = !m || opts.missionHidden || G.view !== 'site' || !!G.panel || !buildEl.hidden;
@@ -136,7 +144,7 @@ function inspect(p) {
   world.selecionar(p); if (!p || p.kind === 'floor') { inspEl.hidden = true; refreshHUD(); return; }
   const st = S.sites.find(s => s.id === world.site); let body = null;
   if (p.kind === 'mod') { const m = st.mods.find(x => x.id === p.id); if (!m) return; const M = MODULES[m.t], L = I.layout(S, st), slot = L.byMod[m.id], sv = st.servers.filter(v => v.mod === m.id);
-    body = [h('h4', M.n, h('button.iconbtn.x', { type: 'button', onclick: () => inspect(null), 'aria-label': 'Fechar' }, icone('fechar', 16))), h('p.muted', M.d), m.wait > 0 ? tag(`aguardando entrega: ${Math.ceil(m.wait / 24)} dias`, 'w') : null,
+    body = [h('h4', M.n, h('button.iconbtn.x', { type: 'button', onclick: () => inspect(null), 'aria-label': 'Fechar' }, icone('fechar', 16))), h('p.muted', M.d), m.legacyExterior ? h('p.muted','Equipamento de uma partida antiga: mova para uma área externa.') : null, m.wait > 0 ? tag(`aguardando entrega: ${Math.ceil(m.wait / 24)} dias`, 'w') : null,
       slot ? h('div.row', tag(slot.net ? (slot.fast ? 'rede rápida' : 'rede conectada') : 'sem rede', slot.net ? 'g' : 'b'), M.liquid ? tag(slot.cdu ? 'CDU conectado' : 'sem CDU', slot.cdu ? 'g' : 'b') : null, tag(`${sv.length}/${M.slots} servidores`)) : null,
       sv.map(v => h('div.row', { style: { fontSize: '12.5px' } }, h('b', v.name), tag(v.state === 'falha' ? 'falha' : v.on ? `${pct(v.util)} uso` : 'desligado', v.state === 'falha' ? 'b' : ''), tag(`${num(v.temp, 0)} °C`, v.temp > 75 ? 'b' : ''), tag(v.role === 'inf' ? getModel(S, v.model)?.n || 'sem modelo' : v.role))),
       slot && sv.length < M.slots && S.stock.length ? h('div.row', btn(`Instalar ${S.stock[0].name} aqui`, () => { RES(I.install(S, S.stock[0].id, st.id, m.id)); world.rebuild(); inspect(p); }, { cls: 'sm pri' })) : null,

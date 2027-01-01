@@ -2,6 +2,7 @@
 import { VERSION, S0 } from './state0.js';
 import { DIFFS } from '../data/market.js';
 import { REGIONS } from '../data/regions.js';
+import { realocarLegado } from './niveis.js';
 import { GEOPOLITICA } from '../data/geopolitica.js';
 
 const KEY = 'aiidle.slot.', META = 'aiidle.meta';
@@ -25,7 +26,7 @@ export function migrate(S, v) {
     const t = S.start + S.hour * 36e5, hoje = Math.floor(S.hour / 24); if (S.mode === 'historico') for (const e of GEOPOLITICA) { const at = Date.parse(e.date), idade = Math.floor((t - at) / 864e5); if (idade < 0 || S.fired[e.id]) continue; S.fired[e.id] = S.hour; if (idade < e.dur && e.fx) S.events.push({ id: e.id, t: e.t, kind: e.kind, d0: hoje - idade, dur: e.dur, ramp: e.ramp || 1, fx: e.fx, reg: e.reg, region: e.region, int: 1 }); }
   } // marcos novos da campanha
   S.protec ??= { carga: 0, chips: 0, clima: 0, lic: 0 };
-  for (const st of S.sites) { if (st.type === 'datacenter') { st.porte ??= 'regional'; if (!st.agua) { const torres = st.mods.filter(m => m.t === 'torre').length; st.agua = { fonte: 'rede', extra: Math.max(0, torres * 42 - 60) }; } }  st.live = { ...S0.site('x', st.type, st.region).live, ...st.live }; st._l = null; }
+  for (const st of S.sites) { if (st.type === 'datacenter') { st.porte ??= 'regional'; if (!st.agua) { const torres = st.mods.filter(m => m.t === 'torre').length; st.agua = { fonte: 'rede', extra: Math.max(0, torres * 42 - 60) }; } }  st.live = { ...S0.site('x', st.type, st.region).live, ...st.live }; realocarLegado(st); st._l = null; }
   return S;
 }
 export const parse = txt => check(JSON.parse(txt));
@@ -42,3 +43,4 @@ export function load(slot = 'auto') {
 export const meta = () => { try { return JSON.parse(localStorage.getItem(META)) || {}; } catch { return {}; } };
 export function remove(slot) { localStorage.removeItem(KEY + slot); localStorage.removeItem(KEY + slot + '.bak'); const m = meta(); delete m[slot]; localStorage.setItem(META, JSON.stringify(m)); }
 export function download(S) { const b = new Blob([serialize(S)], { type: 'application/json' }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `aiidle-${S.company.name.replace(/\W+/g, '_')}-dia${Math.floor(S.hour / 24)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+

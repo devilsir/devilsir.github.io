@@ -6,7 +6,7 @@ import { MODEL, DOM, DK, LIC } from '../data/models.js';
 import { now, has, sum, clamp, idx, post } from '../sim/core.js';
 import * as I from '../sim/infra.js';
 import { mailbox, incoming, collectDelivery, readyCount } from '../sim/deliveries.js';
-import { andares, nomeNivel, impedido, tamanho, areaPaga } from '../sim/niveis.js';
+import { andares, nomeNivel, impedido, tamanho, areaPaga, precisaArLivre, serveLaje } from '../sim/niveis.js';
 import * as L from '../sim/lab.js';
 import { inferCap, getModel, hosting, serverWatts, gpuLot, trainPool, trainMem, cloudPrice, cloudQuota, avgScore, BITS } from '../sim/compute.js';
 import { field, inp, sel, modelOpts } from './panelsA.js';
@@ -33,10 +33,12 @@ function buy(G) {
 }
 export function deliveries(G) {
   const S = G.S, st = S.sites.find(s => s.id === field(G, 'mail.site', G.world?.site)) || S.sites[0], pending = incoming(S, st), arrived = mailbox(st);
-  const collect = id => { RES(collectDelivery(S, st.id, id)); G.rerender(); };
+  const locked=o=>G.world?.deliveryLocked?.(st.id,o.id)===true;
+  const ready=arrived.filter(o=>!locked(o)), collecting=arrived.length-ready.length;
+  const collect = id => { const ids=mailbox(st).filter(o=>!locked(o)&&(id===null||o.id===id)).map(o=>o.id); if(!ids.length){RES({ok:false,msg:'Aguarde a descarga do caminhão.'});return;} RES(collectDelivery(S,st.id,ids));G.rerender(); };
   return h('div', h('h3', 'Caixa de entregas'), h('label.f', 'Instalação', sel(G, 'mail.site', st.id, S.sites.map(s => [s.id, s.name + (mailbox(s).length ? ` · ${mailbox(s).length} para retirar` : '')]))),
-    h('div.grid2', stat('A caminho', pending.length), stat('Para retirar', arrived.length)),
-    h('h3', 'Disponíveis para retirada'), arrived.length ? [btn('Recolher todas', () => collect(null), { cls: 'pri' }), arrived.map(o => h('div.card.good', h('h4', `${o.qty}× ${PARTS[o.part]?.n || o.part}`), h('p.muted', `Entregue em ${dateStr(S.start + o.arrived * 36e5)} · ${o.used ? 'Usado' : 'Novo'}`), btn('Recolher', () => collect(o.id), { cls: 'sm pri' })))] : h('div.empty', 'Nenhuma encomenda para retirar.'),
+    h('div.grid2', stat('A caminho', pending.length), stat('Para retirar', ready.length, collecting ? `${collecting} descarregando` : null)),
+    h('h3', 'Disponíveis para retirada'), arrived.length ? [collecting?h('div.card.hl','Caminhão chegando ou descarregando. Aguarde até a retirada ficar disponível.'):null,btn('Recolher todas', () => collect(null), { cls: 'pri', disabled:!ready.length }), arrived.map(o => h('div.card.good', h('h4', `${o.qty}× ${PARTS[o.part]?.n || o.part}`), h('p.muted', `Entregue em ${dateStr(S.start + o.arrived * 36e5)} · ${o.used ? 'Usado' : 'Novo'}`), btn(locked(o)?'Aguarde a descarga':'Recolher', () => collect(o.id), { cls: 'sm pri', disabled:locked(o) })))] : h('div.empty', 'Nenhuma encomenda para retirar.'),
     h('h3', 'Em trânsito'), pending.length ? pending.map(o => h('div.card', h('h4', `${o.qty}× ${PARTS[o.part]?.n || o.part}`, o.late ? tag('Atrasado','w') : null), h('p.muted', st.building > 0 && o.eta <= 1 ? 'Aguardando conclusão da instalação.' : `Previsão: ${dateStr(S.start + (S.hour + o.eta) * 36e5)} · ${Math.ceil(o.eta / 24)} d`), bar(1-o.eta/Math.max(1,o.tot)))) : h('div.empty', 'Nenhuma encomenda a caminho.'));
 }
 const spec = p => p.t === 'gpu' ? `${p.vram} GB ${p.mem} · ${num(p.bw)} GB/s · ${num(p.tf)} TFLOPS · ${p.w} W` : p.t === 'ram' ? `${p.gb} GB · ${p.sock === 'srv' ? 'servidor (ECC)' : 'desktop'}` : p.t === 'ssd' ? `${p.tb} TB` : p.t === 'cpu' ? `${p.w} W · ${p.sock === 'srv' ? 'servidor' : 'desktop'}` : p.t === 'board' ? `até ${p.gpus} GPU(s) · ${p.cls.join('/')}${p.fast ? ' · interligação rápida' : ''}` : p.t === 'psu' ? `${num(p.out)} W · eficiência ${pct(p.eff)}` : '';
@@ -85,7 +87,7 @@ export const construir = {
     const PT = porteDe(st), head = h('div.row', 'Local: ', sel(G, 'site', st.id, S.sites.map(s => [s.id, `${s.name}${s.building ? ' (em obra)' : ''}`]), { on: () => { G.world.show(G.form.site); G.rerender(); } }), PT ? tag(PT.n) : null);
     if (tab === 'Ampliar') {
       const lateral = I.expandInfo(S, st);
-      return h('div', head, h('p', [...andares(st).reverse().map(nomeNivel), st.patio ? `Pátio de ${st.patio}×${st.h} m` : null].filter(Boolean).join(', ') + `. ${st.w}×${st.h} m por andar.`),
+      return h('div', head, h('p', ['Laje',...andares(st).reverse().map(nomeNivel), st.patio ? `Pátio de ${st.patio}×${st.h} m` : null].filter(Boolean).join(', ') + `. ${st.w}×${st.h} m por andar.`),
         edu('As quatro ampliações têm limites independentes. É possível construir um andar, um subsolo e o pátio simultaneamente, inclusive com a ampliação lateral no máximo.'),
         h('div.card', h('h4', 'Ampliação lateral', h('span.r', lateral.cheio ? 'no limite lateral' : usd(lateral.custo))), h('p', `Largura: ${st.w}/${lateral.max} m · profundidade: ${st.h} m.`), h('p', lateral.cheio ? 'A instalação atingiu a largura máxima; as outras ampliações continuam disponíveis.' : `+ ${lateral.dw} m de largura e ${lateral.dh} m de fundo, em todos os níveis, sem consumir os limites de andares, subsolo ou pátio.`), lateral.cheio ? null : btn('Ampliar lateralmente', () => { RES(I.expand(S, st)); G.rerender(); }, { cls: 'sm', disabled: !!st.building })),
         Object.entries(I.OBRAS).map(([q, o]) => { const i = I.obraInfo(S, st, q); return h('div.card' + (i.emAndamento ? '.hl' : ''), h('h4', q === 'patio' && i.atual ? 'Mais 5 m de pátio' : o.n, h('span.r', i.emAndamento ? `Em obra: ${Math.ceil(i.emAndamento.h / 24)} dias` : i.cheio ? 'no limite' : `${usd(i.custo)} · ${i.dias} dias`)), h('p', o.d), h('p.muted', `${i.atual}/${i.max}${q === 'patio' ? ' m' : q === 'andar' ? ' andares' : ' subsolo'}`), i.emAndamento || i.cheio ? null : btn('Construir', () => { RES(I.ampliar(S, st, q)); G.rerender(); }, { cls: 'sm', disabled: !!st.building })); }),
@@ -94,9 +96,9 @@ export const construir = {
     if (tab === 'Módulos') {
       const nv = G.world.nivel, alvo = nv === 'f' ? 0 : nv, pode = k => !impedido(k, alvo) || (alvo === 0 && st.patio && !impedido(k, 'p')), motivo = k => pode(k) ? '' : ' ' + impedido(k, alvo);
       const grp = field(G, 'b.g', 'Escritório');
-      return h('div', head, h('p', h('b', nomeNivel(alvo) + (alvo === 0 && st.patio ? ' e pátio' : '') + '. '), 'Escolha um módulo e clique no piso. ', h('b', 'R'), ' gira, ', h('b', 'Esc'), ' encerra.'), edu('Racks se ligam automaticamente ao switch e ao CDU mais próximos (até 12 células). Clique num módulo construído para mover ou remover.'),
+      return h('div', head, h('div.row',btn('Térreo',()=>G.nivel(0),{cls:'sm'+(alvo===0?' pri':'')}),btn('Laje',()=>G.nivel('r'),{cls:'sm'+(alvo==='r'?' pri':'')}),st.patio?btn('Pátio',()=>G.nivel('p'),{cls:'sm'+(alvo==='p'?' pri':'')}):btn('Construir pátio',()=>G.go('construir','Ampliar'),{cls:'sm'})),h('p', h('b', nomeNivel(alvo) + (alvo === 0 && st.patio ? ' e pátio' : '') + '. '), 'Escolha um módulo e clique no piso. ', h('b', 'R'), ' gira, ', h('b', 'Esc'), ' encerra.'), edu('Equipamentos que precisam de ar livre ficam no pátio ou na laje; racks, mesas e computadores precisam de cobertura. Racks se ligam automaticamente ao switch e ao CDU mais próximos (até 12 células). Clique num módulo construído para mover ou remover.'),
         h('div.tabs', { style: { padding: 0 } }, MODULE_GROUPS.map(gk => h('button' + (grp === gk ? '.on' : ''), { onclick: () => { G.form['b.g'] = gk; G.rerender(); } }, gk))),
-        h('div.pal', { style: { marginTop: '8px' } }, Object.entries(MODULES).filter(([, m]) => m.g === grp).map(([k, m]) => { const lock = m.need && !has(S, m.need), ws = st.type === 'escritorio' && ['subest', 'torre'].includes(k); return h('button' + (G.world.build?.t === k ? '.on' : ''), { type: 'button', disabled: lock || ws || st.building || !pode(k), onclick: () => { if (nv === 'f') G.nivel(0); G.startBuild(k); }, 'data-t': `${m.d}${lock ? ' (requer pesquisa)' : motivo(k)}` }, h('b', m.n), h('small', `${usd(I.modPrice(S, k, st.region))} · ${m.w}×${m.h}`)); })));
+        h('div.pal', { style: { marginTop: '8px' } }, Object.entries(MODULES).filter(([, m]) => m.g === grp).map(([k, m]) => { const lock = m.need && !has(S, m.need), ws = st.type === 'escritorio' && ['subest', 'torre'].includes(k); return h('button' + (G.world.build?.t === k ? '.on' : ''), { type: 'button', disabled: lock || ws || st.building || !pode(k), onclick: () => { if (nv === 'f') G.nivel(0); G.startBuild(k); }, 'data-t': `${m.d}${lock ? ' (requer pesquisa)' : motivo(k)}` }, h('b', m.n), precisaArLivre(k)?h('small.muted',serveLaje(k)?'Ar livre · pátio/laje':'Só pátio'):null, h('small', `${usd(I.modPrice(S, k, st.region))} · ${m.w}×${m.h}`)); })));
     }
     if (tab === 'Água') {
       if (st.type !== 'datacenter') return h('div', head, h('div.empty', 'Escritórios usam água só para as pessoas. Abra um datacenter para gerir captação, outorga e reservatórios.'));
