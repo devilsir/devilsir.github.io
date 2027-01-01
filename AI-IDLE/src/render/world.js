@@ -15,7 +15,7 @@ import { ST, departmentActivity } from '../sim/work.js';
 import { stationRoster } from '../sim/stations.js';
 import { incoming, mailbox } from '../sim/deliveries.js';
 import { createDeliveryProps, updateDeliveryProps } from './delivery-scene.js';
-import { deliveryFrame } from './delivery-sequence.js';
+import { deliveryFrame, deliveryDelta } from './delivery-sequence.js';
 import { monitorTask, monitorDepartment } from './workflow-screen.js';
 import { meetingAccess,routeClear } from './seat-access.js';
 import { createGlobe } from './globe.js';
@@ -511,7 +511,7 @@ export function createWorld(el, getS, opts) {
       for (const c of crowd) if (c.lbl) project(c.lbl, v2.copy(c.g.position).setY(2.15));
     }
     if(!noMenu) departmentLabels(getS());
-    if (!noMenu) presentDeliveries(activeDt); animarMarcas(activeDt);
+    if (!noMenu) presentDeliveries(deliveryDelta(activeDt,opts.simulationSpeed??1)); animarMarcas(activeDt);
     skyCycle.mesh.position.copy(camera.position);
     if (reflexo && cen && root) reflexo.render(camera, [cen.piso, bloco?.piso, manchas].filter(Boolean)); if (pos) pos.render(); else renderer.render(scene, camera);
   }

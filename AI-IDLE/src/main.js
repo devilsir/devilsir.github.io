@@ -48,7 +48,7 @@ const SPEEDS = [0, 1, 4, 16, 48]; // horas de jogo por segundo real
 const app = document.getElementById('app');
 const G = { form: {}, opts, saveOpts, applyOpts, view: 'site', panel: null, tab: null, ACH, get S() { return S; } };
 const DEMO = (() => { const d = newGame({ seed: 5, name: 'Demo' }); const st = d.sites[0]; for (const [t, x, y] of [['reuniao', 0, 5], ['cafe', 7, 0], ['sofa', 8, 5], ['estante', 0, 0], ['holo', 4, 5], ['arte', 9, 3]]) if (I.fits(st, t, x, y, 0)) st.mods.push({ id: 'dm' + x + y, t, x, y, r: 0 }); return d; })();
-const world = createWorld(document.getElementById('stage'), () => S || DEMO, { ...opts, get paused() { return !!S && speed === 0; }, get quality() { return opts.quality; }, set quality(v) { opts.quality = v; }, get auto() { return opts.auto; }, get reduce() { return opts.reduce; }, get bubbles() { return opts.bubbles; }, get departments(){ return opts.departments; }, onQuality: q => { toast(`Qualidade gráfica reduzida para "${q}" para manter a fluidez.`, 'info'); saveOpts(); } });
+const world = createWorld(document.getElementById('stage'), () => S || DEMO, { ...opts, get paused() { return !!S && speed === 0; }, get simulationSpeed() { return S ? SPEEDS[speed] : 1; }, get quality() { return opts.quality; }, set quality(v) { opts.quality = v; }, get auto() { return opts.auto; }, get reduce() { return opts.reduce; }, get bubbles() { return opts.bubbles; }, get departments(){ return opts.departments; }, onQuality: q => { toast(`Qualidade gráfica reduzida para "${q}" para manter a fluidez.`, 'info'); saveOpts(); } });
 G.world = world; G.openNotifications = () => notificationsUI?.open();
 
 // ---------- HUD

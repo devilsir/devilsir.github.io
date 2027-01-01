@@ -106,3 +106,5 @@ Veja [docs/FORMULAS.md](docs/FORMULAS.md) e [docs/FONTES.md](docs/FONTES.md).
 ### Gerenciamento de agentes em lote
 - `src/ui/agent-bulk.js`, `src/ui/panelsA.js` e `src/ui/style.css`: seleção individual e coletiva, filtros por função e modelo, agrupamento, troca de modelo e configurações, desativação em duas etapas. O menu permanece estável durante a simulação.
 - `src/sim/work.js`: valida todas as seleções e pré-requisitos antes de aplicar mudanças; trocar modelo preserva experiência, custos e tarefas, desativar libera a referência do executor sem descartar o progresso. `tests/run.mjs` e `tests/menu-search.mjs` verificam esses comportamentos.
+
+- Velocidade das entregas: `src/render/delivery-sequence.js` recebe a velocidade de simulação por `src/main.js` e `src/render/world.js`; entrada, descarga e saída usam o mesmo relógio visual. A escala suavizada (raiz quadrada) preserva a legibilidade em 48× e a pausa congela a fase sem liberar encomendas antes da descarga.

@@ -1,4 +1,8 @@
 export const DELIVERY_TIMES={approach:4.2,unload:4.6,leave:3.3,drop:3.8};
+export function deliveryDelta(dt, simulationRate=1){
+  if(!Number.isFinite(dt)||dt<=0||!Number.isFinite(simulationRate)||simulationRate<=0)return 0;
+  return dt*Math.sqrt(simulationRate);
+}
 const ease=x=>x*x*(3-2*x);
 export function deliveryFrame(elapsed,start,stop,end){
   const {approach,unload,leave,drop}=DELIVERY_TIMES;

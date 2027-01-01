@@ -3,7 +3,7 @@
 import { newGame, S0, makePerson } from '../src/sim/state0.js';
 import { step, startResearch, offline, updateMissions } from '../src/sim/game.js';
 import * as I from '../src/sim/infra.js';
-import { deliveryFrame, DELIVERY_TIMES } from '../src/render/delivery-sequence.js';
+import { deliveryFrame, deliveryDelta, DELIVERY_TIMES } from '../src/render/delivery-sequence.js';
 import { dayLight, localTime, weatherAt, lightningRisk, strikeLightning, subsolarPoint } from '../src/sim/daylight.js';
 import { impedido, tamanho, niveisVisiveis, limites, realocarLegado, subida } from '../src/sim/niveis.js';
 import { mailbox, incoming, collectDelivery, readyCount, TRANSPORTS, transportIncident, advanceDeliveries } from '../src/sim/deliveries.js';
@@ -275,6 +275,17 @@ t('entrega: sequência de entrada, parada, descarga e saída sem liberar antes',
   const a=deliveryFrame(0,-10,2,15),b=deliveryFrame(2,-10,2,15),c=deliveryFrame(DELIVERY_TIMES.approach+1,-10,2,15),d=deliveryFrame(DELIVERY_TIMES.approach+DELIVERY_TIMES.drop+.01,-10,2,15),e=deliveryFrame(20,-10,2,15);
   eq(a.phase,'approach');ok(b.x>a.x&&b.x<2);eq(c.phase,'unload');eq(c.x,2);ok(!c.drop);
   ok(d.drop);ok(!d.finished);ok(e.finished);eq(e.x,15);
+});
+t('entrega: velocidade de jogo acelera todas as fases e congela na pausa',()=>{
+ const times=[1,4,16,48].map(rate=>{
+   let elapsed=0,real=0,dropAt=0;while(real<20){elapsed+=deliveryDelta(.01,rate);real+=.01;const f=deliveryFrame(elapsed,-10,2,15);if(f.drop&&!dropAt)dropAt=real;if(f.finished)break;}
+   return {real,dropAt};
+ });
+ for(let i=1;i<times.length;i++){ok(times[i].real<times[i-1].real);ok(times[i].dropAt<times[i-1].dropAt);}
+ const a=2+deliveryDelta(.5,4),f=deliveryFrame(a,-10,2,15),b=a+deliveryDelta(10,0);
+ eq(b,a);eq(deliveryFrame(b,-10,2,15).x,f.x);ok(!f.drop);
+ const c=b+deliveryDelta(1,48);ok(deliveryFrame(c,-10,2,15).drop);ok(!deliveryFrame(c,-10,2,15).finished);
+ eq(deliveryDelta(0,48),0);eq(deliveryDelta(NaN,48),0);
 });
 t('notificações: histórico separado do diário, leitura, exclusão e save', () => {
   const S=fresh(); note(S,'bom','Entrega de teste','hardware',{tab:'Entregas',site:'s0'});
