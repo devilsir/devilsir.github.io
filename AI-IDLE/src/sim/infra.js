@@ -122,18 +122,20 @@ export function layout(S, st) {
     const gn = ganho(m), M = gn === 1 ? MODULES[m.t] : { ...MODULES[m.t], ...(MODULES[m.t].cool ? { cool: MODULES[m.t].cool * gn } : { solar: MODULES[m.t].solar * gn }) }; if (m.wait > 0) continue;
     if (M.kwCap) L.kw += M.kwCap; if (M.desk) L.desks++; if (M.ups) L.ups += M.ups; if (M.gen) L.gen += M.gen; if (M.batt) L.batt += M.batt; if (M.solar) L.solar += M.solar;
     for (const k of ['lab', 'holo', 'rest', 'joy', 'meet', 'learn', 'data', 'noc', 'tb', 'fiber', 'fire', 'guard', 'fence', 'camera', 'audit', 'experiment', 'secmon', 'cyber', 'backup', 'heatrec', 'tank', 'reuso']) if (M[k]) L[k] += M[k] * (k==='lab'?researchMultiplier(m):1);
-    if (M.pw) L.pw += M.pw; if (M.ports) sw.push({ m, left: M.ports, fast: M.gbps >= 400 });
+    if (M.pw) L.pw += M.pw; if (M.ports) sw.push({ m, left: M.ports, fast: M.gbps >= 400, quality: M.netQuality??(M.gbps>=400?1:.76), deskOnly:!!M.deskOnly });
     if (M.cool) (M.liq ? L.liq : L.air).push({ m, M, left: M.cool }); if (M.slots) racks.push(m);
   }
   L.kwBuilt = L.kw; L.air.sort((a, b) => b.M.cop - a.M.cop);
   const dist = (a, b) => { const p = center(a), q = center(b); return Math.abs(p[0] + desloca(st, a.f) - q[0] - desloca(st, b.f)) + Math.abs(p[1] - q[1]) + subida(a, b, st); };
   const liqLeft = L.liq.map(x => ({ x, left: x.M.cool }));
-  for (const r of racks) {
-    const M = MODULES[r.t], o = { m: r, M, net: M.small ? 1 : 0, fast: false, cdu: null };
-    if (!M.small) { const c = sw.filter(s => s.left >= (M.racks || 1) && dist(s.m, r) <= 12 + (M.racks || 0)).sort((a, b) => (b.fast - a.fast) || dist(a.m, r) - dist(b.m, r))[0]; if (c) { c.left -= M.racks || 1; o.net = 1; o.fast = c.fast; L.links.push({ a: c.m.id, b: r.id, k: 'net' }); } }
+  for (const r of [...racks].sort((a,b)=>Number(!!MODULES[a.t].small)-Number(!!MODULES[b.t].small))) {
+    const M = MODULES[r.t], o = { m: r, M, net: M.small ? 1 : 0, fast: false, netQuality: .4, networkId: null, cdu: null };
+    const c = sw.filter(s => (M.small||!s.deskOnly) && s.left >= (M.racks || 1) && dist(s.m, r) <= 12 + (M.racks || 0)).sort((a,b)=>b.quality-a.quality||dist(a.m,r)-dist(b.m,r))[0];
+    if(c){c.left-=M.racks||1;o.net=1;o.fast=c.fast;o.netQuality=c.quality;o.networkId=c.m.id;L.links.push({a:c.m.id,b:r.id,k:'net'});}
     if (M.liquid) { const c = liqLeft.filter(q => q.left > 0 && dist(q.x.m, r) <= 12 + (M.racks || 0)).sort((a, b) => dist(a.x.m, r) - dist(b.x.m, r))[0]; if (c) { c.left -= 90 * (M.racks ? 4 : 1); o.cdu = c.x.m.id; L.links.push({ a: c.x.m.id, b: r.id, k: 'agua' }); } }
     L.slots.push(o);
   }
+  const order=new Map(racks.map((r,i)=>[r.id,i]));L.slots.sort((a,b)=>order.get(a.m.id)-order.get(b.m.id));
   L.byMod = Object.fromEntries(L.slots.map(s => [s.m.id, s]));
   return st._l = L;
 }
@@ -222,7 +224,7 @@ export function install(S, vid, sid, mid) {
     if (!s.M.small && !s.net) { why = 'O rack não tem conexão: instale um switch com porta livre a até 12 células.'; continue; }
     if (s.M.liquid && !s.cdu) { why = 'Rack de alta densidade precisa de um CDU próximo.'; continue; }
     if (s.M.kw && sum(inn, x => serverWatts(x) / 1000) + kw > s.M.kw) { why = `Este rack só comporta ${s.M.kw} kW.`; continue; }
-    S.stock.splice(i, 1); v.mod = s.m.id; v.fast = s.fast; st.servers.push(v); S._host = null; emit('site', st.id); emit('sfx', 'power'); return yes(`${v.name} instalado em ${st.name}.`);
+    S.stock.splice(i, 1); v.mod = s.m.id; v.fast = s.fast; v.netQuality=s.netQuality; st.servers.push(v); S._host = null; emit('site', st.id); emit('sfx', 'power'); return yes(`${v.name} instalado em ${st.name}.`);
   }
   return no(why);
 }
@@ -273,7 +275,7 @@ export function tickInfra(S, infraPower) {
     // potência de TI
     let it = 0, air = 0, liq = 0;
     for (const v of st.servers) {
-      const s = L.byMod[v.mod]; v.off = false; v.fast = s?.fast;
+      const s = L.byMod[v.mod]; v.off = false; v.fast = s?.fast; v.netQuality=s?.netQuality;
       if(q.secUntil>S.hour){v.off=true;v.kw=0;continue;}
       if (!s || (!s.M.small && !s.net) || (s.M.liquid && !s.cdu)) { v.off = true; v.kw = 0; continue; }
       if (v.state !== 'ok' || !v.on || q.hot) { v.kw = 0; continue; }

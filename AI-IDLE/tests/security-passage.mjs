@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 registerHooks({resolve(id,c,n){if(id==='three')return {url:new URL('../vendor/three/three.module.js',import.meta.url).href,shortCircuit:true};return n(id,c);}});
+const THREE=await import('three');
 const {Lote}=await import('../src/render/lote.js');
 const {BUILD,dados}=await import('../src/render/models3d.js');
 const {Nav}=await import('../src/render/nav.js');
-const {fencePath,fenceConnects}=await import('../src/data/fence-shapes.js');
+const {fencePath,fenceConnects,fenceRotation}=await import('../src/data/fence-shapes.js');
 const {routeClear}=await import('../src/render/seat-access.js');
 function add(nav,type,x,z,rot){
  const l=new Lote(),d=dados(type);l.em(x,0,z,-rot*Math.PI/2,0,0,k=>BUILD[type](k,d));
@@ -66,3 +67,69 @@ square.folga();
 assert.ok(square.rota(0,0,3,3).blocked,'perímetro fechado por quinas e U');
 assert.ok(!square.rota(0,0,1,0).blocked,'interior utilizável');
 console.log('Quinas L e recuos U: quatro rotações, junções contínuas e perímetro fechado.');
+
+const types=['barreira','barreira_l','barreira_u','seguranca'];
+function meshAt(type,r,x=0,z=0){
+ const l=new Lote();l.em(x,0,z,-r*Math.PI/2,0,0,k=>BUILD[type](k,dados(type)));
+ return new THREE.Mesh(l.geometria('op'),new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
+}
+function gapAt(mesh,dx,dz,x,z,height,side){
+ const ray=new THREE.Raycaster(new THREE.Vector3(x,height,z),new THREE.Vector3(dx*side,0,dz*side),0,.1);
+ return ray.intersectObject(mesh)[0]?.distance??Infinity;
+}
+for(const type of types){
+ for(let r=0;r<4;r++){
+  const p=meshAt(type,r);
+  const ports=Object.entries({east:[1,0],west:[-1,0],south:[0,1],north:[0,-1]}).filter(([,d])=>fenceConnects(type,r,...d)).map(([,d])=>d);
+  assert.equal(ports.length,2);
+  const neighbors=ports.map(([dx,dz],i)=>({id:'n'+i,t:'barreira',x:dx,y:dz,r:dx?0:1,f:'p'}));
+  for(let pref=0;pref<4;pref++){
+   const best=fenceRotation(type,pref,neighbors,0,0,'p');
+   assert.ok(ports.every(([dx,dz])=>fenceConnects(type,best,dx,dz)),type+' autoencaixe '+r+' '+pref);
+   assert.equal(fenceRotation(type,pref,neighbors,0,0,0),pref,'não conecta em outro piso');
+  }
+  for(const [dx,dz] of ports){
+   for(const second of types){
+    for(let r2=0;r2<4;r2++){
+     if(!fenceConnects(second,r2,-dx,-dz))continue;
+     const q=meshAt(second,r2,dx,dz),a=gapAt(p,dx,dz,dx*.5,dz*.5,.2,-1),b=gapAt(q,dx,dz,dx*.5,dz*.5,.2,1);
+     assert.ok(a+b<.002,type+' '+r+' '+second+' '+r2+' vão '+(a+b));
+    }
+   }
+  }
+ }
+}
+console.log('Encaixe real dos trilhos: pares compatíveis de todos os tipos e rotações; folga inferior a 2 mm, orientação automática e pisos independentes.');
+
+for(let rot=0;rot<4;rot++){
+ const rotate=([x,z])=>rot===0?[x,z]:rot===1?[-z,x]:rot===2?[-x,-z]:[z,-x];
+ const pieces=[
+  ['barreira',0,-1,0],
+  ['barreira',-1,0,1],['barreira',1,0,1],
+  ['barreira_l',-1,-1,3],['barreira_l',1,-1,0]
+ ].map(([t,x,y,r],i)=>{const [a,b]=rotate([x,y]);return {id:'C'+i,t,x:a,y:b,r:(r+rot)%4};});
+ // Peças reais: centro e laterais primeiro, quinas encaixadas automaticamente.
+ const placed=pieces.slice(0,3);
+ for(const p of pieces.slice(3)){
+  p.r=fenceRotation(p.t,0,placed,p.x,p.y);
+  placed.push(p);
+ }
+ const nav=new Nav(9,9);
+ for(const p of pieces)add(nav,p.t,p.x,p.y,p.r);
+ nav.folga();
+ let joints=0;
+ for(const p of pieces)for(const q of pieces){
+  const dx=q.x-p.x,dz=q.y-p.y;
+  if(Math.abs(dx)+Math.abs(dz)!==1||p.id>=q.id)continue;
+  assert.ok(fenceConnects(p.t,p.r,dx,dz)&&fenceConnects(q.t,q.r,-dx,-dz),'C junta '+rot);
+  const x=p.x+dx*.5,z=p.y+dz*.5;
+  const gap=gapAt(meshAt(p.t,p.r,p.x,p.y),dx,dz,x,z,.2,-1)+gapAt(meshAt(q.t,q.r,q.x,q.y),dx,dz,x,z,.2,1);
+  assert.ok(gap<.002,'C sem vão '+rot+' '+gap);
+  joints++;
+ }
+ assert.equal(joints,4);
+ const opening=rotate([0,2]),inside=rotate([0,0]),front=rotate([0,-2]);
+ assert.ok(nav.passoLivre(opening,inside),'C aberto no lado certo');
+ assert.ok(!nav.passoLivre(front,inside),'C fechado na frente');
+}
+console.log('C de cinco peças: três na frente e uma lateral de cada lado, quatro orientações, abertura correta e todas as junções encaixadas.');

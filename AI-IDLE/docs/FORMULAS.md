@@ -25,7 +25,7 @@ Os números do jogo são **simulados**, em ordens de grandeza plausíveis, e ser
 
 - **FLOPs** ≈ 6 × parâmetros ativos × tokens × épocas.
 - **Memória de treino** ≈ 16 bytes por parâmetro (pesos, gradientes e estados do otimizador Adam em precisão mista), 20 em FP32, 2,6 com LoRA, mais uma margem pelo tamanho do lote.
-- Desempenho útil = TFLOPS × 35% (utilização típica) × eficiência de comunicação (cai com o número de nós; melhora com treinamento paralelo e chassis interligados). FP8 ×1,55; FP32 ×0,5.
+- Desempenho útil = TFLOPS × 35% (utilização típica) × eficiência de comunicação (cai com o número de nós; melhora com treinamento paralelo, comunicação coletiva, compressão e interconexão de alta escala. O gargalo é a conexão mais lenta entre os nós; bancadas e racks usam o switch de maior qualidade com portas livres na instalação. Os valores são aproximações didáticas). FP8 ×1,55; FP32 ×0,5.
 - **Perda** (lei de escala simplificada, inspirada em Chinchilla): `L = 1,69 + 406,4 ÷ N^0,34 + 410,7 ÷ (D × qualidade)^0,28`, com N parâmetros efetivos e D tokens vistos. A qualidade dos dados sobe com limpeza e cai com duplicatas.
 - **Overfitting**: a partir de cerca de 1,15 época, a validação sobe proporcionalmente às repetições, às duplicatas e a modelos grandes treinados com poucos dados; a perda de treino segue caindo.
 - Taxa de aprendizado alta, lote pequeno ou FP8 elevam o risco de divergência. Falhas de nó voltam ao último checkpoint, com probabilidade proporcional ao número de GPUs.

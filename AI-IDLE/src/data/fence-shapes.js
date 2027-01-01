@@ -10,6 +10,19 @@ export function fencePath(type,rot=0) {
 }
 
 export function fenceConnects(type,rot,dx,dz) {
+  if(type!=='seguranca'&&!Object.hasOwn(FENCE_PATHS,type))return false;
   const p=fencePath(type,rot);
   return [p[0],p.at(-1)].some(([x,z])=>x===dx*.5&&z===dz*.5);
+}
+
+export function fenceRotation(type,preferred,mods,x,y,f=0,ignore=null) {
+  if(type!=='seguranca'&&!Object.hasOwn(FENCE_PATHS,type))return preferred;
+  const neighbors=mods.filter(m=>m.id!==ignore&&!m.wait&&(m.f||0)===f&&Math.abs(m.x-x)+Math.abs(m.y-y)===1&&fenceConnects(m.t,m.r,x-m.x,y-m.y));
+  const score=r=>neighbors.filter(m=>fenceConnects(type,r,m.x-x,m.y-y)).length;
+  let best=preferred;
+  for(let i=1;i<4;i++){
+    const r=(preferred+i)%4;
+    if(score(r)>score(best))best=r;
+  }
+  return best;
 }

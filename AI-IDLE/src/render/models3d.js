@@ -142,6 +142,23 @@ export const BUILD = {
     k.caixa(.42, 1.5, 1.5, P.claro, 1.27, .02, 0, { b: .02 }); aletas(k, .02, .7, 1.2, P.cinza, 1.49, .5, 0, 6); k.tubo([[-.85, .5, -.9], [-.85, .9, -.95], [.39, .9, -.95], [1.25, .9, -.95], [1.25, .9, -.7]], .06, rx, { tensao: 0 }); k.cil(.07, .07, .8, rx, 1.2, 1.5, .4, 10); d.slots.push([1.28, .95, .3, .26, .2, .46, 'visor']); raio(k, 1.27, .7, .757);
   },
   switch(k, d) { k.caixa(.86, .07, .9, P.preto); for (const s of [-1, 1]) k.caixa(.04, 1.13, .88, P.grafite, s * .41, .07, 0); k.caixa(.78, 1.1, .5, P.preto, 0, .08, -.1, { b: 0 }); k.caixa(.86, .04, .9, P.escuro, 0, 1.2, 0); for (let i = 0; i < 3; i++) d.slots.push([0, .22 + i * .31, .15, .74, .26, .5, 'portas']); k.caixa(.78, 1.08, .02, P.malha, 0, .09, -.43); for (let i = 0; i < 7; i++) { const x = -.3 + i * .1; k.tubo([[x, .55, .41], [x + .01, .46, .47], [x - .03, .3, .46], [-.36, .16, .44]], .009, tinta([0x3f7ad0, 0xe0b030, 0x3fa070][i % 3], .5)); } k.quad(.4, .02, luz(0x7ec8ff, 2.4), 0, 1.22, .452); d.luzes.push([0, .7, .8, 0x7ec8ff, .25]); },
+  switchdesk(k,d) {
+    k.caixa(.62,.08,.48,P.grafite,0,0,0,{b:.02});
+    k.caixa(.5,.48,.32,P.aco,0,.08,0,{b:.02});
+    k.caixa(.68,.13,.42,P.escuro,0,.56,0,{b:.015});
+    for(let i=0;i<8;i++){const x=-.277+i*.079;k.caixa(.052,.057,.012,P.preto,x,.59,.216,{b:.003});k.quad(.021,.011,luz(0x59d39a,2),x,.659,.219);}
+    for(let i=0;i<4;i++){const x=-.24+i*.16;k.tubo([[x,.61,.226],[x,.54,.29],[x*.8,.19,.31]],.009,tinta(i%2?0x3f7ad0:0xe0b030,.5));}
+    d.luzes.push([0,.35,.7,0x7ec8ff,.25]);
+  },
+  switch200(k,d) {
+    BUILD.switch(k,d);k.quad(.75,.07,luz(0x55e0d0,2.6),0,1.12,.454);
+  },
+  switchfabric(k,d) {
+    k.caixa(.88,.08,.88,P.grafite,0,0,0);k.caixa(.83,1.82,.78,P.escuro,0,.08,0,{b:.028});
+    k.caixa(.77,1.62,.03,P.claro,0,.14,.399,{b:.01});
+    for(let j=0;j<4;j++){k.caixa(.7,.31,.032,P.grafite,0,.24+j*.35,.428);for(let i=0;i<8;i++){const x=-.292+i*.083;k.caixa(.053,.054,.012,P.preto,x,.33+j*.35,.449);k.quad(.021,.012,luz(j%2?0x55e0d0:0x7b9dff,3),x,.42+j*.35,.451);}}
+    k.quad(.66,.05,luz(0x8eb8ff,3),0,1.85,.399);d.luzes.push([0,.45,1.15,0x7b9dff,.35]);
+  },
   storage(k, d) { k.caixa(.86, .07, .9, P.preto); for (const s of [-1, 1]) k.caixa(.04, 1.8, .88, P.claro, s * .41, .07, 0); k.caixa(.78, 1.78, .5, P.preto, 0, .08, -.1, { b: 0 }); k.caixa(.86, .05, .9, P.claro, 0, 1.87, 0); for (let i = 0; i < 3; i++) d.slots.push([0, .16 + i * .56, .18, .74, .5, .46, 'discos']); k.caixa(.78, 1.76, .02, P.malha, 0, .09, -.43); k.quad(.4, .02, luz(0xa99bf5, 2.4), 0, 1.895, .452); d.luzes.push([0, .7, .8, 0x9a8cff, .25]); },
   fibra(k, d) { k.caixa(.4, 1.05, .28, P.claro, 0, .1, 0); k.caixa(.34, .1, .22, P.concreto, 0, 0, 0); k.caixa(.34, .9, .012, P.branco, 0, .18, .142); k.cil(.012, .012, .02, P.cromo, .12, .6, .15, 8, { rx: Math.PI / 2 }); etiqueta(k, 0, .95, .151); for (let i = 0; i < 4; i++) k.quad(.018, .018, luz(i ? 0x59d39a : 0xf2b35d, 3.4), -.06 + i * .04, .8, .151); for (let i = 0; i < 3; i++) k.tubo([[-.1 + i * .1, 1.14, 0], [-.1 + i * .1, 1.35, 0], [-.16 + i * .09, 1.55, -.1], [-.3, 1.7, -.32]], .014, i === 1 ? P.amarelo : P.borracha); },
   noc(k, d) {
@@ -221,8 +238,8 @@ export const BUILD = {
   incendio(k, d) { k.caixa(.5, .04, .34, P.grafite); for (const x of [-.12, .12]) { k.cil(.095, .095, .8, P.vermelho, x, .04, 0, 16, { b: .04 }); k.esf(.095, P.vermelho, x, .84, 0, { t1: .5, sy: .7, seg: 14 }); k.cil(.025, .035, .1, P.latao, x, .89, 0, 10); k.toro(.05, .008, P.vermelho, x, 1.01, 0, { rx: Math.PI / 2, s1: 5, s2: 12 }); etiqueta(k, x, .5, .097, .1); } k.tubo([[-.12, .96, 0], [0, 1.08, .02], [.12, .96, 0]], .014, P.cromo); k.caixa(.46, .03, .02, P.aco, 0, .55, -.1); k.caixa(.03, 1.5, .03, P.vermelho, -.24, 0, -.12); k.quad(.26, .26, P.vermelho, -.12, 1.42, -.1); k.quad(.08, .16, P.branco, -.12, 1.42, -.098); },
   seguranca(k,d) {
     for(const x of [-.43,.43]){
-      k.caixa(.12,.77,.74,P.aco,x,0,0,{b:.012});
-      k.caixa(.12,.035,.74,P.grafite,x,.77,0,{b:.01});
+      k.caixa(.139,.77,.74,P.aco,x,0,0,{b:.012});
+      k.caixa(.139,.035,.74,P.grafite,x,.77,0,{b:.01});
       k.quad(.07,.032,luz(0x59d39a,3),x,.69,.376);
       k.quad(.07,.07,luz(0x59d39a,2.5),x,.8,.22,{rx:-Math.PI/2});
     }
@@ -230,17 +247,7 @@ export const BUILD = {
     k.caixa(.68,.012,.04,P.amarelo,0,.014,.37,{b:0});
     d.gate=true;
   },
-  barreira(k,d) {
-    for(const x of [-.47,.47]){
-      k.caixa(.058,.055,.19,P.grafite,x,0,0,{b:.008});
-      k.caixa(.042,1.23,.048,P.aco,x,.055,0,{b:.006});
-      k.caixa(.062,.05,.065,P.grafite,x,1.25,0,{b:.01});
-    }
-    for(const y of [.18,1.18])k.caixa(.94,.044,.045,P.grafite,0,y,0,{b:.005});
-    for(let i=0;i<9;i++)k.caixa(.017,1,.025,P.aco,-.4+i*.1,.224,0,{b:.003});
-    k.caixa(.94,.022,.024,P.aco,0,.65,0,{b:.003});
-    d.fence=true;
-  },
+  barreira(k,d) { gradeDobrada(k,d,'barreira'); },
   barreira_l(k,d) { gradeDobrada(k,d,'barreira_l'); },
   barreira_u(k,d) { gradeDobrada(k,d,'barreira_u'); },
   cameras(k,d) {
@@ -257,8 +264,10 @@ export const BUILD = {
 
 };
 function gradeDobrada(k,d,type) {
-  const path=FENCE_PATHS[type].map(([x,z])=>[x*.94,z*.94]);
-  for(const [x,z] of path){
+  const path=FENCE_PATHS[type].map(([x,z])=>[x,z]);
+  const inset=([x,z])=>[Math.abs(x)===.5?Math.sign(x)*.468:x,Math.abs(z)===.5?Math.sign(z)*.468:z];
+  for(const pt of path){
+    const [x,z]=inset(pt);
     k.caixa(.058,.055,.058,P.grafite,x,0,z,{b:.008});
     k.caixa(.042,1.23,.042,P.aco,x,.055,z,{b:.006});
     k.caixa(.062,.05,.062,P.grafite,x,1.25,z,{b:.01});
@@ -266,8 +275,8 @@ function gradeDobrada(k,d,type) {
   for(let i=1;i<path.length;i++){
     const [ax,az]=path[i-1],[bx,bz]=path[i],len=Math.hypot(bx-ax,bz-az),ry=-Math.atan2(bz-az,bx-ax);
     k.em((ax+bx)/2,0,(az+bz)/2,ry,0,0,k=>{
-      for(const y of [.18,1.18])k.caixa(len-.042,.044,.045,P.grafite,0,y,0,{b:.005});
-      k.caixa(len-.042,.022,.024,P.aco,0,.65,0,{b:.003});
+      for(const y of [.18,1.18])k.caixa(len-.001,.044,.045,P.grafite,0,y,0,{b:.005});
+      k.caixa(len-.001,.022,.024,P.aco,0,.65,0,{b:.003});
       const n=Math.max(0,Math.ceil(len/.1)-1);
       for(let j=1;j<=n;j++)k.caixa(.017,1,.025,P.aco,-len/2+len*j/(n+1),.224,0,{b:.003});
     });

@@ -25,7 +25,7 @@ import { monitorTask, WORKFLOW_VARIANTS, workflowVariant } from '../src/render/w
 import { Nav } from '../src/render/nav.js';
 import { TIMELINE } from '../src/data/timeline.js';
 import { PORTES } from '../src/data/geo.js';
-import { inferCap, hosting, trainMem, getModel } from '../src/sim/compute.js';
+import { inferCap, hosting, trainMem, getModel, trainPool } from '../src/sim/compute.js';
 import { serialize, parse } from '../src/sim/save.js';
 import { PARTS, KITS } from '../src/data/hardware.js';
 import { MODEL } from '../src/data/models.js';
@@ -495,6 +495,37 @@ t('barreiras em L e U: catálogo, rotacionar, mover, proteção, pátio, laje e 
  eq(s2.mods.find(m=>m.t==='barreira_l'&&m.f==='r').r,3);
  eq(physicalProtection(saved,s2).fences,4);
  eq(physicalProtection(saved,s2).guarded,1);
+});
+t('comunicação: bancadas, switches, pesquisas, portas, conexão mais lenta e saves',()=>{
+ const S=fresh(),st=S.sites[0];S.diff.risk=0;st.mods=[];st.servers=[];st._l=null;st.w=20;st.h=12;
+ for(let i=0;i<9;i++){
+  ok(I.place(S,st,'bancada',i,1).ok);
+  const m=st.mods.at(-1),v={id:'v'+i,name:'PC '+i,parts:structuredClone(KITS[0].parts),role:'treino',state:'ok',on:true,thr:1,mod:m.id,hp:100,util:0,temp:23};
+  st.servers.push(v);
+ }
+ const base=trainPool(S);ok(base.comm<.3);eq(base.network.unmanaged,9);
+ ok(!I.place(S,st,'switch200',3,0).ok);
+ ok(I.place(S,st,'switchdesk',3,0).ok);eq(trainPool(S).network.unmanaged,1);
+ near(trainPool(S).comm,base.comm,1e-9);
+ const first=st.mods.at(-1);eq(I.layout(S,st).links.filter(x=>x.a===first.id).length,8);
+ ok(I.place(S,st,'switchdesk',8,0).ok);const entry=trainPool(S);ok(entry.comm>base.comm);eq(entry.network.unmanaged,0);
+ S.research.done.push('rede_local','lote','paralelo');const research=trainPool(S);ok(research.comm>entry.comm);
+ ok(I.place(S,st,'switch200',4,2).ok);const mid=trainPool(S);ok(mid.comm>research.comm&&mid.comm>.8);
+ S.research.done.push('coletivas','quant8','compressao_grad','redes_ia','fabric_ia');
+ ok(I.place(S,st,'switchfabric',5,2).ok);const top=trainPool(S);ok(top.comm>mid.comm&&top.comm>.97&&top.comm<1);eq(top.network.fastNodes,9);
+ const saved=parse(serialize(S));near(trainPool(saved).comm,top.comm,1e-9);
+ const sw=st.mods.at(-1);ok(I.removeMod(S,st,sw.id).ok);ok(trainPool(S).comm<top.comm);
+ const rack=I.place(S,st,'rack',2,2);ok(rack.ok);eq(I.layout(S,st).byMod[st.mods.at(-1).id].net,1);
+ ok(I.rent(S,'l24',2,false).ok);eq(trainPool(S,'cloud').comm,1);eq(trainPool(S,'own').nodes,9);
+});
+t('rede acelera treinamento já em andamento sem reiniciar',()=>{
+ const S=fresh(),st=S.sites[0];S.diff.risk=0;const B=st.mods.find(m=>m.t==='bancada');
+ ok(I.place(S,st,'bancada',2,1).ok);const B2=st.mods.at(-1);
+ for(const [i,m] of [B,B2].entries())st.servers.push({id:'tw'+i,parts:structuredClone(KITS[0].parts),role:'treino',state:'ok',on:true,thr:1,mod:m.id,hp:100,util:0,temp:23});
+ ok(L.buyData(S,'web',1).ok);const r=L.startTraining(S,{n:'Rede',p:.1,arch:'denso',epochs:4,batch:512,where:'own',data:[S.datasets[0].id]});ok(r.ok,r.msg);
+ const train=r.t;L.tickTraining(S);const first=train.thr,done=train.done;
+ ok(I.place(S,st,'switchdesk',2,0).ok);L.tickTraining(S);
+ ok(train.thr>first);ok(train.done>done);eq(train.status,'rodando');eq(S.trainings[0].id,train.id);
 });
 t('agentes em lote: atualizar modelos, preservar tarefas, validar antes de alterar e desativar',()=>{
  const S=fresh({startDate:'2024-06-01'});W.signApi(S,'openai','t1');

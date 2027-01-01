@@ -193,3 +193,14 @@ modelpanel.querySelectorAll('button').find(b=>b.textContent==='Renomear versão'
 modelpanel.querySelectorAll('button').find(b=>b.textContent==='Comparar modelos →').click();assert.deepEqual(gr.destination,['mercado','Benchmarks']);
 modelpanel.querySelectorAll('button').find(b=>b.textContent==='Auditorias →').click();assert.deepEqual(gr.destination,['laboratorio','Experimentos']);assert.equal(gr.form['audit.model'],'m1');
 console.log('Requisitos com navegação direta, atalhos estratégicos de modelo e renomeação: OK.');
+
+assert.equal(localizarNoMenu(HUBS,'aumentar eficiência de comunicação')[0]?.key,'laboratorio:Treinar');
+assert.equal(localizarNoMenu(HUBS,'construir Switch de estações (25 Gb/s)')[0]?.key,'module:switchdesk');
+const gn={S:newGame({seed:6}),form:{},go(...args){this.destination=args;},rerender(){}};
+const network=laboratorio.render(gn,'Treinar');
+assert.ok(network.textContent.includes('Melhorar a comunicação'));
+network.querySelectorAll('button').find(b=>b.textContent==='Construir switches →').click();
+assert.deepEqual(gn.destination,['construir','Módulos']);assert.equal(gn.form['b.g'],'Computação');
+network.querySelectorAll('button').find(b=>b.attrs['aria-label']==='Pesquisar Rede local otimizada').click();
+assert.equal(gn.form.tech,'rede_local');assert.deepEqual(gn.destination,['pesquisa','Árvore']);
+console.log('Comunicação: pesquisa e construção acessíveis diretamente do treino.');

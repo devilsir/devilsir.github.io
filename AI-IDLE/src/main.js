@@ -138,7 +138,7 @@ document.addEventListener('pointerdown', e => { if (panelEl?.contains(e.target))
 G.rerender = () => { refreshHUD(); renderPanel(true); };
 G.nivel = f => { inspect(null); buildEl.hidden = true; G._move = null; world.setNivel(f); A.sfx('click'); G.rerender(); }; G.go = go; G.setView = setView; G.missao = m => go(...(MISSAO[m.id] || [m.go]));
 G.decisionCard = d => h('div.card.hl', h('h4', d.t, d.ate ? h('span.r', `${Math.max(1, Math.ceil((d.ate - S.hour) / 24))} dias`) : null), h('p', d.x), d.opts.map(([k, n, x]) => h('div.opcao', btn(n, () => { RES(So.decide(S, d.id, k)); G.rerender(); }, { cls: 'sm' }), x ? h('span.muted', x) : null)));
-G.startBuild = t => { world.setBuild(t); buildEl.hidden = false; fill(buildEl, h('b', MODULES[t].n), h('span.muted', `${usd(I.modPrice(S, t, S.sites.find(s => s.id === world.site).region))} · clique no piso`), btn('Girar', () => world.rotateBuild(), { cls: 'sm', title: 'R' }), btn('Concluir', () => { world.setBuild(null); buildEl.hidden = true; G.rerender(); }, { cls: 'sm' })); renderPanel(true); };
+G.startBuild = t => { world.setBuild(t); buildEl.hidden = false; fill(buildEl, h('b', MODULES[t].n), h('span.muted', `${usd(I.modPrice(S, t, S.sites.find(s => s.id === world.site).region))} · clique no piso${MODULES[t].fence||t==='seguranca'?' · encaixe automático; Girar para escolher manualmente':''}`), btn('Girar', () => world.rotateBuild(), { cls: 'sm', title: 'R' }), btn('Concluir', () => { world.setBuild(null); buildEl.hidden = true; G.rerender(); }, { cls: 'sm' })); renderPanel(true); };
 G.menu = () => { speed = 0; S = null; showMenu(); };
 G.load = S2 => startGame(S2);
 

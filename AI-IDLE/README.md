@@ -111,6 +111,13 @@ Veja [docs/FORMULAS.md](docs/FORMULAS.md) e [docs/FONTES.md](docs/FONTES.md).
 
 - Velocidade das entregas: `src/render/delivery-sequence.js` recebe a velocidade de simulação por `src/main.js` e `src/render/world.js`; entrada, descarga e saída usam o mesmo relógio visual. A escala suavizada (raiz quadrada) preserva a legibilidade em 48× e a pausa congela a fase sem liberar encomendas antes da descarga.
 
+### Comunicação de treinamentos
+- `src/data/hardware.js`, `src/data/research.js`, `src/render/models3d.js`: switches compactos, avançados e gabinete de interconexão; pesquisas de rede local e otimização distribuída.
+- `src/sim/infra.js`, `src/sim/compute.js`: escolha da melhor rede por distância e portas, com prioridade aos racks; bancadas também se conectam. O treino recalcula a comunicação, informa o nó limitante e preserva a perda de escala.
+- `src/ui/panelsB.js` e `src/ui/training-help.js`: diagnóstico ao vivo e atalhos para construir e pesquisar, inclusive em treinos ativos.
+
 ### Versões e navegação estratégica do laboratório
 - `src/sim/model-versions.js`, `src/sim/lab.js`, `src/sim/save.js`: contador por nome de família, versões sequenciais para treinos independentes, pós-treino e destilação; renomeação mantém avaliações, histórico e referências por ID. Saves antigos são migrados sem remover modelos.
 - `src/ui/requirement-links.js`, `src/ui/panelsB.js` e `src/ui/panelsC.js`: atalhos de avaliação, benchmark, auditoria e pós-treino; requisitos de tecnologia abrem a pesquisa selecionada, e requisitos de dados ou infraestrutura abrem a aquisição correspondente. Treinos concluídos têm atalho para abrir a versão criada.
+
+As barreiras retas, em L e em U e as catracas usam pontos de conexão comuns no centro das bordas de cada bloco. Na construção, a prévia orienta a peça para maximizar as conexões com vizinhas do mesmo piso; Girar permite escolher manualmente a orientação da célula atual. As travessas se encontram na borda do bloco, sem o vão anterior.

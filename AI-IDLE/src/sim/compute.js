@@ -3,6 +3,7 @@
 import { PARTS, CLOUD } from '../data/hardware.js';
 import { MODEL, LIC, DK } from '../data/models.js';
 import { has, now, idx, clamp, sum } from './core.js';
+import { layout } from './infra.js';
 
 export const BITS = { 16: '16 bits', 8: '8 bits', 4: '4 bits' };
 
@@ -73,17 +74,32 @@ function memo(S, g, n, m, bits, ram) {
 
 /** Conjunto de treino: FLOP/s úteis, memória total e perdas */
 export function trainPool(S, where = 'all') {
-  let raw = 0, vram = 0, n = 0, nodes = 0, slow = 1, watts = 0;
-  for (const u of units(S)) {
-    if (u.role !== 'treino' || !usable(u) || (where === 'own' && u.gpu) || (where === 'cloud' && !u.gpu)) continue;
-    const { g, n: k } = gpuLot(S, u); let f = g.tf * k * 1e12 * (u.thr ?? 1);
-    if (!u.gpu && serverRam(u) < g.vram * k * .4) f *= .8;
-    if (k > 1 && g.link < 100) f *= .72;                       // GPUs sem interligação rápida
-    if (!u.gpu && !u.fast) slow = Math.min(slow, has(S, 'paralelo') ? .62 : .4);
-    raw += f; vram += g.vram * k; n += k; nodes++; watts += g.w * k;
+  let raw=0,vram=0,n=0,nodes=0,slow=1,watts=0,unmanaged=0,slowNodes=0,fastNodes=0,weakest=[];
+  const local=new Map();
+  for(const st of S.sites)if(st.servers.length){
+    const slots=layout(S,st).byMod;
+    for(const u of st.servers)local.set(u,{slot:slots[u.mod],site:st});
   }
-  const comm = nodes <= 1 ? 1 : Math.pow(nodes, has(S, 'paralelo') ? -.035 : -.16) * (nodes > 1 ? slow : 1);
-  return { raw, vram, n, nodes, comm, watts, eff: raw * .35 * comm };
+  const parallel=has(S,'paralelo'),lan=has(S,'rede_local'),collective=has(S,'coletivas'),compression=has(S,'compressao_grad'),fabric=has(S,'fabric_ia');
+  for(const u of units(S)){
+    if(u.role!=='treino'||!usable(u)||(where==='own'&&u.gpu)||(where==='cloud'&&!u.gpu))continue;
+    const entry=local.get(u),slot=entry?.slot;
+    if(slot&&!slot.net)continue;
+    const {g,n:k}=gpuLot(S,u);let f=g.tf*k*1e12*(u.thr??1);
+    if(!u.gpu&&serverRam(u)<g.vram*k*.4)f*=.8;
+    if(k>1&&g.link<100)f*=compression?.86:.72;
+    let quality=u.gpu?1:slot?.netQuality??u.netQuality??(u.fast?1:.4);
+    if(quality<.5){unmanaged++;if(lan)quality=.55;}
+    if(quality<.99)slowNodes++;else fastNodes++;
+    if(parallel)quality+=.3666666667*(1-quality);
+    if(compression)quality+=.25*(1-quality);
+    if(quality<slow-1e-8){slow=quality;weakest=[];}
+    if(Math.abs(quality-slow)<1e-8&&quality<.99)weakest.push({name:u.name||u.id,site:entry?.site?.name||'',quality});
+    raw+=f;vram+=g.vram*k;n+=k;nodes++;watts+=g.w*k;
+  }
+  const exponent=fabric?.008:collective?.018:parallel?.035:.16;
+  const scale=nodes<=1?1:Math.pow(nodes,-exponent),comm=nodes<=1?1:scale*slow;
+  return {raw,vram,n,nodes,comm,watts,eff:raw*.35*comm,network:{unmanaged,slowNodes,fastNodes,weakest,scale,link:slow}};
 }
 /** Memória para treinar (GB): ~16 bytes/parâmetro em precisão mista com Adam; LoRA congela a maior parte */
 export function trainMem(p, prec, mode = 'full', batchK = 512) {
