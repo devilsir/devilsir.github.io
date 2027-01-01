@@ -201,40 +201,89 @@ const give = putInStock;
 
 /** Regras físicas de montagem. Devolve a lista de problemas */
 export function checkBuild(P) {
+  if(!P||typeof P!=='object')return ['Escolha uma peça de cada tipo.'];
   const e = [], B = PARTS[P.board], C = PARTS[P.cpu], G = PARTS[P.gpu?.[0]], R = PARTS[P.ram?.[0]], D = PARTS[P.ssd?.[0]], F = PARTS[P.psu];
-  if (!B || !C || !G || !R || !D || !F) return ['Escolha uma peça de cada tipo.'];
+  if ([B,C,G,R,D,F].some((p,i)=>!p||p.t!==['board','cpu','gpu','ram','ssd','psu'][i])) return ['Escolha uma peça de cada tipo.'];
+  if ([P.gpu,P.ram,P.ssd].some(a=>!Number.isSafeInteger(a[1])||a[1]<1)) return ['As quantidades precisam ser números inteiros positivos.'];
   if (C.sock !== B.sock) e.push('O processador não encaixa nesta placa.'); if (R.sock !== B.sock) e.push('O tipo de RAM não é compatível com a placa.');
   if (P.gpu[1] > B.gpus) e.push(`A placa aceita até ${B.gpus} GPU(s).`); if (!B.cls.includes(G.cls)) e.push('Esta classe de GPU não encaixa neste chassi.');
   if (P.ram[1] > B.rams) e.push(`Até ${B.rams} módulos de RAM.`); if (P.ssd[1] > B.ssds) e.push(`Até ${B.ssds} SSDs.`);
   const w = serverWatts({ parts: P }) * F.eff; if (w > F.out) e.push(`Fonte insuficiente: precisa de ${Math.round(w)} W e entrega ${F.out} W.`);
   return e;
 }
+export function assemblyQuote(S,P) {
+  const errors=checkBuild(P);
+  const parts=errors.length?[]:kitParts({parts:P}).map(([id,qty])=>({id,qty,stock:inv(S,id),missing:Math.max(0,qty-inv(S,id))}));
+  const missing=parts.filter(x=>x.missing);
+  return {errors,parts,missing,ok:!errors.length&&!missing.length,watts:errors.length?0:serverWatts({parts:P}),value:sum(parts,x=>partPrice(S,x.id,'global')*x.qty)};
+}
 export function assemble(S, P, name) {
-  const e = checkBuild(P); if (e.length) return no(e[0]);
-  const list = kitParts({ parts: P }); for (const [id, q] of list) if (inv(S, id) < q) return no(`Falta no estoque: ${q - inv(S, id)}× ${PARTS[id].n}.`);
+  const q=assemblyQuote(S,P); if(q.errors.length)return no(q.errors[0]);
+  if(q.missing.length){const x=q.missing[0];return no(`Falta no estoque: ${x.missing}× ${PARTS[x.id].n}.`);}
+  const list = kitParts({ parts: P });
   let used = 0; for (const [id, q] of list) used += take(S, id, q);
   const v = { id: uid(S, 'v'), name: name || `SRV-${String(S.nextId).padStart(3, '0')}`, parts: JSON.parse(JSON.stringify(P)), hp: used ? rr(S, 62, 82) : 100, warr: used ? 0 : S.hour + 365 * 24, state: 'ok', on: true, role: 'inf', model: null, bits: 8, util: 0, temp: 24, thr: 1, mod: null };
   S.stock.push(v); emit('sfx', 'build'); return yes(`${v.name} montado. Instale-o em uma bancada ou rack.`, { server: v });
 }
-export function install(S, vid, sid, mid) {
-  const i = S.stock.findIndex(v => v.id === vid), st = site(S, sid); if (i < 0 || !st) return no('Servidor não encontrado.');
-  const L = layout(S, st), v = S.stock[i], kw = serverWatts(v) / 1000, slots = mid ? [L.byMod[mid]].filter(Boolean) : L.slots;
-  let why = 'Não há bancada ou rack livre nesta instalação.';
-  for (const s of slots) {
-    const inn = st.servers.filter(x => x.mod === s.m.id); if (inn.length >= s.M.slots) continue;
-    if (s.M.small && kw > 1.25) { why = 'Consumo alto demais para uma bancada: use um rack.'; continue; }
-    if (!s.M.small && !s.net) { why = 'O rack não tem conexão: instale um switch com porta livre a até 12 células.'; continue; }
-    if (s.M.liquid && !s.cdu) { why = 'Rack de alta densidade precisa de um CDU próximo.'; continue; }
-    if (s.M.kw && sum(inn, x => serverWatts(x) / 1000) + kw > s.M.kw) { why = `Este rack só comporta ${s.M.kw} kW.`; continue; }
-    S.stock.splice(i, 1); v.mod = s.m.id; v.fast = s.fast; v.netQuality=s.netQuality; st.servers.push(v); S._host = null; emit('site', st.id); emit('sfx', 'power'); return yes(`${v.name} instalado em ${st.name}.`);
+function installSlot(S,st,v,mid,assigned=st.servers){
+  if(st.building)return {why:'A instalação ainda está em obra.'};
+  if(checkBuild(v.parts).length)return {why:'Configuração de hardware inválida.'};
+  const L=layout(S,st),kw=serverWatts(v)/1000,slots=mid?[L.byMod[mid]].filter(Boolean):L.slots;
+  let why='Não há bancada ou rack livre nesta instalação.';
+  for(const s of slots){
+    const inn=assigned.filter(x=>x.mod===s.m.id);
+    if(inn.length>=s.M.slots)continue;
+    if(s.M.small&&kw>1.25){why='Consumo alto demais para uma bancada: use um rack.';continue;}
+    if(!s.M.small&&!s.net){why='O rack não tem conexão: instale um switch com porta livre a até 12 células.';continue;}
+    if(s.M.liquid&&!s.cdu){why='Rack de alta densidade precisa de um CDU próximo.';continue;}
+    if(s.M.kw&&sum(inn,x=>serverWatts(x)/1000)+kw>s.M.kw){why=`Este rack só comporta ${s.M.kw} kW.`;continue;}
+    return {slot:s};
   }
-  return no(why);
+  return {why};
 }
-/** Monta e instala de uma vez o que as peças em estoque e as posições livres permitirem */
-export function implantar(S, kid, sid, max = 999) {
-  const K = KITS.find(k => k.id === kid), st = site(S, sid); if (!K || !st || st.building) return no('Escolha um kit e uma instalação pronta.'); let n = 0, motivo = '';
-  for (; n < max; n++) { const a = assemble(S, K.parts); if (!a.ok) { motivo = a.msg; break; } const i = S.stock.indexOf(a.server); const r = install(S, a.server.id, sid); if (!r.ok) { motivo = r.msg; if (i >= 0) disassemble(S, a.server.id); break; } }
-  return n ? yes(`${n} servidor(es) instalados em ${st.name}.${motivo && n < max ? ' Parou porque: ' + motivo : ''}`) : no(motivo || 'Nada a instalar.');
+function commitInstall(S,st,v,s){
+  S.stock.splice(S.stock.indexOf(v),1);v.mod=s.m.id;v.fast=s.fast;v.netQuality=s.netQuality;st.servers.push(v);S._host=null;
+}
+export function install(S,vid,sid,mid){
+  const v=S.stock.find(v=>v.id===vid),st=site(S,sid);if(!v||!st)return no('Servidor não encontrado.');
+  const {slot,why}=installSlot(S,st,v,mid);if(!slot)return no(why);
+  commitInstall(S,st,v,slot);emit('site',st.id);emit('sfx','power');return yes(`${v.name} instalado em ${st.name}.`);
+}
+export function installPreview(S,ids,sid){
+  const st=site(S,sid),done=[],skipped=[],assigned=st?[...st.servers]:[];
+  for(const id of new Set(ids)){
+    const v=S.stock.find(v=>v.id===id);
+    if(!v||!st){skipped.push({id,name:v?.name||id,why:!st?'Instalação não encontrada.':'Não está mais no estoque.'});continue;}
+    const {slot,why}=installSlot(S,st,v,null,assigned);
+    if(!slot){skipped.push({id,name:v.name,why});continue;}
+    done.push({id,name:v.name,mod:slot.m.id});assigned.push({...v,mod:slot.m.id});
+  }
+  return {done,skipped};
+}
+export function installBulk(S,ids,sid){
+  const p=installPreview(S,ids,sid),st=site(S,sid);
+  for(const e of p.done){const v=S.stock.find(v=>v.id===e.id);commitInstall(S,st,v,layout(S,st).byMod[e.mod]);}
+  if(p.done.length){emit('site',st.id);emit('sfx','power');}
+  return {ok:!!p.done.length,...p,msg:`${p.done.length} instalado(s); ${p.skipped.length} não instalado(s).`+(p.skipped.length?' '+p.skipped[0].why:'')};
+}
+export function implantar(S,kid,sid,max=999){
+  const K=KITS.find(k=>k.id===kid),st=site(S,sid);if(!K||!st||st.building)return no('Escolha um kit e uma instalação pronta.');
+  let n=0,motivo='';
+  for(;n<max;n++){
+    const p=installSlot(S,st,{parts:K.parts});if(!p.slot){motivo=p.why;break;}
+    const a=assemble(S,K.parts);if(!a.ok){motivo=a.msg;break;}
+    commitInstall(S,st,a.server,p.slot);
+  }
+  if(n){emit('site',st.id);emit('sfx','power');}
+  return n?yes(`${n} servidor(es) instalados em ${st.name}.`+(motivo?' Parou porque: '+motivo:'')):no(motivo||'Nada a instalar.');
+}
+export const SERVER_ROLES={inf:'Inferência',treino:'Treino',aluguel:'Aluguel'};
+export function changeServerRoles(S,ids,role){
+  if(!Object.hasOwn(SERVER_ROLES,role))return no('Função inválida.');
+  const all=S.sites.flatMap(st=>st.servers),changed=[],skipped=[];
+  for(const id of new Set(ids)){const v=all.find(v=>v.id===id);if(!v){skipped.push(id);continue;}if(v.role===role)continue;v.role=role;changed.push(id);}
+  if(changed.length)S._host=null;
+  return {ok:!!changed.length,changed,skipped,msg:`${changed.length} função(ões) alterada(s); ${skipped.length} servidor(es) não encontrado(s). Modelos anteriores preservados.`};
 }
 export function uninstall(S, st, vid) { const i = st.servers.findIndex(v => v.id === vid); if (i < 0) return no('Servidor não encontrado.'); const v = st.servers.splice(i, 1)[0]; v.mod = null; S.stock.push(v); S._host = null; emit('site', st.id); return yes('Servidor retirado.'); }
 export function disassemble(S, vid) { const i = S.stock.findIndex(v => v.id === vid); if (i < 0) return no('Retire o servidor do rack antes.'); const v = S.stock.splice(i, 1)[0]; for (const [id, q] of kitParts(v)) give(S, id, q, v.hp < 95); return yes('Peças devolvidas ao estoque.'); }

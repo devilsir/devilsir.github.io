@@ -315,3 +315,9 @@ input.menu-search-input:focus-visible { outline:0; }
 
 .clock .date small{font-variant-numeric:tabular-nums}
 @media(max-width:900px){.clock .date small{display:block;font-size:10px;line-height:1;margin:1px 0;color:var(--dim)}.clock .date{line-height:1.15}}
+.hw-bulk-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:6px;max-height:238px;overflow:auto;padding:4px 1px;margin:6px 0}
+.hw-bulk-item{display:flex;align-items:center;gap:8px;border:1px solid var(--line);padding:8px;border-radius:8px;min-width:0;cursor:pointer}
+.hw-bulk-item input{width:18px;height:18px;flex:none;accent-color:var(--acc2)}
+.hw-bulk-item span{min-width:0;overflow-wrap:anywhere}.hw-bulk-item small{display:block;color:var(--dim)}
+.hardware-assembly .row select{flex:1;min-width:0;max-width:100%}
+.hardware-assembly .card .row{justify-content:space-between}

@@ -267,3 +267,7 @@ A copa e os sofás existentes, inclusive sofás no pátio, podem ser usados. For
 - `src/render/world.js`, `blocos.js`: representação gráfica persistente, telas e elevador animado.
 - `src/render/pessoas.js`, `models3d.js`, `src/data/hardware.js`: detalhes, articulações, objetos e novos móveis.
 - `tests/npc-routines.mjs`: percurso entre três níveis, pátio, quatro rotações, capacidade de assentos, efeito real no bem-estar/pesquisa, pausa, saves antigos e atuais, poses e geometria.
+
+### Montagem e gestão coletiva de hardware
+
+`src/ui/hardware-bulk.js` contém o editor de montagem com validação imediata, disponibilidade e valor de referência das peças, além da seleção por instalação para implantar equipamentos prontos ou alterar funções em lote. A instalação utiliza a mesma regra física do servidor individual: slots, potência, rede e refrigeração; a prévia mostra os itens que não cabem, que permanecem no estoque. O lote não cobra novamente por peças prontas. A alteração de função exige confirmação, preserva modelo e precisão e pode reduzir capacidade das funções anteriores. `src/sim/infra.js` centraliza a cotação da montagem, alocação e validação de lotes; montar/implantar kits não desmonta peças quando o destino está cheio. `tests/hardware-bulk.mjs` exercita as transações e os eventos do editor com jogo parado, sem precisar de um tick.
