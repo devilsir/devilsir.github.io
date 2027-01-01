@@ -49,24 +49,43 @@ export function removeMod(S, st, id) {
   const m = st.mods[i], back = Math.round(MODULES[m.t].price * .4); st.mods.splice(i, 1); st._l = null; post(S, 'revenda', back); emit('site', st.id);
   return yes(`Removido. Revenda: US$ ${back}.`);
 }
-export function expand(S, st) {
-  const T = tipoDe(st); if (st.w >= T.max) return no('O terreno já está no limite. Abra outra instalação.'); const mo = st.type === 'datacenter' && moratoria(S, st.region, st.porte); if (mo) return no(`Moratória em vigor: ${mo.t}.`);
-  const c = expandCost(S, st); if (!can(S, c)) return no('Caixa insuficiente.');
-  post(S, 'obras', -c); st.w += 4; st.h += 2; st._l = null; emit('site', st.id); return yes(`${st.name} ampliado.`);
+export function obrasAtivas(st) {
+  st.obras ||= {};
+  if (st.obra) { const o = st.obra; if (OBRAS[o.q] && !st.obras[o.q]) st.obras[o.q] = o; delete st.obra; }
+  return st.obras;
 }
-export const expandCost = (S, st) => Math.round((st.type === 'escritorio' ? 85 : 260) * (4 * (st.h + 2) + 2 * st.w) * (1 + (st.up || 0) * .8 + (st.sub || 0) * 1.2) * REGIONS[st.region].rent * inflation(S) * S.diff.cost);
-/** Obras no prédio: um andar, o subsolo ou mais 5 m de pátio. Ficam prontas depois de alguns dias, sem parar a operação */
-export const OBRAS = { andar: { n: 'Mais um andar', k: 'up', d: 'Espaço coberto novo, sem ocupar terreno.' }, subsolo: { n: 'Subsolo', k: 'sub', d: 'Nível enterrado para servidores, baterias e reservatórios.' }, patio: { n: 'Pátio externo', k: 'patio', d: 'Área a céu aberto ao lado do prédio para torres, geradores e painéis solares.' } };
+export function expandInfo(S, st) {
+  const T = tipoDe(st), dw = Math.max(0, Math.min(4, T.max - st.w)), dh = Math.ceil(dw / 2);
+  const obras = obrasAtivas(st), up = (st.up || 0) + (obras.andar ? 1 : 0), sub = (st.sub || 0) + (obras.subsolo ? 1 : 0), patio = (st.patio || 0) + (obras.patio ? 5 : 0);
+  const area = (st.w + dw) * (st.h + dh) - st.w * st.h, taxa = (st.type === 'escritorio' ? 85 : 260) * REGIONS[st.region].rent * inflation(S) * S.diff.cost;
+  return { atual: st.w, max: T.max, dw, dh, cheio: dw === 0, custo: Math.round(taxa * (area * (1 + up * .8 + sub * 1.2) + patio * dh * .35)) };
+}
+export function expand(S, st) {
+  if (st.building) return no('A obra desta instalação ainda não terminou.');
+  const i = expandInfo(S, st); if (i.cheio) return no('A ampliação lateral está no limite. Andares, subsolo e pátio têm limites próprios.'); const mo = st.type === 'datacenter' && moratoria(S, st.region, st.porte); if (mo) return no(`Moratória em vigor: ${mo.t}.`);
+  if (!can(S, i.custo)) return no('Caixa insuficiente.');
+  post(S, 'obras', -i.custo); st.w += i.dw; st.h += i.dh; st._l = null; emit('site', st.id); return yes(`${st.name} ampliado lateralmente.`);
+}
+export const expandCost = (S, st) => expandInfo(S, st).custo;
+export const OBRAS = { andar: { n: 'Mais um andar', k: 'up', d: 'Novo andar coberto, sem consumir o limite de expansão lateral.' }, subsolo: { n: 'Subsolo', k: 'sub', d: 'Nível enterrado independente para servidores, baterias e reservatórios.' }, patio: { n: 'Pátio externo', k: 'patio', d: 'Faixa a céu aberto ao lado do prédio, com largura e limite próprios.' } };
 export function obraInfo(S, st, q) {
   const o = OBRAS[q], lim = limites(st), dc = st.type === 'datacenter', passo = q === 'patio' ? 5 : 1, atual = st[o.k] || 0, area = st.w * st.h, taxa = (dc ? 260 : 85) * REGIONS[st.region].rent * inflation(S) * S.diff.cost;
-  return { atual, max: lim[o.k], passo, cheio: atual + passo > lim[o.k], custo: Math.round(taxa * (q === 'andar' ? area * 1.1 * (1 + .15 * atual) : q === 'subsolo' ? area * 1.7 : 5 * st.h * .35)), dias: Math.round((q === 'andar' ? (dc ? 20 : 12) : q === 'subsolo' ? (dc ? 30 : 18) : 4) * (protest(S, st.region) ? 1.6 : 1)) };
+  return { atual, max: lim[o.k], passo, cheio: atual + passo > lim[o.k], emAndamento: obrasAtivas(st)[q] || null, custo: Math.round(taxa * (q === 'andar' ? area * 1.1 * (1 + .15 * atual) : q === 'subsolo' ? area * 1.7 : 5 * st.h * .35)), dias: Math.round((q === 'andar' ? (dc ? 20 : 12) : q === 'subsolo' ? (dc ? 30 : 18) : 4) * (protest(S, st.region) ? 1.6 : 1)) };
 }
 export function ampliar(S, st, q) {
-  if (!OBRAS[q]) return no('Obra inválida.'); if (st.building) return no('A obra desta instalação ainda não terminou.'); if (st.obra) return no('Já há uma obra em andamento neste prédio.');
-  const i = obraInfo(S, st, q); if (i.cheio) return no('O limite deste prédio já foi atingido.'); const mo = q !== 'patio' && st.type === 'datacenter' && moratoria(S, st.region, st.porte); if (mo) return no(`Moratória em vigor: ${mo.t}.`);
-  if (!can(S, i.custo)) return no('Caixa insuficiente.'); post(S, 'obras', -i.custo); st.obra = { q, h: i.dias * 24 }; emit('sfx', 'build'); return yes(`Obra iniciada: ${i.dias} dias.`);
+  if (!OBRAS[q]) return no('Obra inválida.'); if (st.building) return no('A obra desta instalação ainda não terminou.');
+  const i = obraInfo(S, st, q); if (i.emAndamento) return no('Já há uma obra deste tipo em andamento.'); if (i.cheio) return no('O limite deste tipo de ampliação já foi atingido.'); const mo = q !== 'patio' && st.type === 'datacenter' && moratoria(S, st.region, st.porte); if (mo) return no(`Moratória em vigor: ${mo.t}.`);
+  if (!can(S, i.custo)) return no('Caixa insuficiente.'); post(S, 'obras', -i.custo); obrasAtivas(st)[q] = { q, h: i.dias * 24 }; emit('sfx', 'build'); return yes(`Obra iniciada: ${i.dias} dias.`);
 }
-function tocarObra(S, st) { const o = st.obra; if (!o || --o.h > 0) return; const i = obraInfo(S, st, o.q); st[OBRAS[o.q].k] = i.atual + i.passo; st.obra = null; st._l = null; note(S, 'bom', `${st.name}: ${o.q === 'andar' ? nomeNivel(st.up) : OBRAS[o.q].n.toLowerCase()} pronto.`, 'construir'); emit('site', st.id); }
+function tocarObra(S, st) {
+  const obras = obrasAtivas(st); let mudou = false;
+  for (const [q, o] of Object.entries(obras)) {
+    if (!OBRAS[q] || --o.h > 0) continue;
+    const i = obraInfo(S, st, q); st[OBRAS[q].k] = i.atual + i.passo; delete obras[q]; mudou = true;
+    note(S, 'bom', `${st.name}: ${q === 'andar' ? nomeNivel(st.up) : OBRAS[q].n.toLowerCase()} pronto.`, 'construir');
+  }
+  if (mudou) { st._l = null; emit('site', st.id); }
+}
 export const newSiteCost = (S, type, reg, porte = 'regional') => Math.round((type === 'escritorio' ? 9000 : PORTES[porte].base * idx(S, 'obra', reg)) * REGIONS[reg].rent * inflation(S) * S.diff.cost);
 export function newSite(S, type, reg, name, porte = 'regional') {
   const P = type === 'datacenter' ? PORTES[porte] : null; if (type === 'datacenter' && !P) return no('Porte inválido.'); const c = newSiteCost(S, type, reg, porte); if (!can(S, c)) return no('Caixa insuficiente.');
@@ -300,3 +319,4 @@ export function dailyInfra(S) {
   S.stat.pueDay = dI > .5 ? dT / dI : 0; const bons = S.sites.filter(s => !s.building && s.live.yIT >= 100 * 24 && s.live.yWue <= .4 && !s.live.seco).length; S.stat.aguaStreak = bons && !hot ? (S.stat.aguaStreak || 0) + 1 : 0;
   S.stat.coolStreak = dI >= 150 * 24 && dT / dI <= 1.45 && !hot ? (S.stat.coolStreak || 0) + 1 : 0;
 }
+

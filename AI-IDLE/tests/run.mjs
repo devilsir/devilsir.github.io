@@ -1,6 +1,6 @@
 // Testes automáticos da simulação (sem navegador): node tests/run.mjs
 // Em paralelo, cada processo com uma parte: node tests/run.mjs 1/3, 2/3 e 3/3
-import { newGame } from '../src/sim/state0.js';
+import { newGame, S0 } from '../src/sim/state0.js';
 import { step, startResearch, offline } from '../src/sim/game.js';
 import * as I from '../src/sim/infra.js';
 import * as W from '../src/sim/work.js';
@@ -139,6 +139,35 @@ t('níveis: andar, subsolo e pátio com regras, cabos e aluguel', () => {
   ok(I.place(S, st, 'switch', 0, 0).ok); ok(I.place(S, st, 'rack', 0, 0, 0, 1).ok, 'mesma célula, outro andar'); ok(I.place(S, st, 'rack', 0, 0, 0, -1).ok); ok(!I.place(S, st, 'rack', 0, 0, 0, 1).ok, 'ocupado'); ok(!I.place(S, st, 'rack', 1, 1, 0, 'p').ok, 'rack não fica na chuva'); ok(!I.place(S, st, 'torre', 2, 2, 0, -1).ok, 'torre não fica enterrada'); ok(I.place(S, st, 'torre', 0, 0, 0, 'p').ok); ok(!I.place(S, st, 'torre', 4, 0, 0, 'p').ok, 'fora do pátio');
   const L = I.layout(S, st); eq(L.slots.filter(s => s.net).length, 2, 'rede sobe e desce'); near(L.air.find(a => a.m.t === 'torre').left, 900 * 1.15, 1); const m = st.mods.find(m => m.f === 1); ok(I.moveMod(S, st, m.id, 3, 3, 0, 0).ok); eq(m.f, undefined); const S2 = parse(serialize(S)); eq(S2.sites.at(-1).patio, 5); step(S, 48);
 });
+t('ampliação lateral máxima não consome andares, subsolo ou pátio, e vice-versa', () => {
+  for (const porte of ['escritorio', ...Object.keys(PORTES)]) {
+    const S = newGame({ seed: 5, mode: 'sandbox', cash: 5e8, allTech: true });
+    const st = S0.site('test', porte === 'escritorio' ? 'escritorio' : 'datacenter', 'br', 'Teste', porte); S.sites = [st];
+    const max = I.tipoDe(st).max; let n = 0;
+    while (!I.expandInfo(S, st).cheio && n++ < 30) ok(I.expand(S, st).ok);
+    eq(st.w, max); ok(!I.expand(S, st).ok);
+    for (const q of ['andar', 'subsolo', 'patio']) { ok(I.ampliar(S, st, q).ok, porte + ' ' + q); ok(!I.ampliar(S, st, q).ok, 'sem duplicar obra'); }
+    eq(Object.keys(I.obrasAtivas(st)).length, 3);
+    const T = parse(serialize(S)), t = T.sites[0];
+    eq(Object.keys(I.obrasAtivas(t)).length, 3);
+    for (const o of Object.values(I.obrasAtivas(t))) o.h = 1;
+    step(T, 1); eq(t.up, 1); eq(t.sub, 1); eq(t.patio, 5); eq(t.w, max); eq(Object.keys(I.obrasAtivas(t)).length, 0);
+    ok(I.fits(t, 'planta', 0, 0, 0, null, 1)); ok(I.fits(t, 'planta', 0, 0, 0, null, -1)); ok(I.fits(t, 'planta', 0, 0, 0, null, 'p'));
+  }
+});
+t('obras independentes podem coexistir com expansão lateral e preservam móveis e saves antigos', () => {
+  const S = newGame({ mode: 'sandbox', cash: 1e8 }); const st = S.sites[0];
+  st.obra = { q: 'patio', h: 1 }; const o = I.obrasAtivas(st); eq(o.patio.h, 1); ok(!st.obra);
+  ok(I.ampliar(S, st, 'andar').ok); ok(I.ampliar(S, st, 'subsolo').ok);
+  for (const x of Object.values(I.obrasAtivas(st))) x.h = 1; step(S, 1);
+  ok(I.place(S, st, 'planta', 0, 0, 0, 'p').ok); const m = st.mods.at(-1); const id = m.id;
+  ok(I.place(S, st, 'planta', 0, 0, 0, 1).ok); ok(I.place(S, st, 'planta', 0, 0, 0, -1).ok);
+  const original = JSON.stringify(st.mods); const coste = I.expandCost(S, st); ok(coste > 0);
+  while (!I.expandInfo(S, st).cheio) ok(I.expand(S, st).ok);
+  eq(JSON.stringify(st.mods), original); eq(st.mods.find(x => x.id === id).f, 'p'); eq(st.patio, 5); eq(st.up, 1); eq(st.sub, 1);
+  ok(I.ampliar(S, st, 'patio').ok); ok(I.ampliar(S, st, 'andar').ok); ok(!I.ampliar(S, st, 'subsolo').ok);
+});
+
 t('falência após 45 dias de caixa negativo', () => { const S = newGame({ seed: 3, cash: -1000 }); step(S, 24 * 50); eq(S.over, 'falencia'); });
 
 t('sandbox: caixa inicial e data configuráveis, sem valores inválidos', () => {
@@ -180,3 +209,4 @@ t('equilíbrio: jogar ativamente supera ficar parado', () => { const a = active(
 t('equilíbrio: ficar parado não gera dinheiro infinito', () => ok(idle().cash < 46000, 'parado ' + idle().cash));
 
 console.log(out.join('\n')); console.log(`\n${pass} ok, ${fail} falhas`); process.exit(fail ? 1 : 0);
+

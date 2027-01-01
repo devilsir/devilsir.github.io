@@ -74,9 +74,14 @@ export const construir = {
   render(G, tab) {
     const S = G.S, st = S.sites.find(s => s.id === G.world.site) || S.sites[0], Lo = I.layout(S, st), q = st.live, R = REGIONS[st.region];
     const PT = porteDe(st), head = h('div.row', 'Local: ', sel(G, 'site', st.id, S.sites.map(s => [s.id, `${s.name}${s.building ? ' (em obra)' : ''}`]), { on: () => { G.world.show(G.form.site); G.rerender(); } }), PT ? tag(PT.n) : null);
-    if (tab === 'Ampliar') return h('div', head, h('p', [...andares(st).reverse().map(nomeNivel), st.patio ? `Pátio de ${st.patio}×${st.h} m` : null].filter(Boolean).join(', ') + `. ${st.w}×${st.h} m por andar.`), st.obra ? h('div.card.hl', h('h4', I.OBRAS[st.obra.q].n, h('span.r', `${Math.ceil(st.obra.h / 24)} dias`)), h('p', 'Em obra. A operação continua normalmente.')) : null,
-      Object.entries(I.OBRAS).map(([q, o]) => { const i = I.obraInfo(S, st, q); return h('div.card', h('h4', q === 'patio' && i.atual ? 'Mais 5 m de pátio' : o.n, h('span.r', i.cheio ? 'no limite' : `${usd(i.custo)} · ${i.dias} dias`)), h('p', o.d), i.cheio ? null : btn('Construir', () => { RES(I.ampliar(S, st, q)); G.rerender(); }, { cls: 'sm', disabled: !!st.obra || !!st.building })); }),
-      h('div.card', h('h4', 'Terreno maior', h('span.r', usd(I.expandCost(S, st)))), h('p', 'Mais 4 m de largura e 2 m de fundo em todos os níveis, na hora.'), btn('Ampliar', () => { RES(I.expand(S, st)); G.world.rebuild(); G.rerender(); }, { cls: 'sm' })), h('p.muted', `Aluguel atual: ${usd(I.tipoDe(st).rent * R.rent * areaPaga(st) / (I.tipoDe(st).w * I.tipoDe(st).h))} por mês.`));
+    if (tab === 'Ampliar') {
+      const lateral = I.expandInfo(S, st);
+      return h('div', head, h('p', [...andares(st).reverse().map(nomeNivel), st.patio ? `Pátio de ${st.patio}×${st.h} m` : null].filter(Boolean).join(', ') + `. ${st.w}×${st.h} m por andar.`),
+        edu('As quatro ampliações têm limites independentes. É possível construir um andar, um subsolo e o pátio simultaneamente, inclusive com a ampliação lateral no máximo.'),
+        h('div.card', h('h4', 'Ampliação lateral', h('span.r', lateral.cheio ? 'no limite lateral' : usd(lateral.custo))), h('p', `Largura: ${st.w}/${lateral.max} m · profundidade: ${st.h} m.`), h('p', lateral.cheio ? 'A instalação atingiu a largura máxima; as outras ampliações continuam disponíveis.' : `+ ${lateral.dw} m de largura e ${lateral.dh} m de fundo, em todos os níveis, sem consumir os limites de andares, subsolo ou pátio.`), lateral.cheio ? null : btn('Ampliar lateralmente', () => { RES(I.expand(S, st)); G.rerender(); }, { cls: 'sm', disabled: !!st.building })),
+        Object.entries(I.OBRAS).map(([q, o]) => { const i = I.obraInfo(S, st, q); return h('div.card' + (i.emAndamento ? '.hl' : ''), h('h4', q === 'patio' && i.atual ? 'Mais 5 m de pátio' : o.n, h('span.r', i.emAndamento ? `Em obra: ${Math.ceil(i.emAndamento.h / 24)} dias` : i.cheio ? 'no limite' : `${usd(i.custo)} · ${i.dias} dias`)), h('p', o.d), h('p.muted', `${i.atual}/${i.max}${q === 'patio' ? ' m' : q === 'andar' ? ' andares' : ' subsolo'}`), i.emAndamento || i.cheio ? null : btn('Construir', () => { RES(I.ampliar(S, st, q)); G.rerender(); }, { cls: 'sm', disabled: !!st.building })); }),
+        h('p.muted', `Aluguel atual: ${usd(I.tipoDe(st).rent * R.rent * areaPaga(st) / (I.tipoDe(st).w * I.tipoDe(st).h))} por mês.`));
+    }
     if (tab === 'Módulos') {
       const nv = G.world.nivel, alvo = nv === 'f' ? 0 : nv, pode = k => !impedido(k, alvo) || (alvo === 0 && st.patio && !impedido(k, 'p')), motivo = k => pode(k) ? '' : ' ' + impedido(k, alvo);
       const grp = field(G, 'b.g', 'Escritório');
@@ -186,3 +191,4 @@ function drawArch(c, sp) {
     const ox = 100 + L * (bw + 12); x.fillStyle = '#59d39a'; ['dados', 'exemplos', 'redes', '…'].forEach((w, i) => { const p = [.42, .3, .18, .1][i]; x.globalAlpha = .5 + p; x.fillRect(ox, 34 + i * 22, p * 120, 14); x.globalAlpha = 1; x.fillStyle = '#e8eef8'; x.textAlign = 'left'; x.fillText(`${w} ${Math.round(p * 100)}%`, ox + 4, 45 + i * 22); x.fillStyle = '#59d39a'; }); x.textAlign = 'center'; x.fillStyle = '#9aa8bd'; x.fillText('próximo token', ox + 50, 24);
     requestAnimationFrame(loop); })();
 }
+

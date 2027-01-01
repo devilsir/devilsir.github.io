@@ -36,7 +36,7 @@ A navegação tem cinco destinos na lateral (Trabalho, IA, Servidores, Mundo e E
 | Modelos | Mercado com modelos reais (datas, licenças e parâmetros com fonte) e atributos simulados; contratos de API por nível; planos de aplicativo; calculadora de custo. |
 | Pessoas | Contratação com currículos, departamentos, formação, promoção, satisfação, cansaço e greves. |
 | Hardware | Peças, kits, montagem com regras físicas, servidores, nuvem e o simulador "Cabe?" (memória, quantização, contexto e lote). |
-| Construir | Editor de instalações com módulos de escritório, laboratório, computação (do rack ao salão modular), energia, refrigeração e segurança; contratos de energia; PUE e emissões. Ampliar: andares, subsolo e pátio externo, cada um com regras próprias. Água: manancial da região, racionamento, outorga, fontes, reservatório e WUE. |
+| Construir | Editor de instalações com módulos de escritório, laboratório, computação (do rack ao salão modular), energia, refrigeração e segurança; contratos de energia; PUE e emissões. Ampliar: expansão lateral, andares, subsolo e pátio externo com quatro limites independentes. Andar, subsolo e pátio podem estar em obra simultaneamente; as dimensões laterais máximas não bloqueiam os demais. Água: manancial da região, racionamento, outorga, fontes, reservatório e WUE. |
 | Laboratório | Dados (licenças, duplicatas, dados pessoais), arquitetura visual, treinamento com curvas de perda, checkpoints, falhas e overfitting, pós-treino, avaliação com contaminação e publicação. |
 | Produtos | Assistentes, tutores, copilotos, voz, visão, mídia, agentes, API própria e aluguel de GPUs, com planos, cotas, filas, latência, viralização e incidentes. |
 | Mercado, Pesquisa, Finanças | Concorrentes, contratos com SLA, modas; árvore de 37 tecnologias; resultado mensal, gráficos, crédito e investidores. |
@@ -68,3 +68,4 @@ O relógio da simulação roda separado do FPS, em passos de 1 hora de jogo. A m
 Para expandir o conteúdo, basta acrescentar linhas em `src/data/*.js`: modelos, peças, módulos, regiões, acontecimentos e tecnologias são listas simples.
 
 Veja [docs/FORMULAS.md](docs/FORMULAS.md) e [docs/FONTES.md](docs/FONTES.md).
+
