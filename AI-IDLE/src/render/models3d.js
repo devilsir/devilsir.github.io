@@ -106,6 +106,16 @@ export function folhao(k,x,y,z,ang,comp,larg,abre,m){
  const normals=g.attributes.normal;for(let i=0;i<normals.count;i++)if(Math.hypot(normals.getX(i),normals.getY(i),normals.getZ(i))<.01)normals.setXYZ(i,0,1,0);
  k.em(x,y,z,-ang,0,0,k=>k.geo(g,{...m,q:'fo'},0,0,0,{uv:.35,prune:true}));
 }
+export function networkSocket(k,x,y,z,w=.052,h=.057){
+ const lip=.005,front=z+.006,back=z-.005;
+ const ring=new BufferGeometry(),p=[],uv=[],ix=[];
+ const outer=[[-w/2,0],[w/2,0],[w/2,h],[-w/2,h]],inner=[[-w/2+lip,lip],[w/2-lip,lip],[w/2-lip,h-lip],[-w/2+lip,h-lip]];
+ const face=(a,b,c,d)=>{const i=p.length/3;for(const v of [a,b,c,d]){p.push(...v);uv.push(v[0]/w+.5,v[1]/h);}ix.push(i,i+1,i+2,i,i+2,i+3);};
+ for(let i=0;i<4;i++){const j=(i+1)%4,a=outer[i],b=outer[j],c=inner[i],d=inner[j];face([...a,front-z],[...b,front-z],[...d,front-z],[...c,front-z]);face([...c,front-z],[...d,front-z],[...d,back-z],[...c,back-z]);face([...b,front-z],[...a,front-z],[...a,back-z],[...b,back-z]);}
+ ring.setAttribute('position',new Float32BufferAttribute(p,3));ring.setAttribute('uv',new Float32BufferAttribute(uv,2));ring.setIndex(ix);ring.computeVertexNormals();k.geo(ring,P.aco,x,y,z,{uv:1,prune:true});
+ k.quad(w-2*lip,h-2*lip,P.preto,x,y+h/2,back+.0006);
+ k.quad(w*.55,.004,P.latao,x,y+h*.77,back+.0012);
+}
 const statusMarker=(k,d,kind,x,y,z,w,h,base=0x59d39a,index=0)=>{
   d.motion.push({kind,x,y,z,w,h,index,base});
   if(!d.dynamicMotion)k.quad(w,h,luz(base,2),x,y,z);
@@ -176,7 +186,7 @@ export const BUILD = {
     k.caixa(.30,.03,.18,P.aco,-.62,.906,-.034,{b:.006});
     for(const x of [-.705,-.62,-.535])k.caixa(.012,.005,.14,P.grafite,x,.938,-.034,{b:0});
     k.cil(.016,.016,.08,P.cromo,-.76,1.07,-.04,8,{rz:.25});
-    k.caixa(.035,.035,.014,P.escuro,-.73,1.19,-.074,{b:.004}); moldedSlab(k,.36,.05,.34,P.cromo,-.62,1.245,-.24,{radius:.045,steps:2}); k.caixa(.26, .02, .16, P.cromo, -.62, .9, -.04); for (const s of [-1, 1]) { k.cil(.03, .025, .04, P.cromo, -.62 + s * .07, 1.05, -.04, 10); k.caixa(.02, .02, .1, P.nogueira, -.62 + s * .07, 1.07, .03); } k.quad(.12, .03, luz(0x59d39a, 2.4), -.62, 1.2, -.078); for (let i = 0; i < 4; i++) k.cil(.03, .026, .05, P.branco, -.73 + i * .07, 1.295, -.24, 9);
+    k.caixa(.035,.035,.014,P.escuro,-.73,1.19,-.074,{b:.004}); moldedSlab(k,.36,.05,.34,P.cromo,-.62,1.245,-.24,{radius:.045,steps:2}); k.caixa(.26, .02, .16, P.cromo, -.62, .9, -.04); for (const s of [-1, 1]) { k.cil(.03, .025, .04, P.cromo, -.62 + s * .07, 1.05, -.04, 10); k.caixa(.02, .02, .1, P.nogueira, -.62 + s * .07, 1.07, .03); } k.quad(.12, .03, luz(0x59d39a, 2.4), -.62, 1.2, -.078); for (let i = 0; i < 4; i++) {const x=-.73+i*.07;const g=new LatheGeometry([[0,0],[.026,0],[.03,.05],[.0265,.05],[.023,.005],[0,.005]].map(([r,h])=>new Vector2(r,h)),10);k.geo(g,P.ceramica,x,1.295,-.24,{prune:true});k.toro(.015,.0035,P.ceramica,x,1.322,-.282,{ry:Math.PI/2,s1:4,s2:8});}
     hollowVessel(k,.05,.885,-.16,[[.10,0],[.115,.02],[.16,.055],[.165,.07]],P.ceramica,{wall:.012,floor:.012,seg:20}); [0xc0392b, 0xe0a030, 0x8cb84a, 0xc0392b].forEach((c, i) => k.esf(.045, tinta(c, .35), .05 + Math.cos(i * 1.6) * .06, .96, -.16 + Math.sin(i * 1.6) * .06, { seg: 8 }));
     hollowVessel(k,.26,.885,-.32,[[.05,0],[.054,.025],[.054,.18],[.05,.2]],{c:0x9fd2e8,r:.15,q:'vd'},{wall:.004,floor:.006,seg:14});k.cil(.048,.048,.09,{c:0x82bdd0,r:.18,l:'furnitureWater'},.26,.892,-.32,12,{b:0});
     for (const x of [-.45, .1, .65]) { k.cil(.15, .14, .045, tec(0xc56f35), x, .6, .36, 16, { b: .02 }); k.cil(.018, .018, .58, P.cromo, x, .02, .36, 8); k.cil(.13, .14, .02, P.cromo, x, 0, .36, 16); k.toro(.1, .008, P.cromo, x, .24, .36, { rx: Math.PI / 2, s1: 5, s2: 14 }); d.assentos.push([x, .37, Math.PI, .7, 'bebe']); }
@@ -275,7 +285,7 @@ export const BUILD = {
     k.caixa(.62,.08,.48,P.grafite,0,0,0,{b:.02});
     sculptedSolid(k,[[0,.46,.29,.04],[.045,.50,.32,.05],[.42,.50,.32,.05],[.48,.46,.28,.04]],P.aco,0,.08,0,{steps:1});
     moldedSlab(k,.68,.13,.42,P.escuro,0,.56,0,{radius:.042,steps:1});
-    for(let i=0;i<8;i++){const x=-.277+i*.079;k.caixa(.052,.057,.012,P.preto,x,.59,.216,{b:.003});statusMarker(k,d,'network',x,.659,.219,.021,.011,0x59d39a,i);}
+    for(let i=0;i<8;i++){const x=-.277+i*.079;networkSocket(k,x,.59,.216);statusMarker(k,d,'network',x,.659,.219,.021,.011,0x59d39a,i);}
     for(let i=0;i<4;i++){const x=-.24+i*.16;k.tubo([[x,.61,.226],[x,.54,.29],[x*.8,.19,.31]],.009,tinta(i%2?0x3f7ad0:0xe0b030,.5));}
     d.luzes.push([0,.35,.7,0x7ec8ff,.25]);
   },
@@ -285,7 +295,7 @@ export const BUILD = {
   switchfabric(k,d) {
     k.caixa(.88,.08,.88,P.grafite,0,0,0);cabinetShell(k,.83,1.82,.78,P.escuro,0,.08,0,{wall:.025});
     k.caixa(.77,1.62,.03,P.claro,0,.14,.399,{b:.01});
-    for(let j=0;j<4;j++){k.caixa(.7,.31,.032,P.grafite,0,.24+j*.35,.428);for(let i=0;i<8;i++){const x=-.292+i*.083;k.caixa(.053,.054,.012,P.preto,x,.33+j*.35,.449);statusMarker(k,d,'network',x,.42+j*.35,.451,.021,.012,j%2?0x55e0d0:0x7b9dff,j*8+i);}}
+    for(let j=0;j<4;j++){k.caixa(.7,.31,.032,P.grafite,0,.24+j*.35,.428);for(let i=0;i<8;i++){const x=-.292+i*.083;networkSocket(k,x,.33+j*.35,.449,.053,.054);statusMarker(k,d,'network',x,.42+j*.35,.451,.021,.012,j%2?0x55e0d0:0x7b9dff,j*8+i);}}
     k.quad(.66,.05,luz(0x8eb8ff,3),0,1.85,.399);d.luzes.push([0,.45,1.15,0x7b9dff,.35]);
   },
   storage(k, d) { k.caixa(.86, .07, .9, P.preto); for (const s of [-1, 1]) k.caixa(.04,1.8,.88,{...P.claro,l:'furnitureSteel'},s*.41,.07,0); k.caixa(.74,1.78,.018,P.preto,0,.08,-.404,{b:0}); k.caixa(.86, .05, .9, P.claro, 0, 1.87, 0); for (let i = 0; i < 3; i++) d.slots.push([0, .16 + i * .56, .18, .74, .5, .46, 'discos']); k.caixa(.78,1.76,.02,{...P.malha,l:'furniturePunched'},0,.09,-.43);equipTrim(k,.86,.9,1.92); k.quad(.4, .02, luz(0xa99bf5, 2.4), 0, 1.895, .452); d.luzes.push([0, .7, .8, 0x9a8cff, .25]); },

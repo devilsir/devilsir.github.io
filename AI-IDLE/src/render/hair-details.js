@@ -96,7 +96,7 @@ export function buildHair(k,mat,index,under=false,accent={c:0x445b70,r:.8,l:'npc
  if(!under){
   if(s.curtain)curtain(k,mat,s);
   if(s.id==='swept'){
-   for(let i=0;i<3;i++){const x=-.055+i*.041;lock(k,{...mat,k:1.04},[[x,1.448,.033],[x+.021,1.481,.053],[x+.045,1.465,.082],[x+.038,1.425,.10]],.017,{steps:7,segments:6,elliptic:.65});}
+   for(let i=0;i<3;i++){const x=-.055+i*.041;lock(k,{...mat,k:1.025+i*.016},[[x,1.448,.026],[x+.018+i*.005,1.477-i*.004,.051],[x+.039-i*.005,1.461-i*.004,.080],[x+.035-i*.006,1.423+i*.006,.099-i*.006]],.018-i*.0015,{steps:7,segments:6,twist:.35+i*.18,elliptic:.62+i*.045});}
   }
   if(s.id==='coily'||s.id==='curly'){
    for(let i=0;i<9;i++){const a=.4+i*TAU/9,theta=i%2?.69:.91,p=scalpPoint(theta,a,s,false),r=s.id==='coily'?.024:.029;knot(k,{...mat,k:.99+(i%3)*.021},p.x*.94,p.y-.018,p.z*.94,r,8,5);}
