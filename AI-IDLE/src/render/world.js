@@ -27,6 +27,7 @@ import { monitorTask, monitorDepartment } from './workflow-screen.js';
 import {desktopGroup,desktopFrame,desktopAnimationRate} from './desktop-screen.js';
 import { meetingAccess,routeClear } from './seat-access.js';
 import { createGlobe } from './globe.js';
+import {globePixelRatio} from './globe-map.js';
 import { Nav } from './nav.js';
 import { createStreetLife,tickStreetLife } from './street-life.js';
 import {rowerModel,tickRower} from './urban-activity.js';
@@ -58,12 +59,12 @@ export function createWorld(el, getS, opts) {
   const hemi = new THREE.HemisphereLight(0xb4c8f5, 0x4a3a2c, .5), sun = new THREE.DirectionalLight(0xffcf9e, 4.6); sun.shadow.bias = -.0005; sun.shadow.normalBias = .02; scene.add(hemi, sun, sun.target);
   let pos = null, reflexo = null, Q = QUALITY[opts.quality] || QUALITY.medio;
   function setQuality(q) {
-    Q = QUALITY[q] || Q; renderer.setPixelRatio(Math.min(devicePixelRatio, Q.px)); renderer.shadowMap.enabled = sun.castShadow = true; renderer.shadowMap.autoUpdate = Q.sombra > 1; if (sun.shadow.mapSize.x !== Q.res) { sun.shadow.mapSize.set(Q.res, Q.res); sun.shadow.map?.dispose(); sun.shadow.map = null; } sun.shadow.radius = Q.res > 1024 ? 2.4 : 1.3; renderer.shadowMap.needsUpdate = true;
+    Q = QUALITY[q] || Q; renderer.setPixelRatio(view==='globe'?globePixelRatio(el.clientWidth,el.clientHeight,devicePixelRatio,opts.quality,renderer.capabilities.maxTextureSize):Math.min(devicePixelRatio,Q.px)); renderer.shadowMap.enabled = sun.castShadow = true; renderer.shadowMap.autoUpdate = Q.sombra > 1; if (sun.shadow.mapSize.x !== Q.res) { sun.shadow.mapSize.set(Q.res, Q.res); sun.shadow.map?.dispose(); sun.shadow.map = null; } sun.shadow.radius = Q.res > 1024 ? 2.4 : 1.3; renderer.shadowMap.needsUpdate = true;
     modoLeve(!Q.bloom); pos?.dispose(); reflexo?.dispose(); renderer.setSize(el.clientWidth, el.clientHeight, false); pos = criarPos(renderer, scene, camera, Q); reflexo = Q.ref ? criarReflexo(renderer, scene) : null; U.uRef.value = Q.ref ? 1 : 0; sombrear(); resize();
   }
   /** Com sombra estática, só o cenário projeta; pessoas usam a mancha de contato */
   function sombrear() { for (const w of [...walkers.values(), ...crowd, ...(cen?.peds || []), ...(cen?.quietos || [])]) w.g.traverse(o => { if (o.isMesh && !o.material.transparent) o.castShadow = Q.sombra > 1; }); if (helices) helices.castShadow = false; renderer.shadowMap.needsUpdate = true; }
-  function resize() { const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (Math.abs(desl) > .5) camera.setViewOffset(w, h, -desl, 0, w, h); const px = renderer.getPixelRatio(); pos?.tamanho(w, h, px); reflexo?.tamanho(w * px * Q.ref, h * px * Q.ref); globe.resize(w, h); }
+  function resize() { const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; const sitePx=Math.min(devicePixelRatio,Q.px),drawPx=view==='globe'?globePixelRatio(w,h,devicePixelRatio,opts.quality,renderer.capabilities.maxTextureSize):sitePx;if(renderer.getPixelRatio()!==drawPx)renderer.setPixelRatio(drawPx);renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (Math.abs(desl) > .5) camera.setViewOffset(w, h, -desl, 0, w, h); const px=sitePx;pos?.tamanho(w,h,px);reflexo?.tamanho(w*px*Q.ref,h*px*Q.ref);globe.resize(w,h,opts.quality,drawPx); }
   const globe = createGlobe(renderer, getS);
   addEventListener('resize', resize);
 
@@ -551,7 +552,7 @@ export function createWorld(el, getS, opts) {
     deslocar(px, ja) { deslA = px; if (ja) { desl = px; enquadrar(); } }, menu(on) { noMenu = on; ctl.enabled = !on; },
     selecionar(p) { sel = p && (p.kind === 'mod' || p.kind === 'person' || p.kind === 'agent') ? { ...p, t: 0 } : null; if (sel?.kind === 'person') { const w = walkers.get(sel.id); if (w) w.aceno = 2.2; } },
     focusOn(kind, id) { const g = kind === 'mod' ? modG.get(id) : walkers.get(id)?.g; if (g) focus = g.position.clone().setY(0); },
-    setView(v) { if(v==='globe')abandonDelivery(); view = v; labelsEl.style.display = v === 'site' ? '' : 'none'; ctl.enabled = v === 'site'; if (v === 'globe') globe.refresh(); else {globe.hide();if(root)syncActors();} }, get view() { return view; },
+    setView(v) { if(v==='globe')abandonDelivery(); view = v;if(v!=='globe')globe.hide();resize();labelsEl.style.display = v === 'site' ? '' : 'none'; ctl.enabled = v === 'site'; if (v === 'globe') globe.refresh(); else {if(root)syncActors();} }, get view() { return view; },
     /** Apoio a testes: quem está com o corpo dentro de um objeto sem estar sentando, sentado ou levantando */
     colisoes() { const r = []; for (const [id, w] of walkers) if (w.kind !== 'a' && !w.trans && !(w.lugar && !w.path.length) && nav.custo(w.g.position.x, w.g.position.z) >= 90) r.push(id); const l = [...walkers.values()].filter(w => w.kind !== 'a'); let pares = 0; for (let i = 0; i < l.length; i++) for (let j = 0; j < i; j++) if (l[i].g.position.distanceTo(l[j].g.position) < .24) pares++; return { dentro: r, pares, andando: l.filter(w => w.path.length).length, sentados: l.filter(w => w.sentado).length, rua: cen.peds.filter(p => cen.calcada.custo(p.g.position.x, p.g.position.z) === 90).length, praca: crowd.filter(c => cen.praca.custo(c.g.position.x, c.g.position.z) === 90).length }; },
     /** Nível em vista: -1, 0, 1.. ou 'f' (prédio inteiro por fora) */

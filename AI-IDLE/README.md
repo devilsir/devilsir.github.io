@@ -307,3 +307,11 @@ A copa e os sofás existentes, inclusive sofás no pátio, podem ser usados. For
 - `src/ui/sandbox-options.js`: configurações acessíveis no início da partida e em Empresa → Finanças, com seleção e limpeza individuais/conjuntas.
 - `src/sim/infra.js`, `deliveries.js`, `agua.js`, `model-lifecycle.js`, `compute.js`: catálogo completo, disponibilidade comercial e licenças, estoque ampliado, montagem com compra automática contabilizada, entrega imediata na caixa da instalação e obras sem espera; mantêm compatibilidade e limites físicos.
 - `tests/sandbox-options.mjs`: independência, operações reais, compatibilidade de saves, menus e exclusividade do sandbox.
+
+### Globo cartográfico em alta definição
+
+- `assets/globe/`: mapas locais 4096 × 2048 e 2048 × 1024 produzidos a partir de Natural Earth 1:50m, cobertura/relevo, ilhas, lagos, fronteiras e localidades. A máscara separa água e pontos urbanos; a cartografia é uma base de referência, não reconstrução histórica. `SOURCES.md` informa versões, licença, URLs e verificações SHA-256.
+- `tools/build-globe.py`: reconstrução dos mapas a partir dos arquivos públicos originais; não é dependência do jogo.
+- `src/render/globe-map.js`: seleção de textura, orçamento de pixels por dispositivo, filtragem mipmap, fallback assíncrono com descarte de texturas obsoletas, projeção na esfera, rotas com raio constante, visibilidade e colisão das etiquetas.
+- `src/render/globe.js` e `world.js`: globo detalhado com luz solar, nuvens suavizadas, cidades e El Niño/La Niña preservados, marcador selecionável, qualidade de tela ajustada para o globo independentemente da cena local.
+- `tests/globe-hd.mjs`: dimensões e leitura de pixels reais, coordenadas terra/água, polos e dateline, correspondência UV, rotas, etiquetas, limites de memória/resolução, falhas e trocas de textura; exercita createGlobe/OrbitControls com renderer de teste.
