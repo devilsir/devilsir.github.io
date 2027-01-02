@@ -1,3 +1,4 @@
+import {NEWS_EXPANSION} from './news-expansion.js';
 import {CIVIC_EVENTS,CIVIC_PROCEDURAL} from './civic-events.js';
 import { MARKET_EXPANSION_EVENTS } from './future-events.js';
 import { GEOPOLITICA, GEO_PROC } from './geopolitica.js';
@@ -37,7 +38,7 @@ export const TIMELINE = [
   { id: 'micron', date: '2026-12-17', kind: 'fato', t: 'Micron: oferta de memória segue apertada', f: 'A empresa divulgou receita recorde, disse ter vendido toda a HBM de 2027 e espera mercado apertado em 2027 e 2028.', c: 'Memória cara por demanda, contratos e tempo de construção de fábricas, e não só por conflitos.', areas: ['memória', 'servidores'], fx: { memoria: 1.35 }, dur: 540, ramp: 15, src: 'https://s25.q4cdn.com/621799436/files/doc_financials/2027/q1/Q1FY27-Prepared-Remarks.pdf', chk: 'imprensa' },
   { id: 'claude56', date: '2026-12-21', kind: 'lancamento', t: 'Claude Opus 5.6 e Sonnet 5.6', f: 'A Anthropic publica o lançamento em 21/12/2026: dois perfis de custo e capacidade.', c: 'Empresas reavaliam a combinação de modelos por tarefa.', areas: ['concorrência'], fx: { demanda: 1.04 }, dur: 60, ramp: 7, src: 'https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6', chk: 'pagina' },
 ];
-TIMELINE.push(...GEOPOLITICA,...MARKET_EXPANSION_EVENTS,...CIVIC_EVENTS);
+TIMELINE.push(...GEOPOLITICA,...MARKET_EXPANSION_EVENTS,...CIVIC_EVENTS,...NEWS_EXPANSION);
 for (const e of TIMELINE) e.at = Date.parse(e.date);
 TIMELINE.sort((a, b) => a.at - b.at);
 

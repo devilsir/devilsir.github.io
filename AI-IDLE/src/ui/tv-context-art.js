@@ -1,3 +1,4 @@
+import {newsIllustration} from './tv-illustrations.js';
 const NS='http://www.w3.org/2000/svg';
 const E=(t,a={},...c)=>{const e=document.createElementNS(NS,t);Object.entries(a).forEach(([k,v])=>e.setAttribute(k,v));c.forEach(x=>e.appendChild(typeof x==='string'?document.createTextNode(x):x));return e};
 const R=(x,y,w,h,f='#315970')=>E('rect',{x,y,width:w,height:h,rx:3,fill:f});
@@ -7,9 +8,9 @@ const T=(x,y,t,s=9)=>E('text',{x,y,fill:'#e2f4fa','font-size':s,'font-family':'s
 const topics={trade:['ROTAS E COMÉRCIO','Origem','Destino'],water:['ENERGIA E ÁGUA','Rede','Instalação'],chip:['CADEIA DE COMPUTAÇÃO','Chips','Memória'],civil:['SERVIÇOS CIVIS','Rede','Serviços'],science:['PESQUISA CIENTÍFICA','Hipótese','Validação'],medicine:['SAÚDE E SUPERVISÃO','Exame','Revisão'],math:['MATEMÁTICA','Problema','Prova'],privacy:['DADOS E DIREITOS','Dados','Controle'],law:['REGULAÇÃO','Análise','Normas'],media:['MÍDIA E AUTORIA','Conteúdo','Proveniência'],people:['TRABALHO E SOCIEDADE','Pessoas','Formação']};
 export function contextArt(){
  const root=E('g',{class:'tv-context-art',opacity:0}), frame=R(145,35,229,143,'#10283d');frame.setAttribute('stroke','#78c0cc');
- const heading=T(155,51,''), body=E('g'),labelA=T(156,164,''),labelB=T(303,164,''),dot=C(0,0,4,'#f7d991'),sweep=L('M157 64H361','#75c8c8',1.4);
- root.appendChild(frame);root.appendChild(R(146,36,227,22,'#24546c'));root.appendChild(heading);root.appendChild(sweep);root.appendChild(body);root.appendChild(labelA);root.appendChild(labelB);root.appendChild(dot);
- let type='chip', moving=[],trajectory=()=>[158,130];
+ const heading=T(155,51,''), body=E('g'),labelA=T(156,164,''),labelB=T(362,164,''),dot=C(0,0,4,'#f7d991'),sweep=L('M157 64H361','#75c8c8',1.4);
+ labelB.setAttribute('text-anchor','end');root.appendChild(frame);root.appendChild(R(146,36,227,22,'#24546c'));root.appendChild(heading);root.appendChild(sweep);root.appendChild(body);root.appendChild(labelA);root.appendChild(labelB);root.appendChild(dot);
+ let type='chip', detailed=null,moving=[],trajectory=()=>[158,130];
  const icons=(t)=>{
  const nodes=[],add=(...x)=>nodes.push(...x),wire=(d)=>add(L(d,'#6cb6c6',1.7));
  moving=[];
@@ -25,5 +26,5 @@ export function contextArt(){
  else {for(let i=0;i<3;i++){let x=160+i*66;add(R(x,76,50,62,'#315b73'),R(x+7,85,36,8,'#90c7cd'),L('M'+(x+8)+' 103h34m-34 10h25m-25 10h30','#6e9fb1',1.8));}wire('M210 108h16m50 0h16');trajectory=f=>[186+132*f,108];if(t==='civil'||t==='people'){add(C(184,94,6,'#e2b493'),C(250,94,6,'#bc8d70'),C(316,94,6,'#d6b18c'));}}
  return nodes;
  };
- return {node:root,set(t){type=topics[t]?t:'chip';const [a,b,c]=topics[type];heading.textContent=a;labelA.textContent=b;labelB.textContent=c;body.replaceChildren(...icons(type));},pose(time,reduced,visible){const f=reduced?.56:time%4/4;root.setAttribute('opacity',visible?String(reduced?1:Math.min(1,time*1.8)):0);const [x,y]=trajectory(f);dot.setAttribute('cx',x.toFixed(2));dot.setAttribute('cy',y.toFixed(2));dot.setAttribute('opacity',moving.length?'0':'1');moving.forEach(m=>m.setAttribute('transform','translate('+x.toFixed(2)+' '+y.toFixed(2)+')'));sweep.setAttribute('stroke-dasharray',reduced?'204 0':(50+150*f)+' 204');}};
+ return {node:root,set(t,visual){type=topics[t]?t:'chip';detailed=newsIllustration(visual);const [a,b,c]=topics[type];heading.textContent=({education:'EDUCAÇÃO E IA',summit:'COOPERAÇÃO INTERNACIONAL',weather:'PREVISÃO METEOROLÓGICA',clinic:'SAÚDE E REVISÃO',factory:'INFRAESTRUTURA DE IA',connect:'ACESSO DIGITAL',audit:'GOVERNANÇA E SEGURANÇA',document:'INTELIGÊNCIA DOCUMENTAL',algorithm:'DESCOBERTA DE ALGORITMOS',minerals:'CADEIA DE MINERAIS',world:'MUNDOS INTERATIVOS'})[visual]||a;labelA.textContent=detailed?.labels[0]||b;labelB.textContent=detailed?.labels[1]||c;body.replaceChildren(...(detailed?.nodes||icons(type)));},pose(time,reduced,visible){if(detailed){root.setAttribute('opacity',visible?String(reduced?1:Math.min(1,time*1.8)):0);dot.setAttribute('opacity','0');detailed.animate(reduced?2:time);sweep.setAttribute('stroke-dasharray',reduced?'204 0':(50+150*(time%4/4))+' 204');return;}const f=reduced?.56:time%4/4;root.setAttribute('opacity',visible?String(reduced?1:Math.min(1,time*1.8)):0);const [x,y]=trajectory(f);dot.setAttribute('cx',x.toFixed(2));dot.setAttribute('cy',y.toFixed(2));dot.setAttribute('opacity',moving.length?'0':'1');moving.forEach(m=>m.setAttribute('transform','translate('+x.toFixed(2)+' '+y.toFixed(2)+')'));sweep.setAttribute('stroke-dasharray',reduced?'204 0':(50+150*f)+' 204');}};
 }

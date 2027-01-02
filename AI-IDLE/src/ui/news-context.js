@@ -1,3 +1,4 @@
+import {NEWS_EXPANSION} from '../data/news-expansion.js';
 const item=(topic,lead,context,source,sourceName,headline,kind)=>({topic,lead,context,source,sourceName,headline,kind});
 const A='https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai';
 const U='https://unctad.org/publication/strait-hormuz-disruptions-implications-global-trade-and-development';
@@ -46,4 +47,5 @@ Object.assign(NEWS_CONTEXT,{
  r1:item('chip','DeepSeek-R1 foi disponibilizado com pesos abertos e licença MIT em janeiro de 2025.','Pesos abertos permitem adaptação e hospedagem, mas exigem hardware, avaliação e operação. O custo de uma API e o de operar internamente não são equivalentes.','https://huggingface.co/deepseek-ai/DeepSeek-R1','DeepSeek'),
  sora:item('media','A OpenAI lançou o Sora como produto de geração de vídeo em dezembro de 2024.','A síntese de vídeo abre usos criativos e educativos, mas exige políticas de consentimento, autoria e identificação de material sintético.','https://openai.com/index/sora-is-here/','OpenAI'),
 });
+for(const e of NEWS_EXPANSION) NEWS_CONTEXT[e.id]={topic:e.topic,visual:e.visual,lead:e.f,context:e.c,source:e.src,sourceName:e.sourceName};
 export function editorial(n){return NEWS_CONTEXT[String(n.id||'').split('#')[0]]||null;}

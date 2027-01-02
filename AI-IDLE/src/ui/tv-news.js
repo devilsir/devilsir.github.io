@@ -32,9 +32,9 @@ export function broadcastStory(n){
  const introduction=ed?.lead||specific+(n.human&&n.id==='iran'?'A escalada de um conflito internacional provocou preocupação com a população civil e apelos da ONU pelo fim das hostilidades.':n.f||headline);
  const origin=TIMELINE.find(e=>e.id===n.id)||PROCEDURAL.find(e=>String(n.id).split('#')[0]===e.id);
  const social=Object.entries(n.social||Object.fromEntries(Object.entries(origin?.soc||{}).map(([k,v])=>[k,v*(n.region?1:.6)]))).map(([k,v])=>GROUP_INFO[k]?.n+' '+(v>0?'+':'')+num(v,1)+' pts de pressão temporária');
- const impact=(n.c&&n.c!==n.f?n.c.replace(/^Na simulação, /i,'').replace(/\s*O jogo não afirma como a situação terminou\.?/i,'')+' ':'')+(effects.length?'Impacto no jogo, no auge: '+effects.map(e=>e.label+' '+e.rendered+' ('+e.detail+')').join('; ')+'. ':'')+(n.dur&&effects.length?'Duração aproximada no calendário: '+n.dur+' dias. ':'')+(scope?'Exposição: '+scope+'. ':'')+(social.length?' Opinião: '+social.join('; ')+'. ':'')+(!effects.length&&!social.length&&(!n.c||ed)?'Sem alteração direta de índices neste boletim. ':'')+(origin?.trend?' Tendência temporária: '+({pesquisa:'pesquisa',agentes:'agentes',midia:'mídia',voz:'voz',multimodal:'multimodal'}[origin.trend]||origin.trend)+'. ':'')+(origin?.apiDown?' Interrupção temporária do provedor. ':'')+(n.ethics?'Opiniões e decisões em Mundo → Rede social e ética.':'');
+ const impact=(!ed?.visual&&n.c&&n.c!==n.f?n.c.replace(/^Na simulação, /i,'').replace(/\s*O jogo não afirma como a situação terminou\.?/i,'')+' ':'')+(effects.length?'Impacto no jogo, no auge: '+effects.map(e=>e.label+' '+e.rendered+' ('+e.detail+')').join('; ')+'. ':'')+(n.dur&&effects.length?'Duração aproximada no calendário: '+n.dur+' dias. ':'')+(scope?'Exposição: '+scope+'. ':'')+(social.length?' Opinião: '+social.join('; ')+'. ':'')+(!effects.length&&!social.length&&(!n.c||ed)?'Sem alteração direta de índices neste boletim. ':'')+(origin?.trend?' Tendência temporária: '+({pesquisa:'pesquisa',agentes:'agentes',midia:'mídia',voz:'voz',multimodal:'multimodal'}[origin.trend]||origin.trend)+'. ':'')+(origin?.apiDown?' Interrupção temporária do provedor. ':'')+(n.ethics?'Opiniões e decisões em Mundo → Rede social e ética.':'');
  const pages=[{kind:'headline',text:introduction},...(ed?[{kind:'context',text:ed.context}]:[]),{kind:'impact',text:impact}];
- return {label,headline,introduction,impact,effects,pages,topic:ed?.topic,source:ed?.source||n.src,sourceName:ed?.sourceName||'Fonte do acontecimento',kind};
+ return {label,headline,introduction,impact,effects,pages,topic:ed?.topic,visual:ed?.visual,source:ed?.source||n.src,sourceName:ed?.sourceName||'Fonte do acontecimento',kind};
 }
 
 export function createTVNews(G,openHistory){
@@ -54,7 +54,7 @@ export function createTVNews(G,openHistory){
    next.textContent=p===story.pages.length-1?'Encerrar':'Próximo';remaining=total=Math.max(8,Math.min(45,4+speech.textContent.length/15));progress.firstChild?.style?.setProperty?.('width','0%');
    studio.story(active,story,p,speech.textContent,remaining,story.pages[p].kind);panel.setAttribute('data-page',p);
  }
- function start(n){active=n;story=broadcastStory(n);label.textContent=story.label;title.textContent=story.headline;source.hidden=!/^https?:\/\//i.test(story.source||'');if(!source.hidden)source.setAttribute('href',story.source);source.textContent=story.sourceName;showPage(0);panel.hidden=false;}
+ function start(n){active=n;story=broadcastStory(n);label.textContent=story.label;title.textContent=story.headline;source.hidden=!/^https?:\/\//i.test(story.source||'');if(!source.hidden)source.setAttribute('href',story.source);source.textContent=story.sourceName+(n.date&&!n.human?' · '+dateStr(Date.parse(n.date)):'');showPage(0);panel.hidden=false;}
  function dismiss(){active=null;panel.hidden=true;cooldown=7;}
  function advance(){if(!active)return;if(page+1<story.pages.length)showPage(page+1);else dismiss();}
  function enqueue(n){
