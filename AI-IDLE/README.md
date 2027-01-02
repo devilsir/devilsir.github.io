@@ -420,3 +420,8 @@ A copa e os sofás existentes, inclusive sofás no pátio, podem ser usados. For
 - `src/render/models3d.js`: tomadas de rede com aro metálico, paredes internas, fundo recuado e contatos dourados; xícaras da cafeteira com cavidade e alças. Preserva as dimensões e os marcadores de atividade.
 - `src/render/hair-details.js`: linhas de franja penteada de lado com volumes e curvaturas distintos, sem custo adicional de faces.
 - `tests/continuous-refinement-r6.mjs`: raios verificam profundidade de tomadas e xícaras abertas em quatro orientações, além de verificar as âncoras.
+
+### Rodada contínua 7
+- `src/render/models3d.js`: luminária de mesa com cúpula aberta de parede dupla, lâmpada interna e microscópio com estágio contínuo vazado, condensador e presilhas de lâmina. Mantém assentos, luzes e animação de varredura.
+- `src/render/hair-details.js`: rabo de cavalo com percurso curvo assimétrico, espessura variável e torção longitudinal, sem mudança de resolução.
+- `tests/continuous-refinement-r7.mjs`: verifica abertura física do estágio e cúpula, quatro rotações, posição das presilhas, ancoragens e silhueta capilar.

@@ -104,7 +104,7 @@ export function buildHair(k,mat,index,under=false,accent={c:0x445b70,r:.8,l:'npc
 
   }
   if(s.id==='bun'){knot(k,mat,0,1.466,-.134,.067,16,8,true);k.toro(.037,.005,accent,0,1.434,-.119,{rx:Math.PI/2,s1:5,s2:14});}
-  if(s.id==='ponytail'){lock(k,mat,[[0,1.405,-.12],[.004,1.397,-.16],[.014,1.32,-.185],[.018,1.20,-.18],[.010,1.105,-.15]],.046,{steps:12,segments:9,twist:.5,elliptic:.81});k.toro(.033,.005,accent,0,1.401,-.144,{ry:.08,s1:5,s2:14});}
+  if(s.id==='ponytail'){lock(k,mat,[[0,1.405,-.12],[.007,1.397,-.16],[.022,1.32,-.18],[-.009,1.25,-.184],[-.022,1.18,-.169],[.01,1.105,-.15]],.042,{steps:12,segments:9,twist:1.05,elliptic:.81});k.toro(.033,.005,accent,0,1.401,-.144,{ry:.08,s1:5,s2:14});}
   if(s.id==='braids'){for(let i=0;i<6;i++){const a=1.39+i*(TAU-2*1.39)/5,x=.124*Math.sin(a),z=.126*Math.cos(a)-.025;lock(k,mat,[[x*.93,1.392,z*.90],[x,1.33,z-.008],[x*.99,1.22,z-.014],[x*.90,1.115+(i%2)*.015,z-.025]],.0128,{steps:8,segments:7,twist:3.9,elliptic:.83,braid:true});}}
   if(s.id==='bob'){for(const sign of [-1,1])lock(k,mat,[[sign*.105,1.407,-.025],[sign*.14,1.332,-.04],[sign*.137,1.245,-.051],[sign*.108,1.197,-.058]],.024,{steps:8,segments:7,elliptic:.68});}
  }
