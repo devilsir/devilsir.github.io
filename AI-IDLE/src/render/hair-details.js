@@ -40,7 +40,12 @@ function volume(theta,phi,s,under){
   height-=amount*Math.exp(-((p/.105)**2))*smooth((theta-.05)/.3)*smooth((1.32-theta)/.45);
   height+=amount*.63*Math.exp(-(((Math.abs(p)-.24)/.17)**2))*Math.sin(theta);
  }
- if(!under&&s.id==='taper')height*=.35+.65*(1-smooth((theta-.65)/.85));
+ if(!under&&s.id==='taper'){
+  const fade=smooth((theta-.47)/.76);
+  height=height*(1-.86*fade)+.0025*fade;
+  height+=.012*Math.exp(-(((theta-.37)/.39)**2)-((wrap(phi-.38)/.92)**2));
+  height+=.003*Math.sin(phi*5-theta*11)*Math.sin(theta)*(1-fade);
+ }
  return Math.max(.0025,height);
 }
 function scalpPoint(theta,phi,s,under,edge=0){
@@ -52,7 +57,7 @@ function shell(k,mat,s,under){
  const n=24,rows=8,verts=[],uv=[],ix=[],stride=n+1;
  for(let j=0;j<=rows+1;j++)for(let i=0;i<=n;i++){
   const phi=i/n*TAU,theta=j===rows+1?thetaLimit(phi,s,under):.005+(thetaLimit(phi,s,under)-.005)*j/rows;
-  const a=j===0?scalpPoint(0,0,s,under):scalpPoint(theta,phi,s,under,j===rows+1?1:0);verts.push(...a.toArray());const curl=!under&&(s.id==='coily'||s.id==='curly')?Math.sin(theta)*.016*Math.sin(phi/2)**2*Math.sin(phi*7+theta*19):0;uv.push(phi/TAU*.125*7+curl,theta*.14+curl*.45);
+  const a=j===0?scalpPoint(0,0,s,under):scalpPoint(theta,phi,s,under,j===rows+1?1:0);verts.push(...a.toArray());const curl=!under&&(s.id==='coily'||s.id==='curly')?Math.sin(theta)*.016*Math.sin(phi/2)**2*Math.sin(phi*7+theta*19):0;const fadeUV=!under&&s.id==='taper'?.095*smooth((theta-.55)/.85):0;uv.push(phi/TAU*.125*7+curl,theta*.14+curl*.45+fadeUV);
  }
  for(let j=0;j<rows+1;j++)for(let i=0;i<n;i++){const a=j*stride+i;ix.push(a,a+stride,a+1,a+1,a+stride,a+stride+1);}
  // Surface parameter starts at crown and advances downwards. Correct the winding once.

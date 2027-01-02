@@ -435,3 +435,8 @@ A copa e os sofás existentes, inclusive sofás no pátio, podem ser usados. For
 - `src/render/models3d.js`: frente ventilada do nobreak com abertura real, aletas inclinadas e fundo recuado; mesa de lazer com tabuleiro de xadrez de 64 casas e peças diferenciadas por forma e altura, preservando assentos.
 - `src/render/hair-details.js`: cabelo bob com assimetria no corte, nuca mais curta e pontas curvadas para dentro.
 - `tests/continuous-refinement-r9.mjs`: verifica as quatro rotações, profundidade das aberturas, peças e âncoras.
+
+### Rodada contínua 10
+- `src/render/models3d.js`: climatização CRAC com aletas de perfil inclinado e trocador recuado, eliminando placas que bloqueavam as frestas; escapamento do gerador com parede torneada e abertura axial e tampa articulada lateral. Mantém ventiladores, fumaça e dimensões funcionais.
+- `src/render/hair-details.js`: cabelo taper com transição de volume gradual nas laterais, topo assimétrico e orientação das ondas mantendo a resolução existente.
+- `tests/continuous-refinement-r10.mjs`: quatro rotações, profundidade e vão das grelhas, abertura da chaminé e âncoras de animação.
