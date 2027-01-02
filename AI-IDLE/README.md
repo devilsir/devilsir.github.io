@@ -445,3 +445,8 @@ A copa e os sofás existentes, inclusive sofás no pátio, podem ser usados. For
 - `src/render/models3d.js`: almofadas decorativas do sofá com perfil contínuo de cinco anéis e cantos arredondados; volumes mais naturais deslocados para a face do encosto, sem atravessar o respaldo; assentos e tecidos preservados.
 - `src/render/hair-details.js`: ondas curtas orientadas com fase ondulante, relevo gradual da raiz e assimetria de volume no topo.
 - `tests/continuous-refinement-r11.mjs`: quatro rotações, normais de almofadas e limites do cabelo.
+
+### Rodada contínua 12
+- `src/render/models3d.js`: painéis solares com travessas inferiores, pilares na altura da inclinação, conexões próximas às travessas e reforços diagonais; escada do reservatório fixada por suportes metálicos; removida a duplicação exata da borda de mesa.
+- `src/render/hair-details.js`: corte crop com ondas curtas direcionais, volume assimétrico e transição gradual.
+- `tests/continuous-refinement-r12.mjs`: quatro rotações, pontos de contato nos suportes e limites do cabelo.

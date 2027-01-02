@@ -28,6 +28,7 @@ function thetaLimit(phi,s,under){
 function volume(theta,phi,s,under){
  const f=Math.sin(theta),ca=Math.cos(phi),base=under?.0036:s.thick;
  let height=base+(under?0:s.wave*(Math.sin(phi*s.flow+theta*5.1)+.42*Math.sin(phi*(s.flow+3)-theta*9))*Math.pow(Math.max(0,f),.55));
+ if(!under&&s.id==='crop'){const fade=smooth((theta-.2)/.4)*smooth((1.65-theta)/.7);height+=fade*(.0042*Math.cos(phi*5+theta*12+.55*Math.sin(phi*3))+.0095*Math.exp(-((wrap(phi+.40)/.72)**2)-((theta-.68)/.64)**2));}
  if(!under&&s.id==='swept')height+=.021*Math.exp(-((wrap(phi-.48)/.82)**2)-((theta-.62)/.62)**2);
  if(!under&&s.id==='taper')height+=.010*Math.exp(-(((theta-.32)/.65)**2));
  if(!under&&s.id==='coily')height+=.009*Math.cos(phi*9+theta*15)*Math.cos(theta*11)+.003*Math.sin(phi*6-theta*8)*f;
