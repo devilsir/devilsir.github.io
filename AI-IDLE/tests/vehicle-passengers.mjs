@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import {registerHooks} from 'node:module';
 registerHooks({resolve(id,c,n){if(id==='three')return{url:new URL('../vendor/three/three.module.js',import.meta.url).href,shortCircuit:true};return n(id,c);}});
-const T=await import('three'),{Lote}=await import('../src/render/lote.js'),{pessoa}=await import('../src/render/pessoas.js'),{createVehicleCrew,seatPassenger,tickVehicleCrew,VEHICLE_SEATS,busPassengerRoute,BUS_CAPACITY,snapshotBusTransit,restoreBusTransit}=await import('../src/render/vehicle-passengers.js'),{streetLayout}=await import('../src/render/street-layout.js'),{createStreetLife,tickStreetLife,snapshotStreetTraffic,restoreStreetTraffic}=await import('../src/render/street-life.js');
+const T=await import('three'),{Lote}=await import('../src/render/lote.js'),{pessoa}=await import('../src/render/pessoas.js'),{createVehicleCrew,seatPassenger,tickVehicleCrew,STEERING,VEHICLE_SEATS,busPassengerRoute,BUS_CAPACITY,snapshotBusTransit,restoreBusTransit}=await import('../src/render/vehicle-passengers.js'),{streetLayout}=await import('../src/render/street-layout.js'),{createStreetLife,tickStreetLife,snapshotStreetTraffic,restoreStreetTraffic}=await import('../src/render/street-life.js');
 globalThis.document={createElement:()=>({width:0,height:0,getContext:()=>({fillRect(){},fillText(){}})})};
 const mat=new T.MeshBasicMaterial(),R={op:mat,vd:mat,fo:mat,tl:mat,ext:mat,extFolha:mat,folha:mat,copa:mat};
 const buildGente=root=>(i,x,z,ext)=>{const g=pessoa(R,0x3e7593,[i%6,i%6,i%5],'',{v:i%12});g.position.set(x,-.055,z);root.add(g);return {g,...ext};};
 function bounds(g){g.updateMatrixWorld(true);const m=g.userData.malha;m.skeleton.update();const b=new T.Box3(),v=new T.Vector3();for(let i=0;i<m.geometry.attributes.position.count;i++)b.expandByPoint(m.getVertexPosition(i,v).applyMatrix4(m.matrixWorld));return b;}
-const limits={car:[.33,.752,.327],van:[.37,.95,.355],truck:[.50,1.35,.36],bus:[.73,1.60,.408]},wheels={car:[.139,.486,-.20,.049],van:[.189,.580,-.20,.073],truck:[1.153,.751,-.20,.084],bus:[1.23,.919,.24,.075]};
+const limits={car:[.25,.752,.327],van:[.29,.95,.355],truck:[.416,1.35,.36],bus:[.73,1.60,.408]},wheels=STEERING;
 let occupied=0;
 for(const [type,seats] of Object.entries(VEHICLE_SEATS))for(const v of [0,1,2,3,4,5,6,7,8,9,10,11]){
  const root=new T.Group(),crew=createVehicleCrew(buildGente(root),root,type,50+v,seats.length),lim=limits[type],volumes=[];

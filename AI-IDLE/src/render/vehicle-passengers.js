@@ -1,7 +1,7 @@
 import {animar} from './pessoas.js';
 import * as THREE from 'three';
 import {contactHand} from './hand-contact.js';
-import {TRAFFIC_SCALE} from './vehicle-models.js';
+import {TRAFFIC_SCALE,CABIN_LAYOUT} from './vehicle-models.js';
 
 const HALF=Math.PI/2;
 const sat=(x,y,z,scale,driver=false)=>({x,y,z,scale,driver});
@@ -9,11 +9,11 @@ export const VEHICLE_SEATS={
  car:[sat(.08,.342,-.20,.40,true),sat(.08,.342,.20,.40),sat(-.32,.342,-.20,.40),sat(-.32,.342,.20,.40)],
  van:[sat(.08,.381,-.20,.40,true),sat(.08,.381,.20,.40),sat(-.32,.381,-.20,.40),sat(-.32,.381,.20,.40)],
  truck:[sat(1.02,.525,-.20,.46,true),sat(1.02,.525,.20,.46)],
- bus:[sat(1.12,.72,.24,.43,true),...[-.01,-.42,-.85,-1.28].flatMap(x=>[-.265,.265].map(z=>sat(x,.72,z,.43)))]
+ bus:[sat(1.12,.83,.24,.43,true),...[-.01,-.42,-.85,-1.28].flatMap(x=>[-.265,.265].map(z=>sat(x,.83,z,.43)))]
 };
 const scaleFor=(p,s)=>s/(p.g.userData.malha?.scale.x||1);
 function size(p,s){p.g.scale.setScalar(scaleFor(p,s));}
-export const STEERING={car:[.139,.486,-.20,.049],van:[.189,.580,-.20,.073],truck:[1.153,.751,-.20,.084],bus:[1.230,.919,.24,.075]};
+export const STEERING=Object.fromEntries(Object.entries(CABIN_LAYOUT).map(([kind,c])=>[kind,c.steering.map((v,i)=>i===1?v+c.offset:v)]));
 const seatRoot=s=>[s.x-.027,s.y+.05-.57*s.scale,s.z];
 function hideUmbrella(p){if(p.gc)p.gc.visible=false;}
 function pose(p,state,t,dt,reduce){animar(p.g,state,t,dt,{reduce,vel:1.2});}

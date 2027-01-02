@@ -39,6 +39,38 @@ function act(p,target,pose,t,dt,speed=1.05){
  p.g.position.set(p.pos[0],-.055,p.pos[1]);animar(p.g,m.moving?'andar':pose,t,dt,{vel:speed,guarda:!!p.gc?.visible});
  return m.arrived;
 }
+export function pedestrianJourney(l,visits=0){
+ const near=[l.cross-.95,l.z-1.05],nearCurb=[l.cross,l.z-.23],farCurb=[l.cross,l.far+.22],bench=[visits%2?l.district.x0+.8:l.district.x1-.8,l.district.z1-.35],benchApproach=[bench[0],bench[1]-.55],farPath=[[l.cross,l.district.walk],[bench[0],l.district.walk],benchApproach],nearPath=[[l.cross,l.z-.9],near];
+ return {near,nearCurb,farCurb,bench,benchApproach,farPath,nearPath};
+}
+function advanceJourney(L,light,traffic,t,dt,deliveryActive,day){
+ const q=L.journey,p=L.cross,l=L.l,route=pedestrianJourney(l,q.visits),next=(state,points=[])=>{q.state=state;q.way=0;q.timer=0;q.path=points.map(v=>[...v]);};
+ const walk=()=>{if(q.way>=q.path.length)return true;if(act(p,q.path[q.way],'parado',t,dt,1.22))q.way++;return q.way>=q.path.length;};
+ if(q.state==='home'){
+  q.timer+=dt;p.angle=Math.PI/2;act(p,null,'observa',t,dt);
+  if(q.timer>=6+q.visits%3*3&&day)next('approachOut',[...route.nearPath.slice(0,-1).reverse(),route.nearCurb]);
+ }else if(q.state==='approachOut'){if(walk())next('waitOut');}
+ else if(q.state==='approachBack'){if(walk())next('waitBack');}
+ else if(q.state==='waitOut'||q.state==='waitBack'){
+  const outbound=q.state==='waitOut';p.angle=outbound?0:Math.PI;act(p,null,'parado',t,dt);
+  if(!deliveryActive&&light.walk&&clearCrosswalk(traffic,l)){L.crossing=true;next(outbound?'crossOut':'crossBack',[outbound?route.farCurb:route.nearCurb]);}
+ }else if(q.state==='crossOut'||q.state==='crossBack'){
+  if(walk()){
+   L.crossing=false;L.crossings++;
+   if(q.state==='crossOut')next('visitWalk',route.farPath);else next('homeWalk',route.nearPath);
+  }
+ }else if(q.state==='visitWalk'){if(walk())next('sitDown');}
+ else if(['sitDown','visit','standUp'].includes(q.state)){
+  if(p.gc)p.gc.visible=false;
+  const sitting=q.state!=='standUp',duration=.82,progress=q.state==='visit'?1:Math.min(1,(q.timer+=dt)/duration),e=progress*progress*(3-2*progress),f=q.state==='standUp'?1-e:e;
+  p.angle=Math.PI;face(p.g,p.angle,dt);p.pos=[route.bench[0],route.benchApproach[1]+(route.bench[1]-route.benchApproach[1])*f];p.g.position.set(p.pos[0],-.055,p.pos[1]);
+  const scale=p.g.userData.malha?.scale.y||1,hip=(.365+.055+.048)/scale;
+  animar(p.g,sitting?(q.visits%2?'relaxa':'leitura'):'parado',t,dt,{quadril:hip,guarda:false});
+  if(q.state==='sitDown'&&progress===1)next('visit');
+  else if(q.state==='visit'){q.timer+=dt;if(q.timer>=14+3*(q.visits%4))next('standUp');}
+  else if(q.state==='standUp'&&progress===1){q.visits++;next('approachBack',[...route.farPath.slice(0,-1).reverse(),route.farCurb]);}
+ }else if(q.state==='homeWalk'){if(walk())next('home');}
+}
 function shopActor(R,shop,gente,id,l,lane=0){
  const route=shopRoute(l,shop,lane),origin=route.origin,p=actor(gente(id,origin[0],origin[1],{}),origin);
  const prop=streetProp(R,shop.type==='ice');p.g.userData.ossos[6].add(prop);prop.position.set(0,-.19,.03);prop.visible=false;
@@ -69,14 +101,14 @@ export function createStreetLife(R,cen,st,gente){
  const lamps=[signal(R,root,l.cross-1.55,l.z-.21,-Math.PI/2),signal(R,root,l.cross+1.55,l.far+.28,Math.PI/2)];
  const indicator=sign('PEDESTRES','#424d55',.66,.22);indicator.position.set(l.cross-1.55,1.38,l.z-.21);indicator.rotation.y=Math.PI/2;root.add(indicator);
  const pedestrianLight=new THREE.Mesh(new THREE.BoxGeometry(.14,.14,.14),new THREE.MeshBasicMaterial({color:0xdd4947,toneMapped:false}));pedestrianLight.material.userData.solto=1;pedestrianLight.position.set(l.cross-1.55,1.54,l.z-.21);root.add(pedestrianLight);
- const cross=actor(gente(20,l.cross,l.z-.23,{}),[l.cross,l.z-.23]);cross.angle=0;
+ const journeyRoute=pedestrianJourney(l),cross=actor(gente(20,...journeyRoute.near,{visitProps:true}),journeyRoute.near);cross.angle=Math.PI/2;const journey={state:'home',timer:0,way:0,path:[],visits:0};
  const busK=new Lote(),busG=new THREE.Group();streetBus(busK,{dynamic:true});busK.malhas(R,busG,0,2);const wheels=vehicleWheels(R,busG,'bus');root.add(busG);
  const busSign=sign('ÔNIBUS 01','#29475a',.68,.14);busSign.position.set(-.45,1.11,-.48);busSign.rotation.y=Math.PI;busG.add(busSign);const bs2=sign('ÔNIBUS 01','#29475a',.68,.14);bs2.position.set(-.45,1.11,.48);busG.add(bs2);
  const doors=busDoors(R,busG);
  busG.scale.setScalar(TRAFFIC_SCALE);wheels.radius*=TRAFFIC_SCALE;const x=l.busX-14,bus={g:busG,x,dir:1,half:1.79*TRAFFIC_SCALE,vel:4.4,v:3,stop:l.busX,phase:'approach',dwell:0,doors,wheels};busG.position.set(x,-.065,l.busZ);
  const transit=createBusTransit(gente,bus,root,l);
  const lane=bikeLane(l),bike=bikeModel(R,gente(28,lane.x0,lane.z,{}),lane);root.add(bike.g);
- return {l,root,people,shoppers,openSigns,shopDoors,bike,shopOwner:new Map(),entries:0,exits:0,queueVisits:0,purchaseByShop:[0,0],chats,walker,dog,leash,lamps,indicator,pedestrianLight,cross,crossing:false,crossDir:1,bus,transit,dogDir:1,dogWait:0,clock:0,chatCycle:0,boarded:0,crossings:0,purchases:0};
+ return {l,root,people,shoppers,openSigns,shopDoors,bike,shopOwner:new Map(),entries:0,exits:0,queueVisits:0,purchaseByShop:[0,0],chats,walker,dog,leash,lamps,indicator,pedestrianLight,cross,journey,crossing:false,bus,transit,dogDir:1,dogWait:0,clock:0,chatCycle:0,boarded:0,crossings:0,purchases:0};
 }
 
 export function tickStreetLife(life,cars,dt,t,weather,daylight,sombra,quality=1,deliveryActive=false,reduce=false){
@@ -112,9 +144,7 @@ for(const v of L.openSigns){v.opened.visible=open;v.closed.visible=!open;}
  }
  tickBusTransit(L.transit,dt,t,deliveryActive,reduce);setBusDoor(bus.doors,L.transit.door);L.boarded=L.transit.boarded;
  for(const c of cars)tickVehicleCrew(c.crew,t,dt,reduce);
- if(!L.crossing&&!deliveryActive&&day&&light.walk&&clearCrosswalk(traffic,l))L.crossing=true;
- if(L.crossing){const target=[l.cross,L.crossDir>0?l.far+.22:l.z-.23];if(act(L.cross,target,'parado',t,dt,1.28)){L.crossDir*=-1;L.crossing=false;L.crossings++;}}
- else {L.cross.angle=L.crossDir>0?0:Math.PI;act(L.cross,null,'parado',t,dt);}
+ advanceJourney(L,light,traffic,t,dt,deliveryActive,day&&wet<.7);
  // Visitors use the continuous pedestrian corridor and one checkout per shop.
  const walkRoute=(s,points,speed=1.22)=>{
    if(s.way>=points.length)return true;
@@ -166,9 +196,12 @@ for(const v of L.openSigns){v.opened.visible=open;v.closed.visible=!open;}
  for(const p of L.transit.passengers)if(p.state==='waiting'||p.state==='departed')sombra(p.g.position,.24,-.04);
 }
 
-export const snapshotStreetTraffic=(life,cars)=>({transit:snapshotBusTransit(life.transit),cars:cars.map(c=>({x:c.g.position.x,v:c.v,angle:c.wheels?.angle||0,dir:c.dir}))});
+export const snapshotStreetTraffic=(life,cars)=>({transit:snapshotBusTransit(life.transit),pedestrian:{layout:[life.l.cross,life.l.z,life.l.far,life.l.district.x1],journey:structuredClone(life.journey),pos:[...life.cross.pos],angle:life.cross.angle,crossing:life.crossing,crossings:life.crossings,clock:life.clock},cars:cars.map(c=>({x:c.g.position.x,v:c.v,angle:c.wheels?.angle||0,dir:c.dir}))});
 export function restoreStreetTraffic(life,cars,s){
  if(!s)return;
+ const q=s.pedestrian;if(q&&q.layout.every((x,i)=>x===[life.l.cross,life.l.z,life.l.far,life.l.district.x1][i])){
+  life.journey=structuredClone(q.journey);life.cross.pos=[...q.pos];life.cross.angle=q.angle;life.cross.g.position.set(q.pos[0],-.055,q.pos[1]);life.cross.g.rotation.y=q.angle;life.crossing=q.crossing;life.crossings=q.crossings;life.clock=q.clock;
+ }
  restoreBusTransit(life.transit,s.transit);setBusDoor(life.bus.doors,life.transit.door);life.boarded=life.transit.boarded;
  const dx=life.l.stop-s.transit.stop,lim=life.l.lim,placed=[life.bus];
  for(let i=0;i<cars.length;i++){

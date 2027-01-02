@@ -10,6 +10,12 @@ export const VEHICLE_AXLES={
  bus:{r:.197,center:.168,z:.43,ax:[-1.05,1.08],y:0,depth:.125},
  truck:{r:.19,center:.115,z:.40,ax:[-1.30,-.85,1.05],y:0,depth:.115}
 };
+export const CABIN_LAYOUT={
+ car:{floor:.344,offset:-.09,seats:[.08,-.32],height:.432,seatZ:.20,opening:[-.70,.50],steering:[.20,.61,-.20,.072],belt:.423},
+ van:{floor:.383,offset:-.09,seats:[.08,-.32],height:.471,seatZ:.20,opening:[-.79,.50],steering:[.205,.67,-.20,.073],belt:.462},
+ bus:{floor:.725,offset:0,height:.83,steering:[1.25,.996,.24,.075],opening:[-1.59,1.64],belt:.72},
+ truck:{floor:.4175,offset:0,seats:[1.02],height:.525,seatZ:.20,opening:[.59,1.35],steering:[1.153,.751,-.20,.084],belt:.51}
+};
 const glass={c:0x8fb4c9,r:.10,m:.12,q:'vd'},rubber={...P.borracha,l:'rubberTread'},chrome={...P.aco,l:'brushedTrim'},interior={c:0x54636d,r:.82,l:'furnitureUpholstery'},black=P.grafite;
 const paint=c=>({c,r:.28,m:.37,l:'vehiclePaint'}),v=p=>new THREE.Vector3(...p),mix=(a,b,t)=>a+(b-a)*t,inter=(a,b,t)=>a.map((p,i)=>mix(p,b[i],t)),samples=(a,b,n)=>Array.from({length:n+1},(_,i)=>mix(a,b,i/n));
 export function surface(k,rows,m,expected){
@@ -26,15 +32,21 @@ export function surface(k,rows,m,expected){
 }
 const patch=(k,a,b,m,aim,n=3)=>surface(k,samples(0,1,n).map(t=>a.map((p,i)=>inter(p,b[i],t))),m,aim);
 function profile(knots,x,col){let i=0;while(i<knots.length-2&&x>knots[i+1][0])i++;const a=knots[i],b=knots[i+1],t=Math.max(0,Math.min(1,(x-a[0])/(b[0]-a[0])));return mix(a[col],b[col],t*t*(3-2*t));}
-function lowerShell(k,knots,m,axle,{door=null,base=.17}={}){
- const ar=axle.r+.018,lo=knots[0][0],hi=knots.at(-1)[0],xs=[...new Set([...samples(lo,hi,32),...knots.map(a=>a[0]),...axle.ax.flatMap(x=>samples(x-ar,x+ar,14)),...(door||[])].map(x=>+Math.max(lo,Math.min(hi,x)).toFixed(5)))].sort((a,b)=>a-b);
+function lowerShell(k,knots,m,axle,{door=null,opening=null,base=.17}={}){
+ const ar=axle.r+.018,lo=knots[0][0],hi=knots.at(-1)[0],xs=[...new Set([...samples(lo,hi,32),...knots.map(a=>a[0]),...axle.ax.flatMap(x=>samples(x-ar,x+ar,14)),...(door||[]),...(opening||[])].map(x=>+Math.max(lo,Math.min(hi,x)).toFixed(5)))].sort((a,b)=>a-b);
  const width=x=>profile(knots,x,1),top=x=>profile(knots,x,2),bottom=x=>Math.min(top(x)-.025,base+Math.max(0,...axle.ax.map(a=>Math.abs(x-a)<ar?Math.sqrt(Math.max(0,ar*ar-(x-a)**2)):0)));
  const rows=(s,xx)=>xx.map(x=>[[x,bottom(x),s*(width(x)-.029)],[x,mix(bottom(x),top(x),.23),s*width(x)],[x,mix(bottom(x),top(x),.76),s*width(x)],[x,top(x),s*(width(x)-.032)]]);
  for(const s of [-1,1]){
   const chunks=s<0&&door?[xs.filter(x=>x<=door[0]),xs.filter(x=>x>=door[1])]:[xs];
   for(const xx of chunks)if(xx.length>1){surface(k,rows(s,xx),m,[0,0,s]);surface(k,xx.map(x=>[[x,bottom(x),s*(width(x)-.029)],[x,bottom(x)-.006,s*(width(x)-.090)]]),black,[0,-1,0]);}
  }
- const deck=(xx,from=-1)=>{if(xx.length>1)surface(k,xx.map(x=>samples(from,1,6).map(t=>[x,top(x)+.013*(1-t*t),(width(x)-.032)*t])),m,[0,1,0]);};if(door){deck(xs.filter(x=>x<=door[0]));deck(xs.filter(x=>x>=door[1]));deck(xs.filter(x=>x>=door[0]&&x<=door[1]),-.12);}else deck(xs);
+ const deck=(xx,from=-1,to=1)=>{if(xx.length>1)surface(k,xx.map(x=>samples(from,to,6).map(t=>[x,top(x)+.013*(1-t*t),(width(x)-.032)*t])),m,[0,1,0]);};
+ if(opening){
+  deck(xs.filter(x=>x<=opening[0]));deck(xs.filter(x=>x>=opening[1]));
+  const inside=xs.filter(x=>x>=opening[0]&&x<=opening[1]);
+  for(const xx of door?[inside.filter(x=>x<=door[0]),inside.filter(x=>x>=door[1])]:[inside])if(xx.length>1)deck(xx,-1,-.94);
+  deck(inside,.94,1);
+ }else if(door){deck(xs.filter(x=>x<=door[0]));deck(xs.filter(x=>x>=door[1]));deck(xs.filter(x=>x>=door[0]&&x<=door[1]),-.12);}else deck(xs);
  for(const [x,s] of [[lo,-1],[hi,1]]){const low=samples(-1,1,6).map(t=>[x,bottom(x),t*(width(x)-.029)]),high=samples(-1,1,6).map(t=>[x,top(x)+.013*(1-t*t),t*(width(x)-.032)]);patch(k,low,high,m,[s,0,0],2);}
  k.caixa(hi-lo-.12,.055,.50,black,(lo+hi)/2,base-.055,0,{b:.009});
 }
@@ -58,7 +70,72 @@ function cabin(k,spec,m,{door=null}={}){
   patch(k,lo,hi,glass,[s,.25,0],4);k.tubo([lo[0],lo[4],lo[8]],.011,black,{n:4,seg:5});k.tubo([hi[0],hi[4],hi[8]],.013,m,{n:4,seg:5});
  }
 }
-function chairAt(k,x,y,z,w=.19,h=.14,d=.18){k.caixa(d,.05,w,interior,x,y,z,{b:.015});k.caixa(.045,h,w,interior,x-d/2+.006,y+.035,z,{rz:.12,b:.013});}
+export function vehicleSeat(k,x,y,z,w=.215,h=.20,d=.224,floor=y-.10,bus=false){
+ const fabric={c:bus?0x526d83:0x414a53,r:.86,l:'furnitureUpholstery'},trim={c:0x2d353c,r:.72,l:'npcLeather'},seam={c:0x78818a,r:.85,l:'npcNylon'},frame={c:0x242b32,r:.53,m:.45,l:'brushedTrim'};
+ const nx=bus?4:6,nz=bus?4:6,rows=samples(-1,1,nx).map(t=>samples(-1,1,nz).map(v=>[x+t*d*.50,y+.043+.009*t+.016*Math.pow(Math.abs(v),3),z+v*w*.50*(.92+.08*Math.cos(t*Math.PI/2))]));
+ const bottom=rows.map(r=>r.map(([x,y,z])=>[x,y-.050,z]));
+ surface(k,rows,fabric,[0,1,0]);surface(k,bottom,trim,[0,-1,0]);
+ for(const side of [0,nz])patch(k,rows.map(r=>r[side]),bottom.map(r=>r[side]),trim,[0,0,side?1:-1],1);
+ for(const side of [0,nx])patch(k,rows[side],bottom[side],trim,[side?1:-1,0,0],1);
+ for(const v of [-1,1]){
+  if(bus)k.caixa(d*.50,Math.max(.016,y-floor-.009),.029,frame,x,floor+.004,z+v*w*.32,{b:.003});
+  else{
+   k.caixa(d*.83,.015,.025,frame,x,floor+.004,z+v*w*.32,{b:.003});
+   k.caixa(.035,Math.max(.016,y-floor-.009),.032,frame,x-d*.24,floor+.015,z+v*w*.32,{b:.004});
+   k.caixa(.035,Math.max(.016,y-floor-.009),.032,frame,x+d*.28,floor+.015,z+v*w*.32,{b:.004});
+   k.tubo(rows.map(r=>r[v<0?1:nz-1].map((q,i)=>i===1?q+.002:q)),.0018,seam,{n:6,seg:3,tensao:0});
+  }
+ }
+ const backX=x-d*.43,lean=.029;
+ k.loft([[0,.026,w*.42],[.018,.029,w*.46], [.07,.034,w*.48,-.006,0],[h*.58,.036,w*.47,-.013,0],[h*.85,.028,w*.39,-lean*.88,0],[h,.021,w*.31,-lean,0]],fabric,backX,y+.032,z,bus?8:10);
+ for(const v of [-1,1]){
+  k.cil(.0045,.0045,.033,chrome,backX-lean,y+.032+h,z+v*.030,bus?6:8,{b:0});
+  if(!bus)k.tubo([[backX+.024,y+.062,z+v*w*.23],[backX+.020,y+.032+h*.55,z+v*w*.28],[backX-lean+.014,y+.032+h*.86,z+v*w*.20]],.0017,seam,{n:5,seg:4,tensao:.1});
+ }
+ k.caixa(.044,.052,w*.58,trim,backX-lean,y+h+.054,z,{b:.022});
+}
+function cabinFloor(k,spec,kind){
+ const c=CABIN_LAYOUT[kind],a=c.opening[0],b=c.opening[1],w=.72,carpet={c:0x343c43,r:.96,l:'npcNylon'},lining={c:0x39434b,r:.76,l:'npcLeather'},trim={c:0x212b33,r:.70,l:'npcPlastic'},metal={...P.aco,l:'brushedTrim'};
+ k.caixa(b-a,.027,w,carpet,(a+b)/2,c.floor-.027,0,{b:.005});
+ for(const side of [-1,1]){
+  const z=side*.373,h=Math.max(.042,spec.yBottom-c.floor);
+  k.caixa(b-a-.018,h,.039,lining,(a+b)/2,c.floor,z,{b:.012});
+  k.caixa(b-a-.045,.025,.026,trim,(a+b)/2,spec.yBottom-.025,side*.353,{b:.006});
+  const xs=c.seats||[];
+  for(const x of xs){
+   const mx=x+.114;if(mx+.07>b)continue;
+   k.caixa(.116,.004,.151,{c:0x222a2e,r:.96,l:'rubberTread'},mx,c.floor-.002,side*c.seatZ,{b:.002});
+   for(let j=0;j<5;j++)k.caixa(.092,.002,.003,trim,mx,c.floor+.002,side*c.seatZ-.048+j*.024,{b:0});
+   k.caixa(.115,.032,.035,trim,x+.015,spec.yBottom-.055,side*.341,{b:.009});
+   k.caixa(.061,.012,.019,metal,x+.065,spec.yBottom-.037,side*.343,{b:.004});
+   k.caixa(.076,.040,.009,{c:0x20282e,r:.95,l:'npcNylon'},x+.035,c.floor+.015,side*.350,{b:.009});
+  }
+ }
+ const firewall=(x,h)=>k.caixa(.035,h,w,trim,x,c.floor,0,{b:.005});
+ firewall(a+.019,Math.max(.06,spec.yBottom-c.floor));firewall(b-.018,Math.max(.06,spec.yBottom+.035-c.floor));
+ if(kind!=='truck'){
+  k.caixa(.40,.058,.078,trim,.005,c.floor,0,{b:.015});
+  k.caixa(.095,.018,.066,lining,.016,c.floor+.058,0,{b:.006});
+  k.cil(.009,.015,.052,metal,.07,c.floor+.056,0,8,{b:.002});k.esf(.017,trim,.07,c.floor+.11,0,{seg:8,sy:.78});
+  k.cil(.019,.019,.005,trim,-.064,c.floor+.058,0,10,{b:0});
+ }
+}
+function cockpit(k,spec,kind){
+ const c=CABIN_LAYOUT[kind],[x,y,z,r]=c.steering,front=spec.bottomFront-.14,base=spec.yBottom+.010,trim={c:0x242a32,r:.72,l:'npcPlastic'},lining={c:0x3d4853,r:.8,l:'npcLeather'},display={c:0x79c4d5,e:.6,r:.45};
+ const dashboard=front+.015;
+ k.caixa(.16,.068,.69,lining,dashboard,base,0,{b:.019});
+ k.caixa(.12,.035,.62,trim,dashboard-.012,base-.028,0,{b:.009});
+ k.caixa(.016,.043,.17,trim,dashboard-.089,base+.018,z,{b:.010});
+ for(const d of [-.044,.044]){k.cil(.025,.025,.009,display,dashboard-.098,base+.028,z+d,12,{rx:0,rz:Math.PI/2,b:.002});k.toro(.026,.002,chrome,dashboard-.100,base+.034,z+d,{ry:Math.PI/2,s1:5,s2:12});}
+ k.caixa(.013,.043,.085,{c:0x172b36,r:.35,e:.4},dashboard-.087,base+.012,0,{b:.005});
+ for(const side of [-1,1])for(let j=0;j<3;j++)k.caixa(.012,.004,.068,trim,dashboard-.089,base+.075+j*.006,side*.24,{b:0});
+ k.tubo([[dashboard-.02,base+.032,z],[x,y,z]],.012,trim,{n:3,seg:8,tensao:0});
+ k.toro(r,kind==='truck'?.00155:.00135,trim,x,y,z,{ry:Math.PI/2,s1:6,s2:20});
+ k.cil(.018,.018,.018,trim,x-.009,y,z,12,{rz:Math.PI/2,b:.004});
+ for(const angle of [0,Math.PI*.70,Math.PI*1.30])k.tubo([[x,y,z],[x,y+Math.cos(angle)*r*.94,z+Math.sin(angle)*r*.94]],.004,chrome,{n:2,seg:6,tensao:0});
+ for(const s of [-1,1])k.caixa(.035,.004,.025,{...P.borracha,l:'rubberTread'},x+.065,c.floor+.020,z+s*.031,{b:.002,rz:-.32});
+}
+
 function wheelAtOrigin(k,a,s){
  const h=a.depth,r=a.r;
  k.cil(r*.975,r*.975,h,rubber,0,-h/2,0,18,{rx:Math.PI/2,b:.012});
@@ -72,14 +149,22 @@ export function vehicleWheels(R,root,id){const a=VEHICLE_AXLES[id],groups=[];for
 export function rotateVehicleWheels(w,distance){if(!w||!Number.isFinite(distance)||distance===0)return;w.angle=(w.angle-distance/w.radius)%(Math.PI*2);for(const g of w.groups)g.rotation.z=w.angle;}
 export function carModel(k,color,van=false,{dynamic=false}={}){
  const id=van?'van':'car',m=paint(color),a=VEHICLE_AXLES[id],knots=van?[[-.968,.36,.405],[-.78,.425,.455],[-.40,.442,.465],[.30,.442,.463],[.69,.43,.415],[.92,.365,.345],[.970,.315,.324]]:[[-.968,.34,.355],[-.78,.42,.405],[-.38,.442,.418],[.30,.442,.423],[.68,.43,.386],[.90,.37,.338],[.970,.31,.32]];
- lowerShell(k,knots,m,a,{base:.165});
- const spec=van?{rear:-.78,front:.18,bottomRear:-.86,bottomFront:.53,yBottom:.462,yTop:1.04,zBottom:.40,zTop:.354,pillar:.019}:{rear:-.61,front:.27,bottomRear:-.72,bottomFront:.53,yBottom:.423,yTop:.842,zBottom:.40,zTop:.327,pillar:.015};
- for(const x of [.08,-.32])for(const z of [-.20,.20])chairAt(k,x,spec.yBottom+.009,z,.23,van?.25:.23,.21);
- k.caixa(.17,.067,.68,black,.40,spec.yBottom+.003,0,{b:.014});const steeringX=van?.189:.139,steeringY=van?.670:.576;k.tubo([[.40,spec.yBottom+.035,-.20],[steeringX,steeringY,-.20]],.012,black,{n:3,seg:6,tensao:0});k.toro(van?.073:.049,van?.00135:.00085,black,steeringX,steeringY,-.20,{ry:Math.PI/2,s1:5,s2:14});cabin(k,spec,m);
+ lowerShell(k,knots,m,a,{base:.165,opening:CABIN_LAYOUT[id].opening});
+ const spec=van?{rear:-.78,front:.18,bottomRear:-.86,bottomFront:.53,yBottom:.462,yTop:1.04,zBottom:.40,zTop:.354,pillar:.019}:{rear:-.61,front:.27,bottomRear:-.72,bottomFront:.53,yBottom:.423,yTop:.864,zBottom:.40,zTop:.327,pillar:.015};
+ const cfg=CABIN_LAYOUT[id];cabinFloor(k,spec,id);
+ for(const x of cfg.seats)for(const z of [-cfg.seatZ,cfg.seatZ])vehicleSeat(k,x,cfg.height,z,.218,van?.223:.193,.224,cfg.floor,false);
+ cockpit(k,spec,id);cabin(k,spec,m);
  for(const s of [-1,1]){
   k.caixa(.105,.050,.07,m,.395,.495,s*.447,{b:.014});k.caixa(.011,.035,.055,glass,.347,.50,s*.446,{b:.003});
   for(const x of [-.34,.19])k.caixa(.10,.023,.018,chrome,x,spec.yBottom-.047,s*.437,{b:.004});
-  k.tubo([[-.04,spec.yBottom-.021,s*.44],[-.045,.215,s*.44]],.0035,black,{seg:4,n:2,tensao:0});
+  const shellPoint=(x,t)=>{
+   const w=profile(knots,x,1),top=profile(knots,x,2),ar=a.r+.018,low=Math.min(top-.025,.165+Math.max(0,...a.ax.map(v=>Math.abs(x-v)<ar?Math.sqrt(ar*ar-(x-v)**2):0)));
+   const rr=[[0,w-.029],[.23,w],[.76,w],[1,w-.032]];let j=0;while(j<2&&t>rr[j+1][0])j++;
+   return [x,mix(low,top,t),s*(mix(rr[j][1],rr[j+1][1],(t-rr[j][0])/(rr[j+1][0]-rr[j][0]))+.0018)];
+  };
+  for(const x of [-.57,-.065,.43])k.tubo(samples(.12,.94,4).map(t=>shellPoint(x,t)),.0016,black,{n:4,seg:3,tensao:0});
+  k.tubo(samples(-.57,.43,10).map(x=>shellPoint(x,.12)),.0015,black,{n:10,seg:3,tensao:0});
+
   k.caixa(.020,.067,.153,black,.974,.274,s*.224,{b:.010});k.caixa(.011,.042,.132,luz(0xfff0d4,2.8),.986,.286,s*.224,{b:.007});
   k.caixa(.019,.060,.15,black,-.973,.279,s*.223,{b:.009});k.caixa(.010,.042,.128,luz(0xe64735,2.2),-.985,.290,s*.223,{b:.006});
   if(van)k.caixa(.025,.25,.016,m,-.48,.566,s*.366,{b:.003});
@@ -90,12 +175,13 @@ export function carModel(k,color,van=false,{dynamic=false}={}){
 }
 export function busModel(k,{dynamic=false}={}){
  const m=paint(0x3484a3),a=VEHICLE_AXLES.bus,knots=[[-1.78,.35,.66],[-1.66,.43,.70],[-1.32,.46,.72],[1.22,.46,.72],[1.63,.43,.70],[1.784,.35,.65]];
- lowerShell(k,knots,m,a,{door:[.34,.92],base:.197});
+ lowerShell(k,knots,m,a,{door:[.34,.92],opening:CABIN_LAYOUT.bus.opening,base:.197});
  const spec={rear:-1.56,front:1.55,bottomRear:-1.70,bottomFront:1.71,yBottom:.72,yTop:1.60,zBottom:.422,zTop:.408,pillar:.019,sideFlat:true,intervals:[[0,.18],[.205,.36],[.385,.545],[.57,.62],[.63,.79],[.81,1]]};
  k.caixa(1.98,.043,.74,black,-.65,.689,0,{b:.005});k.caixa(.72,.043,.74,black,1.28,.689,0,{b:.005});k.caixa(.58,.043,.33,black,.63,.689,.203,{b:.005});
  k.caixa(.18,.07,.68,m,-1.62,.655,0,{b:.012});k.caixa(.18,.07,.68,m,1.64,.655,0,{b:.012});k.caixa(.54,.055,.36,black,.63,.235,-.24,{b:.005});k.caixa(.54,.055,.22,chrome,.63,.43,-.28,{b:.006});k.caixa(.54,.052,.18,black,.63,.595,-.17,{b:.005});
- for(const x of [-1.28,-.85,-.42,-.01])for(const z of [-.265,.265])chairAt(k,x,.72,z,.225,.26,.26);
- chairAt(k,1.12,.72,.24,.23,.28,.24);k.caixa(.16,.09,.62,black,1.45,.72,0,{b:.013});k.tubo([[1.45,.80,.24],[1.23,.919,.24]],.017,black,{n:3,seg:6,tensao:0});k.toro(.075,.00135,black,1.23,.919,.24,{ry:Math.PI/2,s1:5,s2:16});cabin(k,spec,P.branco,{door:[.34,.92]});
+ for(const x of [-1.28,-.85,-.42,-.01])for(const z of [-.265,.265])vehicleSeat(k,x,CABIN_LAYOUT.bus.height,z,.202,.218,.223,.732,true);
+ vehicleSeat(k,1.12,CABIN_LAYOUT.bus.height,.24,.218,.225,.237,.732,true);
+ k.caixa(.16,.09,.62,black,1.45,.86,0,{b:.014});const [sx,sy,sz,sr]=CABIN_LAYOUT.bus.steering;k.tubo([[1.45,.92,sz],[sx,sy,sz]],.017,black,{n:3,seg:8,tensao:0});k.toro(sr,.00135,black,sx,sy,sz,{ry:Math.PI/2,s1:6,s2:18});cabin(k,spec,P.branco,{door:[.34,.92]});
  for(const s of [-1,1]){
   for(const x of [-1.38,-.81,-.25])k.caixa(.50,.05,.017,m,x,.735,s*.423,{b:.004});
   k.caixa(.04,.065,.080,black,1.43,.97,s*.50,{b:.009});k.tubo([[1.42,.92,s*.42],[1.46,.95,s*.52]],.013,chrome,{seg:5,n:3});
@@ -108,11 +194,11 @@ export function busModel(k,{dynamic=false}={}){
 }
 export function truckModel(k,color,{dynamic=false}={}){
  const m=paint(0xe7e9e7),cargo={c:color,r:.65,m:.25,l:'vehicleCargo'},a=VEHICLE_AXLES.truck;
- lowerShell(k,[[.55,.34,.42],[.70,.43,.49],[1.15,.43,.53],[1.40,.36,.48]],m,{...a,ax:[1.05]},{base:.19});
+ lowerShell(k,[[.55,.34,.42],[.70,.43,.49],[1.15,.43,.53],[1.40,.36,.48]],m,{...a,ax:[1.05]},{base:.19,opening:CABIN_LAYOUT.truck.opening});
  k.caixa(2.97,.10,.64,black,-.17,.13,0,{b:.013});
  for(const x of [-1.30,-.85])for(const s of [-1,1]){const r=.216,row=samples(0,Math.PI,14).map(t=>[x+Math.cos(t)*r,.19+Math.sin(t)*r,s*.449]);patch(k,row,row.map(([x,y,z])=>[x,y+.026,z-s*.06]),black,[0,1,s*.3],2);}
  const spec={rear:.67,front:1.19,bottomRear:.58,bottomFront:1.35,yBottom:.51,yTop:1.35,zBottom:.408,zTop:.36,pillar:.020};
- k.caixa(.76,.065,.79,m,.97,.455,0,{b:.015});for(const z of [-.20,.20])chairAt(k,1.02,.525,z,.245,.28,.22);k.caixa(.13,.085,.68,black,1.24,.53,0,{b:.015});k.tubo([[1.24,.60,-.20],[1.153,.751,-.20]],.014,black,{n:3,seg:6,tensao:0});k.toro(.084,.00155,black,1.153,.751,-.20,{ry:Math.PI/2,s1:5,s2:14});cabin(k,spec,m);
+ cabinFloor(k,spec,'truck');for(const z of [-.20,.20])vehicleSeat(k,1.02,.525,z,.222,.245,.240,CABIN_LAYOUT.truck.floor,false);cockpit(k,spec,'truck');cabin(k,spec,m);
  const w=2.28,x=-.55,e=.92,h=1.115,y=.305;
  k.caixa(w,.045,e,black,x,y,0,{b:.006});k.caixa(w,.065,e,cargo,x,y+h-.065,0,{b:.011});k.caixa(.045,h-.11,e,cargo,x+w/2-.0225,y+.045,0,{b:.006});
  for(const s of [-1,1]){

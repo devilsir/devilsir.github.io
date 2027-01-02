@@ -126,7 +126,7 @@ export function animar(g, estado, t, dt, v = {}) {
     poe(a,.63,0,-.035,0,.035,driver?turn:olha*.20,
       driver?-1.23:-.34,.09,driver?-.45:-1.15,
       driver?-1.23:-.34,-.09,driver?-.45:-1.15,
-      -1.55,3.02,-1.55,3.02,0,0,driver?.08:.25,driver?-.08:-.25);
+      -1.55,1.52,-1.55,1.52,0,0,driver?.08:.25,driver?-.08:-.25);
   } else if(estado==='pedala'){
     const q=v.pedal||0, leg=phase=>{const dy=.69-(.33+.14*Math.cos(phase)+.065),dz=.08+.14*Math.sin(phase),l1=.31,l2=.30,dist=Math.min(l1+l2-.005,Math.hypot(dy,dz)),clamp=n=>Math.max(-1,Math.min(1,n));return [Math.atan2(-dz,dy)-Math.acos(clamp((l1*l1+dist*dist-l2*l2)/(2*l1*dist))),Math.PI-Math.acos(clamp((l1*l1+l2*l2-dist*dist)/(2*l1*l2)))];},left=leg(q),right=leg(q+Math.PI);
     poe(a,.70,0,.39,0,-.10,0,-.76,.1,-.42,-.76,-.1,-.42,left[0],left[1],right[0],right[1],0,0,.07,-.07);
