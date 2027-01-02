@@ -450,3 +450,8 @@ A copa e os sofás existentes, inclusive sofás no pátio, podem ser usados. For
 - `src/render/models3d.js`: painéis solares com travessas inferiores, pilares na altura da inclinação, conexões próximas às travessas e reforços diagonais; escada do reservatório fixada por suportes metálicos; removida a duplicação exata da borda de mesa.
 - `src/render/hair-details.js`: corte crop com ondas curtas direcionais, volume assimétrico e transição gradual.
 - `tests/continuous-refinement-r12.mjs`: quatro rotações, pontos de contato nos suportes e limites do cabelo.
+
+### Rodada contínua 13
+- `src/render/models3d.js`: poltronas de leitura com quatro pés de madeira cônicos e sapatas, sustentando as extremidades dianteiras e traseiras em vez de apenas dois pés centrais; caixa de fibra com prensa-cabos metálicos torneados, conectando o topo aos cabos existentes.
+- `src/render/hair-details.js`: cabelo longo liso com mechas contínuas de relevo direcional, caimento assimétrico e pontas irregulares, mantendo UVs contínuos nas camadas e a resolução original.
+- `tests/continuous-refinement-r13.mjs`: raycast dos quatro pés e conexões dos cabos em todas as rotações, âncoras de assento e limites do cabelo.

@@ -70,8 +70,8 @@ function curtain(k,mat,s){
  // Front edges are tucked behind the pinna and glasses, leaving the face unobstructed.
  for(let inner=0;inner<2;inner++)for(let j=0;j<=rows;j++)for(let i=0;i<=n;i++){
   const t=j/rows,phi=1.29+i/n*(TAU-2*1.29),side=Math.abs(Math.sin(phi)),back=Math.max(0,-Math.cos(phi)),bottom=s.id==='bob'?s.curtain+.038*back-.018*side+.014*Math.sin(phi)+.006*Math.sin(phi*7):s.curtain+.026*side+.008*Math.sin(phi*5)+.008*Math.sin(phi*13+.3)+.004*Math.sin(phi*19),y=lerp(1.386,bottom,t),root=.127+Math.sin(Math.PI*t)*.010,amp=s.id==='bob'?.021:.013,rad=root+amp*Math.sin(Math.PI*t*.8)-(s.id==='bob'?.018*smooth((t-.58)/.42):0)+s.wave*1.1*Math.sin(phi*8+t*5)+.0018*Math.cos(phi*17+Math.sin(t*4))*smooth(t*3)-inner*.008;
-  const x=rad*Math.sin(phi),z=(rad+.006)*Math.cos(phi)-(.025+.017*t)*smooth(t*3)-.011*back*t;
-  verts.push(x,y,z);uv.push(phi*.14,t*Math.abs(1.386-bottom));
+  const flow=s.id==='long-straight'?smooth(t*2)*(.012*Math.sin(phi*3+.9)+.009*Math.sin(phi*6+t*3)):0,fall=s.id==='long-straight'?smooth(t*2)*(.008*Math.sin(phi*7+.8)+.012*side):0;const x=(rad+flow)*Math.sin(phi),z=(rad+.006+flow)*Math.cos(phi)-(.025+.017*t)*smooth(t*3)-.011*back*t;
+  verts.push(x,y+fall,z);uv.push(phi*.14+(s.id==='long-straight'?.006*Math.sin(phi*4+t*2)*smooth(t*2):0),t*Math.abs(1.386-bottom));
  }
  const layer=(rows+1)*stride;
  for(let j=0;j<rows;j++)for(let i=0;i<n;i++){const a=j*stride+i,b=a+layer;ix.push(a,a+1,a+stride,a+1,a+stride+1,a+stride,b,b+stride,b+1,b+1,b+stride,b+stride+1);}
