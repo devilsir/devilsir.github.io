@@ -131,6 +131,12 @@ export function animar(g, estado, t, dt, v = {}) {
       a[8]=-1.05;a[9]=-.38+y*.068;a[10]=-.20-x*.08;a[11]=-.94+click;a[19]=-.18+x*.14;
       a[5]=x*.10;a[4]=y*.06;
     }
+  } else if(estado==='passageiro'||estado==='motorista'){
+    const driver=estado==='motorista',turn=driver?Math.sin(f*.7)*.035:0;
+    poe(a,.63,0,-.035,0,.035,driver?turn:olha*.20,
+      driver?-1.23:-.34,.09,driver?-.45:-1.15,
+      driver?-1.23:-.34,-.09,driver?-.45:-1.15,
+      -1.55,3.02,-1.55,3.02,0,0,driver?.08:.25,driver?-.08:-.25);
   } else if(estado==='pedala'){
     const q=v.pedal||0, leg=phase=>{const dy=.69-(.33+.14*Math.cos(phase)+.065),dz=.08+.14*Math.sin(phase),l1=.31,l2=.30,dist=Math.min(l1+l2-.005,Math.hypot(dy,dz)),clamp=n=>Math.max(-1,Math.min(1,n));return [Math.atan2(-dz,dy)-Math.acos(clamp((l1*l1+dist*dist-l2*l2)/(2*l1*dist))),Math.PI-Math.acos(clamp((l1*l1+l2*l2-dist*dist)/(2*l1*l2)))];},left=leg(q),right=leg(q+Math.PI);
     poe(a,.70,0,.39,0,-.10,0,-.76,.1,-.42,-.76,-.1,-.42,left[0],left[1],right[0],right[1],0,0,.07,-.07);
@@ -165,7 +171,7 @@ export function animar(g, estado, t, dt, v = {}) {
     const blend=1-Math.exp(-dt*16);u.malha.morphTargetInfluences[0]+=(open-u.malha.morphTargetInfluences[0])*blend;
     const blink=v.reduce?0:blinkEnvelope(t*(.9+(u.h%5)*.07),u.h*1.37);
     u.malha.morphTargetInfluences[1]=blink;
-    const grip=v.guarda?.96:['bebe','leitura','pesquisa','telefone','compra','sorvete','pedala','rema'].includes(estado)?.72:estado==='digita'?.32:estado==='acena'?.05:estado==='andar'?.25:.15;
+    const grip=v.guarda?.96:['bebe','leitura','pesquisa','telefone','compra','sorvete','pedala','rema','motorista'].includes(estado)?.72:estado==='digita'?.32:estado==='acena'?.05:estado==='andar'?.25:.15;
     u.malha.morphTargetInfluences[2]+=(grip-u.malha.morphTargetInfluences[2])*blend;
   }
   if(u.props){u.props.book&&(u.props.book.visible=estado==='leitura');u.props.notes&&(u.props.notes.visible=estado==='pesquisa');u.props.cup&&(u.props.cup.visible=estado==='bebe');}

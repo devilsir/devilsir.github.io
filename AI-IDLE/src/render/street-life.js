@@ -6,6 +6,7 @@ import { streetShop,streetBus,streetDog,streetProp } from './street-models.js';
 import { animar } from './pessoas.js';
 import {vehicleWheels,rotateVehicleWheels,busDoors,setBusDoor} from './vehicle-models.js';
 import {bikeLane,bikeModel,tickBike} from './urban-activity.js';
+import {createBusTransit,tickBusTransit,tickVehicleCrew,snapshotBusTransit,restoreBusTransit} from './vehicle-passengers.js';
 
 function sign(text,color,w=2.3,h=.32){
  const c=document.createElement('canvas');c.width=512;c.height=96;
@@ -73,10 +74,9 @@ export function createStreetLife(R,cen,st,gente){
  const busSign=sign('ÔNIBUS 01','#29475a',.68,.14);busSign.position.set(-.45,1.11,-.48);busSign.rotation.y=Math.PI;busG.add(busSign);const bs2=sign('ÔNIBUS 01','#29475a',.68,.14);bs2.position.set(-.45,1.11,.48);busG.add(bs2);
  const doors=busDoors(R,busG);
  const x=l.busX-14,bus={g:busG,x,dir:1,half:1.79,vel:4.4,v:3,stop:l.busX,phase:'approach',dwell:0,doors,wheels};busG.position.set(x,-.065,l.busZ);
- const waiting=actor(gente(21,l.stop-.03,l.z-.24,{}),[l.stop-.03,l.z-.24]);waiting.angle=0;
- const alight=actor(gente(22,l.stop+.63,l.z-.25,{}),[l.stop+.63,l.z-.25]);alight.g.visible=false;
+ const transit=createBusTransit(gente,bus,root,l);
  const lane=bikeLane(l),bike=bikeModel(R,gente(28,lane.x0,lane.z,{}),lane);root.add(bike.g);
- return {l,root,people,shoppers,openSigns,shopDoors,bike,shopOwner:new Map(),entries:0,exits:0,queueVisits:0,purchaseByShop:[0,0],chats,walker,dog,leash,lamps,indicator,pedestrianLight,cross,crossing:false,crossDir:1,bus,waiting,alight,dogDir:1,dogWait:0,clock:0,chatCycle:0,boarded:0,crossings:0,purchases:0};
+ return {l,root,people,shoppers,openSigns,shopDoors,bike,shopOwner:new Map(),entries:0,exits:0,queueVisits:0,purchaseByShop:[0,0],chats,walker,dog,leash,lamps,indicator,pedestrianLight,cross,crossing:false,crossDir:1,bus,transit,dogDir:1,dogWait:0,clock:0,chatCycle:0,boarded:0,crossings:0,purchases:0};
 }
 
 export function tickStreetLife(life,cars,dt,t,weather,daylight,sombra,quality=1,deliveryActive=false,reduce=false){
@@ -85,7 +85,7 @@ export function tickStreetLife(life,cars,dt,t,weather,daylight,sombra,quality=1,
  L.clock+=dt;
  tickBike(L.bike,dt,t,weather,day,reduce);
  const umbrella=weather.chuva>.22&&(weather.vento||0)<.75;
- for(const p of [...L.chats,L.walker,L.cross,L.waiting,L.alight])if(p.gc)p.gc.visible=umbrella;
+ for(const p of [...L.chats,L.walker,L.cross])if(p.gc)p.gc.visible=umbrella;
  for(const s of L.shoppers)if(s.p.gc)s.p.gc.visible=umbrella&&!['enter','pay','leave'].includes(s.phase);
  for(const p of L.people)if(p.gc)p.gc.visible=false;
  for(const d of L.shopDoors){const current=L.shopOwner.get(d.shop.index),target=open&&current&&['enter','leave','pay'].includes(current.phase)?1:0;d.amount+=Math.sign(target-d.amount)*Math.min(Math.abs(target-d.amount),dt*4);for(const o of d.doors)o.g.position.x=.78+o.side*(.22+(o.side>0?.275:.40)*d.amount);}
@@ -105,20 +105,13 @@ for(const v of L.openSigns){v.opened.visible=open;v.closed.visible=!open;}
   if(wrapped){
    const neighbors=traffic.filter(o=>o!==c&&o.dir===c.dir&&Math.abs(o.x-c.x)<4);
    if(neighbors.length)c.x=Math.min(c.x*c.dir,...neighbors.map(o=>o.x*c.dir-(o.half||.98)-c.half-.5))*c.dir;
-   if(c===bus){bus.phase='approach';bus.stop=l.busX;bus.dwell=0;L.waiting.pos=[l.stop-.03,l.z-.24];L.waiting.g.visible=true;L.alight.g.visible=false;}
+   if(c===bus){bus.phase='approach';bus.stop=l.busX;bus.dwell=0;}
   }
-  if(c===bus&&bus.phase==='approach'&&Math.abs(bus.x-l.busX)<.055){bus.x=l.busX;bus.v=0;bus.phase='boarding';bus.dwell=0;L.alight.pos=[l.stop,l.busZ-.5];L.alight.g.visible=!deliveryActive;}
+  if(c===bus&&bus.phase==='approach'&&Math.abs(bus.x-l.busX)<.055){bus.x=l.busX;bus.v=0;bus.phase='boarding';bus.dwell=0;}
   rotateVehicleWheels(c.wheels,wrapped?Math.abs(c.v*dt):Math.abs(c.x-xBefore));c.g.position.x=c.x;if(c!==bus)c.g.position.y=Math.sin(t*11+c.vel)*.003;
  }
- const doorOpen=bus.phase==='boarding'?Math.min(1,bus.dwell*2.5,Math.max(0,(7-bus.dwell)*2.5)):0;
- setBusDoor(bus.doors,doorOpen);
- if(bus.phase==='boarding'&&!deliveryActive){
-  if(bus.dwell<.15&&!L.alight.g.visible)L.alight.g.visible=true;
-  if(bus.dwell<2.4)act(L.alight,[l.stop+.52,l.z-.28],'parado',t,dt,1.1);
-  else if(bus.dwell<5.2&&L.waiting.g.visible){if(act(L.waiting,[l.stop,l.busZ-.49],'parado',t,dt,1.05)){L.waiting.g.visible=false;L.boarded++;}}
-  else if(bus.dwell>=7){bus.phase='depart';bus.stop=null;bus.dwell=0;}
- }else if(bus.phase==='approach')act(L.waiting,null,'parado',t,dt);
- if(L.alight.g.visible&&bus.phase==='depart')if(act(L.alight,[l.stop+3,l.z-.27],'parado',t,dt,1.13))L.alight.g.visible=false;
+ tickBusTransit(L.transit,dt,t,deliveryActive,reduce);setBusDoor(bus.doors,L.transit.door);L.boarded=L.transit.boarded;
+ for(const c of cars)tickVehicleCrew(c.crew,t,dt,reduce);
  if(!L.crossing&&!deliveryActive&&day&&light.walk&&clearCrosswalk(traffic,l))L.crossing=true;
  if(L.crossing){const target=[l.cross,L.crossDir>0?l.far+.22:l.z-.23];if(act(L.cross,target,'parado',t,dt,1.28)){L.crossDir*=-1;L.crossing=false;L.crossings++;}}
  else {L.cross.angle=L.crossDir>0?0:Math.PI;act(L.cross,null,'parado',t,dt);}
@@ -169,5 +162,19 @@ for(const v of L.openSigns){v.opened.visible=open;v.closed.visible=!open;}
   L.walker.g.updateMatrixWorld(true);L.root.updateMatrixWorld(true);const from=L.root.worldToLocal(L.walker.g.userData.ossos[4].localToWorld(new THREE.Vector3(0,-.19,0)));
   const to=new THREE.Vector3(0,.33,.18).applyAxisAngle(new THREE.Vector3(0,1,0),L.dog.g.rotation.y).add(q),a=L.leash.geometry.attributes.position;a.setXYZ(0,from.x,from.y,from.z);a.setXYZ(1,to.x,to.y,to.z);a.needsUpdate=true;
  }
- for(const p of [...L.people,...L.shoppers.map(s=>s.p),...L.chats,L.walker,L.cross,L.waiting,L.alight])if(p.g.visible)sombra(p.g.position,.58,-.04);
+ for(const p of [...L.people,...L.shoppers.map(s=>s.p),...L.chats,L.walker,L.cross])if(p.g.visible)sombra(p.g.position,.58,-.04);
+ for(const p of L.transit.passengers)if(p.state==='waiting'||p.state==='departed')sombra(p.g.position,.24,-.04);
+}
+
+export const snapshotStreetTraffic=(life,cars)=>({transit:snapshotBusTransit(life.transit),cars:cars.map(c=>({x:c.g.position.x,v:c.v,angle:c.wheels?.angle||0,dir:c.dir}))});
+export function restoreStreetTraffic(life,cars,s){
+ if(!s)return;
+ restoreBusTransit(life.transit,s.transit);setBusDoor(life.bus.doors,life.transit.door);life.boarded=life.transit.boarded;
+ const dx=life.l.stop-s.transit.stop,lim=life.l.lim,placed=[life.bus];
+ for(let i=0;i<cars.length;i++){
+  const c=cars[i],old=s.cars[i],wrap=x=>x>=-lim&&x<=lim?x:((x+lim)%(2*lim)+2*lim)%(2*lim)-lim;
+  c.half=.98;c.x=wrap(old?.dir===c.dir?old.x+dx:c.g.position.x);
+  for(let j=0;j<12&&placed.some(o=>o.dir===c.dir&&Math.abs(o.x-c.x)<(o.half||.98)+c.half+.48);j++)c.x=wrap(c.x-c.dir*4.2);
+  c.v=old?.v??c.v;c.g.position.x=c.x;placed.push(c);if(c.wheels&&old){c.wheels.angle=old.angle;for(const g of c.wheels.groups)g.rotation.z=old.angle;}
+ }
 }
