@@ -7,7 +7,7 @@ import {buildHair} from './hair-details.js';
 import {createDrinkMug,drinkFrame,poseDrinking,restDrinkMug} from './drink-cycle.js';
 import {contactHand,gripWorld,GRIP} from './hand-contact.js';
 import {accessoriesFor,wristWatch,earrings,necklace,eyeFrames,capDetails,gripAmount} from './npc-accessories.js';
-import {faceSurface,headSurface,eyePatch,mouthPatch,handMesh,applyJointWeights,morphDeltas,morphNormals,blinkEnvelope} from './person-anatomy.js';
+import {faceProfile,headSurface,eyePatch,mouthPatch,earShape,noseDetails,beardPatch,ageDetails,handMesh,applyJointWeights,morphDeltas,morphNormals,blinkEnvelope} from './person-anatomy.js';
 
 const PELE = [0xf0c3a0, 0xd8a078, 0xb27850, 0x8a5638, 0x643c26, 0xe6b490], CABELO = [0x1a1412, 0x4a2e1e, 0x8a5828, 0xd0aa62, 0x8f9094, 0x2c1a36], CALCA = [0x2c3a58, 0x35363b, 0x5a4a38, 0x2c4648, 0x1f2028];
 // ossos: pai e posição de repouso (metros; pessoa com ~1,5 m, frente = +z)
@@ -61,34 +61,27 @@ function geometria(cor, look, papel, x) {
   }
   // cabeça
   osso(O.cabeca);
-  headSurface(k,pele);
-  k.esf(.017,{...pele,k:.98},0,1.312,.126,{sy:1.35,sz:1.05,seg:10});
-  k.esf(.010,{...pele,k:.94},0,1.300,.137,{sx:1.35,sy:.68,sz:.68,seg:8});
-  const blinkPatches=[];
+  const profile=faceProfile(look,v),faceParts=[headSurface(k,pele,profile),...noseDetails(k,pele,profile)];
   for(const sign of [-1,1]){
-    k.esf(.026,pele,sign*.117,1.318,-.004,{sx:.56,sy:1.12,sz:.72,seg:8,pil:5});
-    k.esf(.012,{...pele,k:.88},sign*.128,1.319,.003,{sx:.38,sy:1.12,sz:.66,seg:6,pil:4});
-    blinkPatches.push(...eyePatch(k,pele,cab,{c:[0x2a1a10,0x274a66,0x35502c][look[1]%3],r:.15},sign*.046));
+    faceParts.push(earShape(k,pele,sign,profile));
+    faceParts.push(...eyePatch(k,pele,cab,null,sign*.046,1.336,profile));
   }
-  const mouthPatches=mouthPatch(k,pele,look);
+  faceParts.push(...mouthPatch(k,pele,look,profile),...beardPatch(k,pele,cab,profile),...ageDetails(k,pele,profile));
+  const mouthPatches=faceParts.map(p=>p.open),blinkPatches=faceParts.map(p=>p.blink),expressionPatches=faceParts.map(p=>p.smile);
   if(acc.ear)details.push(earrings(k,acc.ear,acc.earSide,acc.gold));
   const estilo = x.capacete ? 0 : (look[1] * 2 + look[2] + look[0] + v) % 12 % (x.frio || v === 7 && !ROUPA[papel] ? 1 : 12);
   details.push(buildHair(k,cab,estilo,!!(x.capacete||x.frio||acc.cap&&!ROUPA[papel]),{...top,l:'npcCotton'}));
   if (x.frio && !x.capacete) { const go = { c: [0x2f4a6a, 0x8a2f2a, 0xe0d8c4, 0x3f5f4a][(v + 1) % 4], r: 1, l: 'npcKnit' }; k.esf(.153, go, 0, 1.352, -.012, { sx: .96, sy: 1.02, t1:.47,rx:0,seg:16 }); k.loft([[1.36,.15,.156,0,-.012],[1.407,.151,.157,0,-.012]], { ...go, k: .8 }, 0, 0, 0, 16, { tampa: false }); k.esf(.036, { c: 0xf0ece2, r: 1, l: 'npcKnit' }, 0, 1.52, -.05, { ruido: .15, seg: 8 }); }
   else if (acc.cap&&!ROUPA[papel]) details.push(capDetails(k,top));
-  if(look[0]%3===1&&[0,6,1,11].includes(estilo)){
-    if(v%3===2)for(const sign of [-1,1]){const points=[];for(let i=0;i<4;i++){const x=sign*(.007+i*.009),y=1.272-i*.0014;points.push([x,y,faceSurface(x,y)+.0015]);}k.tubo(points,.005,cab,{n:5,seg:6});}
-    else for(const sign of [-1,1])for(let i=0;i<5;i++){const x=sign*(.015+i*.011),y=1.224+i*.009;const z=faceSurface(x,y);if(Number.isFinite(z))k.esf(.011,cab,x,y,z-.002,{sx:1.2,sy:1.5,sz:.42,seg:7});}
-  }
   if(acc.glasses)details.push(eyeFrames(k,acc.frame,acc.gold));
   if(acc.necklace){osso(O.tronco);details.push(necklace(k,acc.gold));osso(O.cabeca);}
   if (tipo === 'fone') { k.toro(.148, .0085, {...P.preto,l:'npcPlastic'}, 0, 1.335, -.005, { arco: Math.PI, s1: 6, s2: 16 }); for (const s of [-1, 1]) k.cil(.036, .036, .03, {...P.escuro,l:'npcLeather'}, s * .138, 1.31, -.005, 12, { rz: Math.PI / 2 }); k.tubo([[.142, 1.3, .01], [.125, 1.25, .1], [.05, 1.245, .135]], .005, P.preto); }
   if (x.capacete) { const m = { c: 0xf2f2ee, r: .3,l:'npcPlastic' }; k.esf(.16, m, 0, 1.372, -.005, { t1: .5, sy: .92, sz: 1.06, seg: 18 }); k.cil(.172, .175, .013, m, 0,1.398,.012,20); k.caixa(.03, .02, .3, m, 0, 1.5, -.005, { b: .008 }); k.quad(.05, .03, top, 0, 1.43, .162, { rx: -.35 }); }
   if (x.cartaz) { osso(O.antD); k.caixa(.02, .95, .02, P.madeira, -.187, .1, .03, { b: .003 }); k.caixa(.56, .36, .016, { c: 0xf4eeda, r: .9 }, -.187, -.14, .045, { b: .004 }); for (let i = 0; i < 3; i++) for (const [z, ry] of [[.055, 0], [.035, Math.PI]]) k.quad(.4 - i * .06, .04, { c: [0xb3342b, 0x2b3350, 0x2b3350][i], r: .9 }, -.187, .14 - i * .1, z, { ry }); }
   const g=k.geometria('op');applyJointWeights(g);
-  g.morphAttributes.position=[morphDeltas(g.attributes.position.count,mouthPatches),morphDeltas(g.attributes.position.count,blinkPatches),morphDeltas(g.attributes.position.count,gripPatches)];
-  g.morphAttributes.normal=[morphNormals(g.attributes.position.count,mouthPatches),morphNormals(g.attributes.position.count,blinkPatches),morphNormals(g.attributes.position.count,gripPatches)];
-  g.morphTargetsRelative=true;g.userData.keep=1;g.userData.accessories=details;g.userData.glasses=k.geometria('vd');if(g.userData.glasses){g.userData.glasses.translate(0,-1.17,0);g.userData.glasses.userData.keep=1;}geos.set(ch,g);return g;
+  g.morphAttributes.position=[morphDeltas(g.attributes.position.count,mouthPatches),morphDeltas(g.attributes.position.count,blinkPatches),morphDeltas(g.attributes.position.count,gripPatches),morphDeltas(g.attributes.position.count,expressionPatches)];
+  g.morphAttributes.normal=[morphNormals(g.attributes.position.count,mouthPatches),morphNormals(g.attributes.position.count,blinkPatches),morphNormals(g.attributes.position.count,gripPatches),morphNormals(g.attributes.position.count,expressionPatches)];
+  g.morphTargetsRelative=true;g.userData.keep=1;g.userData.accessories=details;g.userData.faceProfile=profile;g.userData.faceParts=faceParts.map(({name,start,count,side})=>({name,start,count,side}));g.userData.glasses=k.geometria('vd');if(g.userData.glasses){g.userData.glasses.translate(0,-1.17,0);g.userData.glasses.userData.keep=1;}geos.set(ch,g);return g;
 }
 
 /** Cria uma pessoa. look = [pele, cabelo, estilo] */
@@ -164,12 +157,14 @@ export function animar(g, estado, t, dt, v = {}) {
   const j = u.j, k = 1 - Math.exp(-dt * (estado === 'andar' ? 18 : 6.5)), B = u.ossos; for (let i = 0; i < 20; i++) j[i] += (a[i] - j[i]) * k;
   if(u.malha.morphTargetInfluences){
     const talk=estado==='reuniao'?s(f*.5)>.25:estado==='conversa'?s(f*.82)>.05:estado==='telefone'?s(f*.62)>.05:estado==='compra'||estado==='protesta';
-    const open=talk?Math.max(0,s(f*6.3))*(v.reduce?.18:.85):0;
+    const syllable=.55*Math.max(0,s(f*7.1))+.36*Math.max(0,s(f*10.4+.9));const open=talk?syllable*(v.reduce?.25:1):0;
     const blend=1-Math.exp(-dt*16);u.malha.morphTargetInfluences[0]+=(open-u.malha.morphTargetInfluences[0])*blend;
-    const blink=v.reduce?0:blinkEnvelope(t*(.9+(u.h%5)*.07),u.h*1.37);
+    const focus=['digita','pesquisa','protesta','motorista','conserta'].includes(estado);const blink=v.reduce?0:Math.max(focus?.10:0,blinkEnvelope(t*(.9+(u.h%5)*.07),u.h*1.37));
     u.malha.morphTargetInfluences[1]=blink;
     const grip=drink?drink.grip:gripAmount(estado,f,v);
     if(drink)u.malha.morphTargetInfluences[2]=grip;else u.malha.morphTargetInfluences[2]+=(grip-u.malha.morphTargetInfluences[2])*blend;
+    const cheerful=['conversa','reuniao','acena','compra','sorvete','joga','relaxa'].includes(estado),expression=Number.isFinite(v.expression)?Math.max(0,Math.min(1,v.expression)):drink?0:cheerful?(v.reduce?.25:.25+.55*Math.max(0,s(f*.76))):['digita','pesquisa','protesta','conserta','motorista'].includes(estado)?0:.09;
+    u.malha.morphTargetInfluences[3]+=(expression-u.malha.morphTargetInfluences[3])*Math.min(1,1-Math.exp(-dt*8));
   }
   if(u.props){u.props.book&&(u.props.book.visible=estado==='leitura');u.props.notes&&(u.props.notes.visible=estado==='pesquisa');if(u.props.cup&&estado!=='bebe'){restDrinkMug(u.props.cup);u.props.cup.visible=false;}}
   B[0].position.y = j[0]; B[0].rotation.set(j[1], 0, j[16]); B[1].rotation.set(j[2], j[3], 0); B[2].rotation.set(j[4], j[5], j[17]); B[3].rotation.set(j[6], 0, j[7]); B[4].rotation.set(j[8], 0, -j[18]); B[5].rotation.set(j[9], 0, j[10]); B[6].rotation.set(j[11], 0, -j[19]); B[7].rotation.x = j[12]; B[8].rotation.x = j[13]; B[9].rotation.x = j[14]; B[10].rotation.x = j[15];

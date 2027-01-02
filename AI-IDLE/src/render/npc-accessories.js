@@ -16,9 +16,9 @@ export function wristWatch(k,s,formal,gold){
 export function earrings(k,style,s,gold){
  const start=k.buf.op.p.length/3,m=metal(gold),sides=style==='stud'?[-1,1]:[s];
  for(const side of sides){
-  k.esf(.0062,m,side*.126,1.298,.003,{seg:7,pil:5});
-  if(style==='hoop')k.toro(.014,.0027,m,side*.132,1.284,.003,{ry:Math.PI/2,s1:5,s2:12});
-  else k.esf(.0046,{c:0xc0e0e9,m:.24,r:.23},side*.129,1.298,.006,{seg:6,pil:4});
+  k.esf(.0062,m,side*.131,1.298,.003,{seg:7,pil:5});
+  if(style==='hoop')k.toro(.014,.0027,m,side*.136,1.284,.003,{ry:Math.PI/2,s1:5,s2:12});
+  else k.esf(.0046,{c:0xc0e0e9,m:.24,r:.23},side*.134,1.298,.006,{seg:6,pil:4});
  }
  return {name:'earring',start,count:k.buf.op.p.length/3-start,sides};
 }

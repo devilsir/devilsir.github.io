@@ -18,7 +18,7 @@ const poses=['andar','digita','pesquisa','leitura','joga','bebe','reuniao','conv
 const seen=new Set(),pos=new THREE.Vector3(),tris=[];
 for(const [role,look,opt] of variants){
  const actor=pessoa(R,0x527591,look,role,{...opt,workProps:true}),m=actor.userData.malha,geo=m.geometry,uv=geo.attributes.uv,surf=geo.attributes.aSurf,norm=geo.attributes.normal;
- assert.equal(actor.userData.ossos.length,12);assert.equal(geo.morphAttributes.normal.length,3);assert.ok(geo.morphAttributes.normal[0].array.some(x=>Math.abs(x)>.00001));assert.ok(geo.morphAttributes.normal[1].array.some(x=>Math.abs(x)>.00001));
+ assert.equal(actor.userData.ossos.length,12);assert.equal(geo.morphAttributes.normal.length,4);assert.ok(geo.morphAttributes.normal[0].array.some(x=>Math.abs(x)>.00001));assert.ok(geo.morphAttributes.normal[1].array.some(x=>Math.abs(x)>.00001));assert.ok(geo.morphAttributes.normal[3].array.some(x=>Math.abs(x)>.00001));
  assert.ok(geo.index.count/3<10000);tris.push(geo.index.count/3);
  const layers=new Set();for(let i=0;i<uv.count;i++){assert.ok(Number.isFinite(uv.getX(i)+uv.getY(i)));assert.ok(Math.abs(Math.hypot(norm.getX(i),norm.getY(i),norm.getZ(i))-1)<.002);layers.add(NOMES[Math.round(surf.getZ(i))]);}
  assert.ok(layers.has('npcSkin')&&layers.has('npcHair')&&layers.has('npcSole')&&layers.has('npcLips'));layers.forEach(l=>seen.add(l));
@@ -27,4 +27,4 @@ for(const [role,look,opt] of variants){
  assert.equal(pessoa(R,0x527591,look,role,{...opt,workProps:true}).userData.malha.geometry,geo);
 }
 for(const layer of Object.keys(NPC_SURFACES))assert.ok(seen.has(layer),layer+' used by actual avatars');
-console.log('11 shared NPC textures with actual albedo/normal variation, continuous head and physical UVs, actual texture assignments, morph normals, cache, 10 avatars ×21 poses ×4 angles, '+Math.min(...tris)+'–'+Math.max(...tris)+' triangles.');
+console.log('12 shared NPC textures with actual albedo/normal variation, continuous head and physical UVs, actual texture assignments, morph normals, cache, 10 avatars ×21 poses ×4 angles, '+Math.min(...tris)+'–'+Math.max(...tris)+' triangles.');

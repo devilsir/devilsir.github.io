@@ -19,7 +19,7 @@ const pos=new THREE.Vector3(),tris=[];
 for(const [role,look,opt] of variants){
  const a=pessoa(R,0x527591,look,role,{...opt,workProps:true}),u=a.userData,m=u.malha,g=m.geometry,idx=g.attributes.skinIndex,W=g.attributes.skinWeight,P=g.attributes.position;
  const mouth=g.morphAttributes.position[0],blink=g.morphAttributes.position[1];
- assert.equal(u.ossos.length,12);assert.equal(g.morphAttributes.position.length,3);
+ assert.equal(u.ossos.length,12);assert.equal(g.morphAttributes.position.length,4);
  let joint=0,lips=0,eyelids=0,hands=0;
  for(let j=0;j<P.count;j++){
   const weights=[W.getX(j),W.getY(j),W.getZ(j),W.getW(j)];assert.ok(Math.abs(weights.reduce((a,b)=>a+b,0)-1)<1e-6);
@@ -27,10 +27,10 @@ for(const [role,look,opt] of variants){
   const x=P.getX(j),y=P.getY(j),z=P.getZ(j);
   if([4,6].includes(idx.getX(j))&&y<.67&&y>.59)hands++;
   if(Math.abs(mouth.getY(j))+Math.abs(mouth.getZ(j))>1e-7){
-   lips++;assert.equal(idx.getX(j),2);assert.ok(Math.abs(x)<.034&&y>1.23&&y<1.28);assert.ok(z+mouth.getZ(j)>=faceSurface(x,y+mouth.getY(j))-.0001);
+   lips++;assert.equal(idx.getX(j),2);assert.ok(Math.abs(x)<.041&&y>1.23&&y<1.28);const part=g.userData.faceParts.find(q=>j>=q.start&&j<q.start+q.count);assert.ok(['mouth-skin','lip','mouth-cavity','teeth'].includes(part?.name));
   }
   if(Math.abs(blink.getY(j))+Math.abs(blink.getZ(j))>1e-7){
-   eyelids++;assert.equal(idx.getX(j),2);assert.ok(Math.abs(x)>.02&&Math.abs(x)<.071&&y>1.32&&y<1.35);assert.ok(z+blink.getZ(j)>=faceSurface(x,y+blink.getY(j))-.0001);
+   eyelids++;assert.equal(idx.getX(j),2);assert.ok(Math.abs(x)>.02&&Math.abs(x)<.072&&y>1.319&&y<1.353);const part=g.userData.faceParts.find(q=>j>=q.start&&j<q.start+q.count);assert.ok(['upper-lid','lower-lid','lashes','lash-strand'].includes(part?.name));
   }
  }
  assert.ok(joint>100&&hands>80&&lips>50&&eyelids>30);

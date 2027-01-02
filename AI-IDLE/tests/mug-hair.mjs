@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {registerHooks} from 'node:module';
 registerHooks({resolve(id,c,n){if(id==='three')return{url:new URL('../vendor/three/three.module.js',import.meta.url).href,shortCircuit:true};return n(id,c);}});
-const T=await import('three'),{Lote}=await import('../src/render/lote.js'),{BUILD,dados}=await import('../src/render/models3d.js'),{pessoa,animar}=await import('../src/render/pessoas.js'),{createDrinkMug,drinkFrame,DRINK_CYCLE,CUP_GRIP,CUP_RIM,drinkBusy}=await import('../src/render/drink-cycle.js'),{gripWorld}=await import('../src/render/hand-contact.js'),{HAIR_STYLES,buildHair}=await import('../src/render/hair-details.js'),{faceSurface}=await import('../src/render/person-anatomy.js');
+const T=await import('three'),{Lote}=await import('../src/render/lote.js'),{BUILD,dados}=await import('../src/render/models3d.js'),{pessoa,animar}=await import('../src/render/pessoas.js'),{createDrinkMug,drinkFrame,DRINK_CYCLE,CUP_GRIP,CUP_RIM,drinkBusy}=await import('../src/render/drink-cycle.js'),{gripWorld}=await import('../src/render/hand-contact.js'),{HAIR_STYLES,buildHair}=await import('../src/render/hair-details.js'),{sampledFaceSurface}=await import('../src/render/person-anatomy.js');
 const mat=new T.MeshBasicMaterial(),R={op:mat,vd:mat,fo:mat,tl:mat,ext:mat,folha:mat,copa:mat};
 const V=(...a)=>new T.Vector3(...a),rot=(x,y,z,a)=>V(x,y,z).applyAxisAngle(V(0,1,0),a);
 const shapes=new Set(),hairFixtures=Array.from({length:12},(_,i)=>({look:[0,0,0],v:i}));let maxTri=0,maxY=0;
@@ -34,7 +34,7 @@ for(let variant=0;variant<15;variant++)for(let turn=0;turn<4;turn++){
    for(const part of parts)for(let j=part.start;j<part.start+part.count;j+=3){const p=mesh.getVertexPosition(j,V()).applyMatrix4(mesh.matrixWorld),q=mug.worldToLocal(p.clone());if(q.y>-.008&&q.y<.061){const radius=Math.hypot(q.x,q.z);assert.ok(radius>.026,'hand does not pass into ceramic');}if(q.x>.035&&q.x<.092){const gap=p.clone().sub(handle).cross(axis).length();minShell=Math.min(minShell,gap);}}
   }
   if(f.phase==='sip'){const rim=mug.localToWorld(V(...CUP_RIM)),mouth=V(...d.lip),error=rim.distanceTo(mouth);maxFace=Math.max(maxFace,error);assert.ok(error<.008,'rim reaches lips');
-   const head=a.userData.ossos[2];mug.traverse(o=>{if(!o.isMesh||o===d.fluid)return;const pos=o.geometry.attributes.position;for(let j=0;j<pos.count;j+=3){const p=head.worldToLocal(V().fromBufferAttribute(pos,j).applyMatrix4(o.matrixWorld)),y=p.y+1.17;if(Math.abs(p.x)<.105&&y>1.18&&y<1.36&&p.z>0){const dep=faceSurface(p.x,y)-p.z;maxFaceDepth=Math.max(maxFaceDepth,dep);}}});
+   const head=a.userData.ossos[2];mug.traverse(o=>{if(!o.isMesh||o===d.fluid)return;const pos=o.geometry.attributes.position;for(let j=0;j<pos.count;j+=3){const p=head.worldToLocal(V().fromBufferAttribute(pos,j).applyMatrix4(o.matrixWorld)),y=p.y+1.17;if(Math.abs(p.x)<.105&&y>1.18&&y<1.36&&p.z>0){const dep=sampledFaceSurface(p.x,y,a.userData.malha.geometry.userData.faceProfile)-p.z;maxFaceDepth=Math.max(maxFaceDepth,dep);}}});
   }
   if(frame===40){const p=mug.position.clone(),q=mug.quaternion.clone(),state=d.phase;animar(a,'bebe',99,0,{quadril:.7,drinkMug:mug,drinkElapsed:99});assert.ok(mug.position.equals(p)&&mug.quaternion.equals(q)&&d.phase===state,'pause');}
  }

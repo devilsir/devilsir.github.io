@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {Lote} from './lote.js';
 import {P} from './models3d.js';
 import {contactHand} from './hand-contact.js';
-import {faceSurface} from './person-anatomy.js';
+import {lipAnchor} from './person-anatomy.js';
 const V=(...a)=>new THREE.Vector3(...a),Q=()=>new THREE.Quaternion(),clamp=x=>Math.max(0,Math.min(1,x)),ease=x=>{x=clamp(x);return x*x*(3-2*x);};
 export const DRINK_CYCLE=6.8;
 export const CUP_GRIP=Object.freeze([.065,.043,0]),CUP_RIM=Object.freeze([0,.061,.029]),CUP_BOTTOM=-.01;
@@ -42,7 +42,7 @@ export function poseDrinking(actor,mug,elapsed,dt){
  if(!mug||dt<=0)return;const d=mug.userData.drink,frame=drinkFrame(elapsed),parent=mug.parent;
  actor.updateMatrixWorld(true);parent.updateMatrixWorld(true);
  const restP=parent.localToWorld(d.rest.clone()),restQ=parent.getWorldQuaternion(Q()).multiply(d.rot),head=actor.userData.ossos[2];
- const mouth=head.localToWorld(V(0,.084,faceSurface(0,1.254)+.003)),forward=V(0,0,1).transformDirection(actor.matrixWorld),side=V(-1,0,0).transformDirection(actor.matrixWorld);
+ const mouth=head.localToWorld(V(...lipAnchor(actor.userData.malha.geometry.userData.faceProfile))),forward=V(0,0,1).transformDirection(actor.matrixWorld),side=V(-1,0,0).transformDirection(actor.matrixWorld);
  const sipQ=restQ.clone().multiply(Q().setFromAxisAngle(V(1,0,0),.47)),rim=V(...CUP_RIM).applyQuaternion(sipQ),sipP=mouth.clone().addScaledVector(forward,.004).sub(rim);
  const t=frame.lift,worldP=t===0?restP:cubic(restP,restP.clone().add(V(0,.23,0)),sipP.clone().addScaledVector(forward,.12).addScaledVector(side,.035),sipP,t);
  const worldQ=restQ.clone().slerp(sipQ,ease(t));
