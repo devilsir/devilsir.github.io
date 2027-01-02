@@ -440,3 +440,8 @@ A copa e os sofás existentes, inclusive sofás no pátio, podem ser usados. For
 - `src/render/models3d.js`: climatização CRAC com aletas de perfil inclinado e trocador recuado, eliminando placas que bloqueavam as frestas; escapamento do gerador com parede torneada e abertura axial e tampa articulada lateral. Mantém ventiladores, fumaça e dimensões funcionais.
 - `src/render/hair-details.js`: cabelo taper com transição de volume gradual nas laterais, topo assimétrico e orientação das ondas mantendo a resolução existente.
 - `tests/continuous-refinement-r10.mjs`: quatro rotações, profundidade e vão das grelhas, abertura da chaminé e âncoras de animação.
+
+### Rodada contínua 11
+- `src/render/models3d.js`: almofadas decorativas do sofá com perfil contínuo de cinco anéis e cantos arredondados; volumes mais naturais deslocados para a face do encosto, sem atravessar o respaldo; assentos e tecidos preservados.
+- `src/render/hair-details.js`: ondas curtas orientadas com fase ondulante, relevo gradual da raiz e assimetria de volume no topo.
+- `tests/continuous-refinement-r11.mjs`: quatro rotações, normais de almofadas e limites do cabelo.

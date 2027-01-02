@@ -31,7 +31,7 @@ function volume(theta,phi,s,under){
  if(!under&&s.id==='swept')height+=.021*Math.exp(-((wrap(phi-.48)/.82)**2)-((theta-.62)/.62)**2);
  if(!under&&s.id==='taper')height+=.010*Math.exp(-(((theta-.32)/.65)**2));
  if(!under&&s.id==='coily')height+=.009*Math.cos(phi*9+theta*15)*Math.cos(theta*11)+.003*Math.sin(phi*6-theta*8)*f;
- if(!under&&s.id==='short-waves')height+=.004*Math.sin(theta*12+phi*4);
+ if(!under&&s.id==='short-waves'){const fade=smooth((theta-.12)/.36)*smooth((1.65-theta)/.55),phase=theta*14+phi*4+.85*Math.sin(phi*2-theta*2);height+=fade*(.0055*Math.sin(phase)+.0018*Math.sin(phase*2));height+=.008*Math.exp(-(((theta-.55)/.45)**2)-((wrap(phi+.33)/.88)**2));}
  if(!under&&['long-straight','bob','ponytail','bun'].includes(s.id))height+=.0024*Math.cos(phi*9+Math.sin(theta*3)*1.5)*Math.sin(theta)**1.3;
  if(!under&&s.id==='curly')height+=.008*Math.sin(theta*12-phi*7)*Math.cos(theta*5)+.003*Math.cos(phi*5+theta*8)*f;
  if(!under&&['swept','long-straight','bob','bun','ponytail'].includes(s.id)){
