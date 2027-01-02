@@ -13,7 +13,7 @@ function addMesh(k,material,verts,uv,indices,flip=false){
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));if(flip)for(let i=0;i<indices.length;i+=3)[indices[i+1],indices[i+2]]=[indices[i+2],indices[i+1]];g.setIndex(indices);g.computeVertexNormals();const n=g.attributes.normal,duplicates=new Map();
  for(let i=0;i<n.count;i++){const key=verts.slice(i*3,i*3+3).map(x=>Math.round(x*1e7)).join(',');let entry=duplicates.get(key);if(!entry){entry={sum:V(0,0,0),ids:[]};duplicates.set(key,entry);}entry.ids.push(i);entry.sum.add(V(n.getX(i),n.getY(i),n.getZ(i)));}
  for(const {sum,ids} of duplicates.values()){if(sum.lengthSq()<1e-10)sum.set(0,1,0);else sum.normalize();for(const i of ids)n.setXYZ(i,...sum.toArray());}
- k.geo(g,material,0,0,0,{uv:1});
+ k.geo(g,material,0,0,0,{uv:1,prune:true});
 }
 function thetaLimit(phi,s,under){
  const a=Math.cos(phi),side=Math.abs(Math.sin(phi));
@@ -44,7 +44,7 @@ function shell(k,mat,s,under){
  const n=24,rows=8,verts=[],uv=[],ix=[],stride=n+1;
  for(let j=0;j<=rows+1;j++)for(let i=0;i<=n;i++){
   const phi=i/n*TAU,theta=j===rows+1?thetaLimit(phi,s,under):.005+(thetaLimit(phi,s,under)-.005)*j/rows;
-  const a=scalpPoint(theta,phi,s,under,j===rows+1?1:0);verts.push(...a.toArray());uv.push(phi/TAU*.125*7,theta*.14);
+  const a=j===0?scalpPoint(0,0,s,under):scalpPoint(theta,phi,s,under,j===rows+1?1:0);verts.push(...a.toArray());uv.push(phi/TAU*.125*7,theta*.14);
  }
  for(let j=0;j<rows+1;j++)for(let i=0;i<n;i++){const a=j*stride+i;ix.push(a,a+stride,a+1,a+1,a+stride,a+stride+1);}
  // Surface parameter starts at crown and advances downwards. Correct the winding once.
@@ -69,7 +69,7 @@ function curtain(k,mat,s){
 function lock(k,mat,points,radius,{steps=9,segments=7,twist=0,elliptic=.76,braid=false}={}){
  const curve=new THREE.CatmullRomCurve3(points.map(p=>V(...p)),false,'catmullrom',.25),frames=curve.computeFrenetFrames(steps,false),verts=[],uv=[],ix=[],stride=segments+1,length=curve.getLength();
  for(let j=0;j<=steps;j++){
-  const t=j/steps,center=curve.getPointAt(t),r=radius*(.86+.18*Math.sin(t*Math.PI))*Math.pow(Math.max(.014,1-t),.31);
+  const t=j/steps,center=curve.getPointAt(t),r=radius*(.86+.18*Math.sin(t*Math.PI))*Math.pow(Math.max(0,1-t),.31);
   for(let i=0;i<=segments;i++){const a=i/segments*TAU+twist*t,bump=braid?1+.17*Math.cos(a*3+t*18):1+.08*Math.cos(a*3+t*5);const q=center.clone().addScaledVector(frames.normals[j],r*Math.cos(a)*bump).addScaledVector(frames.binormals[j],r*Math.sin(a)*elliptic*bump);verts.push(...q.toArray());uv.push(i/segments*.125*Math.max(1,Math.round(TAU*radius/.125)),t*length);}
  }
  for(let j=0;j<steps;j++)for(let i=0;i<segments;i++){const a=j*stride+i;ix.push(a,a+stride,a+1,a+1,a+stride,a+stride+1);}
@@ -78,7 +78,7 @@ function lock(k,mat,points,radius,{steps=9,segments=7,twist=0,elliptic=.76,braid
 }
 function knot(k,mat,x,y,z,r,n=16,rows=8){
  const verts=[],uv=[],ix=[],stride=n+1;
- for(let j=0;j<=rows;j++)for(let i=0;i<=n;i++){const phi=i/n*TAU,theta=.002+(Math.PI-.004)*j/rows,w=.96+.07*Math.cos(phi*5+theta*7);verts.push(x+Math.sin(theta)*Math.sin(phi)*r*w,y+Math.cos(theta)*r*.87,z+Math.sin(theta)*Math.cos(phi)*r*w);uv.push(phi/TAU*.125*Math.max(1,Math.round(TAU*r/.125)),theta*r);}
+ for(let j=0;j<=rows;j++)for(let i=0;i<=n;i++){const phi=i/n*TAU,theta=Math.PI*j/rows,w=.96+.07*Math.cos(phi*5+theta*7);verts.push(x+Math.sin(theta)*Math.sin(phi)*r*w,y+Math.cos(theta)*r*.87,z+Math.sin(theta)*Math.cos(phi)*r*w);uv.push(phi/TAU*.125*Math.max(1,Math.round(TAU*r/.125)),theta*r);}
  for(let j=0;j<rows;j++)for(let i=0;i<n;i++){const a=j*stride+i;ix.push(a,a+stride,a+1,a+1,a+stride,a+stride+1);}
  const v=i=>V(...verts.slice(i*3,i*3+3)),a=4*stride+3,normal=v(a+stride).sub(v(a)).cross(v(a+1).sub(v(a))),center=v(a).sub(V(x,y,z));addMesh(k,mat,verts,uv,ix,normal.dot(center)<0);
 }

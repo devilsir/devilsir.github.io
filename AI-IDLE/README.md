@@ -393,3 +393,10 @@ A copa e os sofás existentes, inclusive sofás no pátio, podem ser usados. For
 - `src/render/furniture-remodel-materials.js`: mapa do teclado com disposição por fileiras, teclas de larguras distintas, bloco numérico e legendas; altura e brilho separados.
 - `src/render/hair-details.js`: normais soldadas nas duplicatas de costura, UV periódicas nos volumes circulares; volume de penteados lisos, presos e degradê esculpido.
 - `tests/continuous-refinement-r1.mjs`: auditoria dos 52 tipos em três variantes e quatro rotações, UV, orientação de tampas, costuras de 12 cabelos com/sem cobertura e textura. Execute `node tests/continuous-refinement-r1.mjs`.
+
+### Rodada contínua 2 — polos, superfícies torneadas e texturas
+- `src/render/lote.js`: elimina triângulos sem área nos cilindros, polos de elipsoides e malhas torneadas; preserva vértices, normais, UV, materiais e limites.
+- `src/render/furniture-shapes.js`: borda de vasos arredondada e UV de arco físico em cada perfil, fechamento periódico sem estirar a textura ao longo de segmentos desiguais.
+- `src/render/furniture-materials.js`: madeira com nós e desvios do veio; circuitos impressos com trilhas, áreas de solda e integrados.
+- `src/render/hair-details.js` e `src/render/npc-materials.js`: fechamento de polos e pontas de mechas, eliminação de faces sem área, brilho e relevo em feixes de fios.
+- `tests/continuous-refinement-r2.mjs`: 52 ativos em 624 variantes, triangulação, cavidade, UV e 12 penteados com/sem cobertura. Execute `node tests/continuous-refinement-r2.mjs`.

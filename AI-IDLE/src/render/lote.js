@@ -10,6 +10,7 @@ const novo = () => ({ p: [], n: [], u: [], c: [], s: [], i: [], b: [] });
 const V = new THREE.Vector3(), N = new THREE.Vector3(), E = new THREE.Euler(), Q = new THREE.Quaternion(), UM = new THREE.Vector3(1, 1, 1);
 const eixos = [[1, 2], [2, 0], [0, 1]];
 
+const pruneFaces=(B,start)=>{let j=start;for(let i=start;i<B.i.length;i+=3){const a=B.i[i]*3,b=B.i[i+1]*3,c=B.i[i+2]*3,p=B.p,ax=p[b]-p[a],ay=p[b+1]-p[a+1],az=p[b+2]-p[a+2],bx=p[c]-p[a],by=p[c+1]-p[a+1],bz=p[c+2]-p[a+2],x=ay*bz-az*by,y=az*bx-ax*bz,z=ax*by-ay*bx;if(x*x+y*y+z*z>=1e-18){B.i[j++]=B.i[i];B.i[j++]=B.i[i+1];B.i[j++]=B.i[i+2];}}B.i.length=j;};
 export class Lote {
   constructor() { this.buf = { op: novo(), vd: novo(), fo: novo(), tl: novo(), fl: novo() }; this.M = new THREE.Matrix4(); this.pilha = []; this.L = new THREE.Matrix4(); this.T = new THREE.Matrix4(); this.NM = new THREE.Matrix3(); this.osso = -1; this.reset(); }
   reset() { this.keyContacts=[];this.min = new THREE.Vector3(1e9, 1e9, 1e9); this.max = new THREE.Vector3(-1e9, -1e9, -1e9); }
@@ -45,16 +46,16 @@ export class Lote {
         for(let i=0;i<seg;i++)sign>0?B.i.push(center,ring[i+1],ring[i]):B.i.push(center,ring[i],ring[i+1]);
       }return this;
     }
-    const A = [[Math.max(0, r2 - b), -H, 0, -1], [r2, -H + b, nr, ny], [r1, H - b, nr, ny], [Math.max(0, r1 - b), H, 0, 1]], id = [];
+    const start=B.i.length,A = [[Math.max(0, r2 - b), -H, 0, -1], [r2, -H + b, nr, ny], [r1, H - b, nr, ny], [Math.max(0, r1 - b), H, 0, 1]], id = [];
     for (const [r, yy, n, k] of A) { const l = []; for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); l.push(this._v(B, m, c * r, yy, s * r, c * n, k, s * n, n ? a * Math.max(r1, r2) / es : c * r / es, n ? yy / es : s * r / es)); } id.push(l); }
     for (let j = 0; j < 3; j++) for (let i = 0; i < seg; i++) B.i.push(id[j][i], id[j + 1][i], id[j + 1][i + 1], id[j][i], id[j + 1][i + 1], id[j][i + 1]);
-    for (const [l, yy, k] of [[id[0], -H, -1], [id[3], H, 1]]) { const c = this._v(B, m, 0, yy, 0, 0, k, 0, 0, 0); for (let i = 0; i < seg; i++) k > 0 ? B.i.push(c, l[i + 1], l[i]) : B.i.push(c, l[i], l[i + 1]); } return this;
+    for (const [l, yy, k] of [[id[0], -H, -1], [id[3], H, 1]]) { const c = this._v(B, m, 0, yy, 0, 0, k, 0, 0, 0); for (let i = 0; i < seg; i++) k > 0 ? B.i.push(c, l[i + 1], l[i]) : B.i.push(c, l[i], l[i + 1]); } pruneFaces(B,start);return this;
   }
   /** Elipsoide (ou parte dele). o: sx, sy, sz, t0/t1 = faixa vertical 0..1, ruido = irregularidade orgânica */
   esf(r, m, x = 0, y = 0, z = 0, o = {}) {
     const B = this.buf[m.q || 'op'], a = o.seg || 12, b = o.pil || Math.ceil(a * .7), sx = o.sx || 1, sy = o.sy || 1, sz = o.sz || 1, t0 = o.t0 || 0, t1 = o.t1 ?? 1, es = ESCALA[CAMADA[m.l || 'liso']], k = o.ruido || 0; this._pre(x, y, z, o); const id = [];
     for (let j = 0; j <= b; j++) { const p = (t0 + (t1 - t0) * j / b) * Math.PI, l = []; for (let i = 0; i <= a; i++) { const t = i / a * Math.PI * 2, X = Math.sin(p) * Math.cos(t), Y = Math.cos(p), Z = Math.sin(p) * Math.sin(t), q = r * (1 + k * Math.sin(X * 5 + x * 9) * Math.cos(Z * 5 + z * 7) + k * .6 * Math.sin(Y * 7 + x * 3)); l.push(this._v(B, m, X * q * sx, Y * q * sy, Z * q * sz, X / sx, Y / sy, Z / sz, t * r / es, p * r / es)); } id.push(l); }
-    for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) B.i.push(id[j][i], id[j][i + 1], id[j + 1][i + 1], id[j][i], id[j + 1][i + 1], id[j + 1][i]); return this;
+    for (let j = 0; j < b; j++) for (let i = 0; i < a; i++){if(j!==0||t0!==0)B.i.push(id[j][i],id[j][i+1],id[j+1][i+1]);if(j!==b-1||t1!==1)B.i.push(id[j][i],id[j+1][i+1],id[j+1][i]);}return this;
   }
   /** Pele entre anéis elípticos [y, raioX, raioZ, deslocX, deslocZ]: torso, membros, vasos */
   loft(an, m, x = 0, y = 0, z = 0, seg = 10, o = {}) {
@@ -69,7 +70,7 @@ export class Lote {
   geo(g, m, x = 0, y = 0, z = 0, o = {}) {
     const B = this.buf[m.q || 'op'], es = ESCALA[CAMADA[m.l || 'liso']], P = g.attributes.position, NN = g.attributes.normal, T = g.attributes.uv, i0 = B.p.length / 3; this._pre(x, y, z, o); const k = o.uv || .5;
     for (let i = 0; i < P.count; i++) this._v(B, m, P.getX(i), P.getY(i), P.getZ(i), NN.getX(i), NN.getY(i), NN.getZ(i), T ? T.getX(i) * k / es : 0, T ? T.getY(i) * k / es : 0);
-    if (g.index) for (const i of g.index.array) B.i.push(i0 + i); else for (let i = 0; i < P.count; i++) B.i.push(i0 + i); g.dispose(); return this;
+    const start=B.i.length;if (g.index) for (const i of g.index.array) B.i.push(i0 + i); else for (let i = 0; i < P.count; i++) B.i.push(i0 + i); if(g.type==='LatheGeometry'||o.prune)pruneFaces(B,start);g.dispose(); return this;
   }
   /** Plano horizontal (chão), com UV em metros do mundo */
   chao(x0, z0, x1, z1, y, m) { const B = this.buf[m.q || 'op'], es = ESCALA[CAMADA[m.l || 'liso']]; this.L.copy(this.M); this.NM.getNormalMatrix(this.L); const q = [[x0, z0], [x0, z1], [x1, z1], [x1, z0]].map(([x, z]) => this._v(B, m, x, y, z, 0, 1, 0, (m.gira ? z : x) / es, (m.gira ? x : z) / es)); B.i.push(q[0], q[1], q[2], q[0], q[2], q[3]); return this; }
