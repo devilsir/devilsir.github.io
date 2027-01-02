@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 export const FAN_CLEARANCE={innerRadius:.86,back:-.136,front:.121};
-const metal={c:0x85939f,m:.65,r:.33},caseMat={c:0x262d37,m:.45,r:.48},dark={c:0x141b24,m:.15,r:.62};
+const metal={c:0x85939f,m:.65,r:.33,l:"furnitureSteel"},caseMat={c:0x262d37,m:.45,r:.48,l:"furnitureEnamel"},dark={c:0x141b24,m:.15,r:.62,l:"furniturePolymer"};
 export function fanBlades(k){
-  const blade={c:0x667781,m:.36,r:.44};
+  const blade={c:0x667781,m:.36,r:.44,l:"furnitureEnamel"};
   for(let i=0;i<7;i++){
     const a=i*Math.PI*2/7;
     k.em(0,0,0,0,0,a,k=>{
       k.caixa(.62,.19,.032,blade,.43,-.095,0,{rz:.19,rx:.10,b:.012});
     });
   }
-  k.cil(.163,.163,.07,{c:0x394451,m:.5,r:.42},0,-.035,0,18,{rx:Math.PI/2,b:.009});
+  k.cil(.163,.163,.07,{c:0x394451,m:.5,r:.42,l:"furnitureSteel"},0,-.035,0,18,{rx:Math.PI/2,b:.009});
 }
 export function fanHousing(k,r){
   const q=(x)=>x*r;

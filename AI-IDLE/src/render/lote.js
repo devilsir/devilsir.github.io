@@ -64,7 +64,7 @@ export class Lote {
   quad(w, h, m, x, y, z, o = {}) { const B = this.buf[m.q || 'op'], es = ESCALA[CAMADA[m.l || 'liso']], k = o.uv; this._pre(x, y, z, o); const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => this._v(B, m, a * w / 2, b * h / 2, 0, 0, 0, 1, k ? (a + 1) / 2 * k[0] : a * w / 2 / es, k ? (b + 1) / 2 * k[1] : b * h / 2 / es)); B.i.push(q[0], q[1], q[2], q[0], q[2], q[3]); return this; }
   /** Tela com moldura. y = centro. A emissão guarda uma semente para variar a rolagem */
   tela(w, h, tipo, x, y, z, ry = 0, rx = 0, moldura = true) {
-    if (moldura) this.em(x, y, z, ry, rx, 0, k => k.caixa(w + .035, h + .035, .028, { c: 0x12151b, m: .4, r: .38 }, 0, -h / 2 - .0175, -.0165, { b: .008 }));
+    if (moldura) this.em(x, y, z, ry, rx, 0, k => k.caixa(w + .035, h + .035, .028, { c: 0x12151b, m: .4, r: .38,l:'furniturePolymer' }, 0, -h / 2 - .0175, -.0165, { b: .008 }));
     const s = Math.abs(Math.sin(x * 12.9 + z * 78.2 + this.M.elements[12] * 3.7)); return this.quad(w, h, { c: 0xffffff, t: TELAS[tipo], e: s, q: 'tl' }, x, y, z, { ry, rx, uv: [1, 1] });
   }
   /** Converte os buffers em geometrias prontas */

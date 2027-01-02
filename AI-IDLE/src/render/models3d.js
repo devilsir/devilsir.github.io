@@ -2,6 +2,7 @@
 // posicionado no centro do módulo (frente = +z), e anota em "d" o que a cena anima ou consulta:
 //   assentos [x, z, rotY, alturaQuadril, pose] · slots [x, y, z, w, h, d, camada] (frentes com LED)
 //   ventos (hélices) · luzes [x, z, raio, cor, força] · brilho, nevoa, fumaca, holo, gira
+import {hollowVessel,cabinetShell,basin} from './furniture-shapes.js';
 import {fanHousing,fanBlades} from './fan-geometry.js';
 import { CAMADA } from './texturas.js';
 import { FENCE_PATHS } from '../data/fence-shapes.js';
@@ -9,14 +10,14 @@ import { copa, CEL } from './flora.js';
 
 /** Paleta: c cor · m metal · r rugosidade · l textura · e emissão · q lote (vd = vidro, fo = folha dupla) */
 export const P = {
-  grafite: { c: 0x2b313c, m: .7, r: .5, l: 'metal' }, escuro: { c: 0x181c24, m: .35, r: .55 }, preto: { c: 0x0b0d11, m: .2, r: .45 }, aco: { c: 0xb4bcc8, m: .95, r: .34, l: 'metal' }, cromo: { c: 0xd8dde4, m: 1, r: .14 },
-  claro: { c: 0xc3cad3, m: .1, r: .5 }, branco: { c: 0xe6e8ea, r: .42 }, cinza: { c: 0x78818f, m: .2, r: .55 }, chapa: { c: 0xa9b2bd, m: .55, r: .5, l: 'canelado' },
-  madeira: { c: 0xb98252, r: .5, l: 'madeira' }, madeiraV: { c: 0xb98252, r: .5, l: 'madeira', gira: 1 }, nogueira: { c: 0x7a4c2f, r: .48, l: 'madeira' }, nogueiraV: { c: 0x7a4c2f, r: .48, l: 'madeira', gira: 1 }, carvalho: { c: 0xd2ab7a, r: .55, l: 'madeira' },
-  vidro: { c: 0xa9d4ee, r: .1, q: 'vd' }, folha: { c: 0x5fae5a, r: .75, l: 'folha' }, folha2: { c: 0x86b84f, r: .7, l: 'folha' }, terra: { c: 0x3a2a1e, r: 1, l: 'asfalto' }, ceramica: { c: 0xe8ddcb, r: .3 }, terracota: { c: 0xb8663e, r: .75, l: 'reboco' },
-  amarelo: { c: 0xe8b02c, r: .45, m: .1 }, vermelho: { c: 0xb92626, r: .28, m: .1 }, cobre: { c: 0xd08a55, m: 1, r: .26, l: 'metal' }, azul: { c: 0x2f74c0, r: .4, m: .3 }, latao: { c: 0xd4a850, m: 1, r: .25 }, malha: { c: 0x59616e, m: .7, r: .5, l: 'malha' },
-  verdeT: { c: 0x5f7360, m: .3, r: .55 }, borracha: { c: 0x101216, r: .9 }, papel: { c: 0xf1efe8, r: .9 }, concreto: { c: 0x9a9a96, r: .9, l: 'reboco' }, solar: { c: 0x1c3f86, m: .6, r: .22, l: 'solar' },
+  grafite: { c: 0x2b313c, m: .7, r: .5, l: 'furnitureSteel' }, escuro: { c: 0x181c24, m: .35, r: .55, l: 'furniturePolymer' }, preto: { c: 0x0b0d11, m: .2, r: .45, l: 'furniturePolymer' }, aco: { c: 0xb4bcc8, m: .95, r: .34, l: 'furnitureSteel' }, cromo: { c: 0xd8dde4, m: 1, r: .14, l: 'furnitureSteel' },
+  claro: { c: 0xc3cad3, m: .1, r: .5, l: 'furnitureEnamel' }, branco: { c: 0xe6e8ea, r: .42, l: 'furnitureEnamel' }, cinza: { c: 0x78818f, m: .2, r: .55, l: 'furnitureEnamel' }, chapa: { c: 0xa9b2bd, m: .55, r: .5, l: 'canelado' },
+  madeira: { c: 0xb98252, r: .5, l: 'furnitureVeneer' }, madeiraV: { c: 0xb98252, r: .5, l: 'furnitureVeneer', gira: 1 }, nogueira: { c: 0x7a4c2f, r: .48, l: 'furnitureVeneer' }, nogueiraV: { c: 0x7a4c2f, r: .48, l: 'furnitureVeneer', gira: 1 }, carvalho: { c: 0xd2ab7a, r: .55, l: 'furnitureVeneer' },
+  vidro: { c: 0xa9d4ee, r: .1, q: 'vd' }, folha: { c: 0x5fae5a, r: .75, l: 'folha' }, folha2: { c: 0x86b84f, r: .7, l: 'folha' }, terra: { c: 0x3a2a1e, r: 1, l: 'asfalto' }, ceramica: { c: 0xe8ddcb, r: .3, l: 'furnitureGlaze' }, terracota: { c: 0xb8663e, r: .75, l: 'reboco' },
+  amarelo: { c: 0xe8b02c, r: .45, m: .1, l: 'furnitureEnamel' }, vermelho: { c: 0xb92626, r: .28, m: .1, l: 'furnitureEnamel' }, cobre: { c: 0xd08a55, m: 1, r: .26, l: 'furnitureCopper' }, azul: { c: 0x2f74c0, r: .4, m: .3, l: 'furnitureEnamel' }, latao: { c: 0xd4a850, m: 1, r: .25, l: 'furnitureCopper' }, malha: { c: 0x59616e, m: .7, r: .5, l: 'malha' },
+  verdeT: { c: 0x5f7360, m: .3, r: .55, l: 'furnitureEnamel' }, borracha: { c: 0x101216, r: .9, l: 'furnitureRubber' }, papel: { c: 0xf1efe8, r: .9, l: 'furniturePaper' }, concreto: { c: 0x9a9a96, r: .9, l: 'furnitureStone' }, solar: { c: 0x1c3f86, m: .6, r: .22, l: 'solar' },
 };
-export const tec = (c, l = 'tecido') => ({ c, r: .95, l }), luz = (c, e = 2) => ({ c, e, r: .5 }), tinta = (c, r = .45, m = .05) => ({ c, r, m });
+export const tec = (c, l = 'furnitureUpholstery') => ({ c, r: .95, l }), luz = (c, e = 2) => ({ c, e, r: .5 }), tinta = (c, r = .45, m = .05) => ({ c, r, m, l:'furnitureEnamel' });
 const CORES = [0xc0553f, 0x3f6fa8, 0xd9a441, 0x4d9a72, 0x7a5aa8, 0xe3ded2, 0x2f3b52], pick = (d, a) => a[Math.floor(d.r() * a.length)];
 
 // ---------- peças reutilizáveis
@@ -59,11 +60,11 @@ const painelTorre=(k,x,y,z,w,h)=>{
   k.quad(w*.14,h*.07,luz(0x7cbfff,2.2),x+w*.21,y+h*.82,z+.009);
   for(let i=0;i<2;i++)k.quad(w*.15,.014,P.preto,x-w*.16+i*w*.19,y+h*.79,z+.009);
 };
-const caneca = (k, x, y, z, c) => { k.cil(.032, .028, .075, tinta(c, .3), x, y, z, 10); k.cil(.026, .026, .002, { c: 0x2a170d, r: .25 }, x, y + .0745, z, 8, { b: 0 }); k.toro(.02, .006, tinta(c, .3), x + .036, y + .038, z, { s1: 5, s2: 8 }); };
-const livros = (k, d, x, y, z, w) => { let a = 0; while (a < w - .05) { const e = .025 + d.r() * .035, h = .17 + d.r() * .11; k.caixa(e, h, .17 + d.r() * .04, { c: pick(d, CORES), r: .75, l: 'tapete' }, x + a + e / 2, y, z, { b: .004, rz: d.r() < .08 ? -.14 : 0 }); a += e + .003; } };
+const caneca = (k,x,y,z,c) => { const m={c,r:.27,l:'furnitureGlaze'};hollowVessel(k,x,y,z,[[.028,0],[.032,.067],[.032,.075]],m,{wall:.004,floor:.006,seg:10});k.cil(.0275,.0275,.002,{c:0x2a170d,r:.25,l:'furnitureWater'},x,y+.052,z,12,{b:0});k.toro(.02,.006,m,x+.036,y+.038,z,{s1:5,s2:10}); };
+const livros = (k, d, x, y, z, w) => { let a = 0; while (a < w - .05) { const e = .025 + d.r() * .035, h = .17 + d.r() * .11; k.caixa(e, h, .17 + d.r() * .04, { c: pick(d, CORES), r: .75, l: 'furniturePaper' }, x + a + e / 2, y, z, { b: .004, rz: d.r() < .08 ? -.14 : 0 }); a += e + .003; } };
 export function vaso(k, d, x, z, tam = 1, tipo = 0) {
   k.em(x, 0, z, d.r() * 6, 0, 0, k => {
-    const pt = tipo === 1 ? P.terracota : P.ceramica; k.loft([[0, .13, .13], [.03, .15, .15], [.26, .19, .19], [.3, .2, .2], [.3, .175, .175], [.26, .17, .17]], pt, 0, 0, 0, 16, { tampa: false }); k.cil(.17, .17, .01, P.terra, 0, .25, 0, 12, { b: 0 });
+    const pt = tipo === 1 ? P.terracota : P.ceramica; hollowVessel(k,0,0,0,[[.13,0],[.15,.03],[.19,.26],[.20,.30]],pt,{wall:.023,floor:.025,seg:24}); k.cil(.17, .17, .01, P.terra, 0, .25, 0, 12, { b: 0 });
     if (tipo === 0) { for (let i = 0; i < 11; i++) { const a = i * 2.4, q = .3 + d.r() * .35; folhao(k, 0, .26, 0, a, .42 + d.r() * .35, .11 + d.r() * .05, q, i % 3 ? P.folha : P.folha2); } }
     else { k.cil(.018, .03, .4, P.nogueira, 0, .25, 0, 7, { rz: .05, b: 0 }); copa(k, d, 0, .8, 0, .27, .25, .27, 34, .27, 0x6fae52, { cel: CEL.cerca, vento: .25, corte: .95 }); }
   }, tam);
@@ -81,7 +82,7 @@ export function cameraHead(k){
   k.caixa(.18,.14,.3,P.branco,0,-.06,0,{b:.015});
   k.cil(.061,.061,.035,P.preto,0,.012,.161,16,{rx:Math.PI/2});
   k.cil(.045,.045,.012,P.grafite,0,.012,.186,14,{rx:Math.PI/2});
-  k.cil(.031,.031,.011,{c:0x2f7c96,m:.35,r:.12},0,.012,.194,14,{rx:Math.PI/2});
+  k.cil(.031,.031,.011,{c:0x2f7c96,m:.35,r:.12},0,.012,.194,14,{rx:Math.PI/2});k.toro(.034,.005,P.grafite,0,.012,.204,{s1:5,s2:14});
   k.caixa(.22,.025,.33,P.grafite,0,.08,0,{b:.006});
   k.caixa(.045,.015,.06,P.aco,0,-.075,0,{b:.004});
 }
@@ -110,8 +111,8 @@ export const BUILD = {
     for(const x of [-.78,.78]){pesAjuste(k,x,-.34);pesAjuste(k,x,.18);k.caixa(.065,.08,.065,P.aco,x,.46,-.08,{b:.006});}
     k.caixa(1.28,.065,.12,P.escuro,0,.53,-.33,{b:.008});k.tubo([[-.22,.62,-.32],[-.22,.49,-.34],[.35,.49,-.34],[.52,.40,-.31]],.009,P.borracha,{n:12,seg:5});
     monitor(k, -.29, y, -.24, pick(d, ['codigo', 'codigo', 'graficos', 'design']), .52, .3, .2); monitor(k, .29, y, -.24, pick(d, ['terminal', 'graficos', 'texto', 'perda']), .52, .3, -.2); teclado(k, -.04, y, .1);
-    k.caixa(.19,.4,.38,P.escuro,.58,.06,-.12,{b:.014});painelTorre(k,.58,.06,.077,.19,.4);k.quad(.012,.26,luz(pick(d,[0x5ab0ff,0xf2b35d,0x59d39a]),2.4),.53,.27,.086);k.caixa(.17,.022,.29,P.grafite,.58,.031,-.12,{b:.006}); caneca(k, -.58 + d.r() * .1, y, .06, pick(d, CORES));
-    if (d.r() < .55) { k.caixa(.17, .02, .23, tinta(pick(d, CORES), .7), .56, y, .08, { ry: .2, b: .004 }); k.caixa(.15, .018, .21, P.papel, .565, y + .02, .08, { ry: .05, b: .003 }); } else { k.cil(.045, .035, .07, P.ceramica, .66, y, -.2, 10); for (let i = 0; i < 6; i++) folhao(k, .66, y + .06, -.2, i * 1.05, .13, .035, .5, P.folha); }
+    cabinetShell(k,.19,.4,.38,P.escuro,.58,.06,-.12,{wall:.013});k.caixa(.16,.35,.022,P.malha,.58,.08,.055,{b:.003});painelTorre(k,.58,.06,.077,.19,.4);k.quad(.012,.26,luz(pick(d,[0x5ab0ff,0xf2b35d,0x59d39a]),2.4),.53,.27,.086);k.caixa(.17,.022,.29,P.grafite,.58,.031,-.12,{b:.006}); caneca(k, -.58 + d.r() * .1, y, .06, pick(d, CORES));
+    if (d.r() < .55) { k.caixa(.17, .02, .23, tinta(pick(d, CORES), .7), .56, y, .08, { ry: .2, b: .004 }); k.caixa(.15, .018, .21, P.papel, .565, y + .02, .08, { ry: .05, b: .003 }); } else { hollowVessel(k,.66,y,-.2,[[.035,0],[.037,.012],[.045,.07]],P.ceramica,{wall:.006,floor:.007,seg:10});k.cil(.038,.038,.004,P.terra,.66,y+.052,-.2,10,{b:0}); for (let i = 0; i < 6; i++) folhao(k, .66, y + .06, -.2, i * 1.05, .13, .035, .5, P.folha); }
     if (d.r() < .5) { k.cil(.05, .06, .015, P.latao, -.7, y, -.27, 12); k.tubo([[-.7, y, -.27], [-.7, y + .24, -.27], [-.62, y + .33, -.22]], .008, P.latao); k.cil(.025, .06, .07, P.latao, -.6, y + .27, -.2, 12, { rz: .5 }); k.cil(.045, .045, .004, luz(0xffd9a0, 5), -.585, y + .265, -.19, 10, { rz: .5, b: 0 }); d.luzes.push([-.6, -.1, 1.1, 0xffc27a, .5]); }
     cadeira(k, 0, .5, Math.PI, pick(d, [0x33425f, 0x3d3f47, 0x4a5f58, 0x6b3f3a])); d.assentos.push([0, .5, Math.PI, .47, 'digita']); d.luzes.push([0, .1, 1.3, 0x7fb4ff, .22]);
   },
@@ -134,15 +135,15 @@ export const BUILD = {
     k.quad(2.9, .1, { c: 0xe8eef6, r: .9 }, 0, .95, -.964);
   },
   cafe(k, d) {
-    k.caixa(1.86, .78, .5, { c: 0x2f4a4a, r: .6 }, 0, .06, -.2); k.caixa(1.8, .06, .44, P.preto, 0, 0, -.2); k.caixa(1.94, .045, .62, P.madeira, 0, .84, -.16, { b: .012 }); for (let i = 0; i < 4; i++) { k.caixa(.44, .7, .012, { c: 0x37585a, r: .55 }, -.69 + i * .46, .1, .055, { b: .006 }); puxador(k,-.69+i*.46,.70,.08,.14); }
-    k.caixa(.34,.36,.32,P.grafite,-.62,.885,-.24,{b:.022});
-    k.caixa(.27,.18,.018,P.escuro,-.62,.936,-.069,{b:.008});
+    cabinetShell(k,1.86,.78,.5,{c:0x2f4a4a,r:.6,l:'furnitureEnamel'},0,.06,-.2);for(const x of [-.465,0,.465])k.caixa(.022,.735,.45,P.claro,x,.082,-.2,{b:0});k.caixa(1.82,.022,.45,P.claro,0,.43,-.2,{b:0}); k.caixa(1.8, .06, .44, P.preto, 0, 0, -.2); k.caixa(1.30,.045,.62,P.madeira,-.32,.84,-.16,{b:.012});k.caixa(.64,.045,.17,P.madeira,.65,.84,-.385,{b:.008});k.caixa(.64,.045,.15,P.madeira,.65,.84,.075,{b:.008});k.caixa(.11,.045,.30,P.madeira,.915,.84,-.15,{b:.008});k.caixa(.11,.045,.30,P.madeira,.385,.84,-.15,{b:.008});basin(k,.65,.883,-.15,.43,.30,.13,P.aco,{wall:.014});k.cil(.047,.047,.006,P.grafite,.65,.767,-.15,12,{b:0});k.tubo([[.82,.885,-.30],[.82,1.09,-.30],[.76,1.15,-.20],[.68,1.11,-.13]],.015,P.cromo,{n:12,seg:8}); for (let i = 0; i < 4; i++) { k.caixa(.44, .7, .012, { c: 0x37585a, r: .55,l:'furnitureEnamel' }, -.69 + i * .46, .1, .055, { b: .006 }); puxador(k,-.69+i*.46,.70,.08,.14); }
+    cabinetShell(k,.34,.36,.32,P.grafite,-.62,.885,-.24,{wall:.027});
+    k.caixa(.27,.055,.018,P.escuro,-.62,1.061,-.069,{b:.008});
     k.caixa(.30,.03,.18,P.aco,-.62,.906,-.034,{b:.006});
     for(const x of [-.705,-.62,-.535])k.caixa(.012,.005,.14,P.grafite,x,.938,-.034,{b:0});
     k.cil(.016,.016,.08,P.cromo,-.76,1.07,-.04,8,{rz:.25});
     k.caixa(.035,.035,.014,P.escuro,-.73,1.19,-.074,{b:.004}); k.caixa(.36, .05, .34, P.cromo, -.62, 1.245, -.24); k.caixa(.26, .02, .16, P.cromo, -.62, .9, -.04); for (const s of [-1, 1]) { k.cil(.03, .025, .04, P.cromo, -.62 + s * .07, 1.05, -.04, 10); k.caixa(.02, .02, .1, P.nogueira, -.62 + s * .07, 1.07, .03); } k.quad(.12, .03, luz(0x59d39a, 2.4), -.62, 1.2, -.078); for (let i = 0; i < 4; i++) k.cil(.03, .026, .05, P.branco, -.73 + i * .07, 1.295, -.24, 9);
-    k.loft([[0, .1, .1], [.05, .16, .16], [.07, .165, .165], [.06, .15, .15]], P.ceramica, .05, .885, -.16, 16); [0xc0392b, 0xe0a030, 0x8cb84a, 0xc0392b].forEach((c, i) => k.esf(.045, tinta(c, .35), .05 + Math.cos(i * 1.6) * .06, .96, -.16 + Math.sin(i * 1.6) * .06, { seg: 8 }));
-    caneca(k, .35, .885, 0, 0xd9a441); caneca(k, .48, .885, -.04, 0x3f6fa8); k.cil(.05, .05, .2, { c: 0x9fd2e8, r: .1, q: 'vd' }, .72, .885, -.25, 10); k.cil(.06, .055, .28, P.cromo, .78, .885, -.1, 12);
+    hollowVessel(k,.05,.885,-.16,[[.10,0],[.115,.02],[.16,.055],[.165,.07]],P.ceramica,{wall:.012,floor:.012,seg:20}); [0xc0392b, 0xe0a030, 0x8cb84a, 0xc0392b].forEach((c, i) => k.esf(.045, tinta(c, .35), .05 + Math.cos(i * 1.6) * .06, .96, -.16 + Math.sin(i * 1.6) * .06, { seg: 8 }));
+    caneca(k, .35, .885, 0, 0xd9a441); caneca(k, .23, .885, .066, 0x3f6fa8); hollowVessel(k,.26,.885,-.32,[[.05,0],[.054,.025],[.054,.18],[.05,.2]],{c:0x9fd2e8,r:.15,q:'vd'},{wall:.004,floor:.006,seg:14});k.cil(.048,.048,.09,{c:0x82bdd0,r:.18,l:'furnitureWater'},.26,.892,-.32,12,{b:0});
     for (const x of [-.45, .1, .65]) { k.cil(.15, .14, .045, tec(0xc56f35), x, .6, .36, 16, { b: .02 }); k.cil(.018, .018, .58, P.cromo, x, .02, .36, 8); k.cil(.13, .14, .02, P.cromo, x, 0, .36, 16); k.toro(.1, .008, P.cromo, x, .24, .36, { rx: Math.PI / 2, s1: 5, s2: 14 }); d.assentos.push([x, .37, Math.PI, .7, 'bebe']); }
     for (const x of [-.5, .3]) { k.cil(.004, .004, .7, P.preto, x, 1.9, -.1, 5, { b: 0 }); k.cil(.03, .14, .13, P.latao, x, 1.77, -.1, 16); k.esf(.045, luz(0xffd08a, 7), x, 1.78, -.1, { seg: 8 }); } k.caixa(1.3, .02, .03, P.latao, -.1, 2.6, -.1); d.luzes.push([-.1, .1, 1.9, 0xffb968, 1]);
   },
@@ -161,7 +162,7 @@ export const BUILD = {
   leitura(k,d){
     k.chao(-.94,-.94,.94,.94,.008,tec(0x607285,'tapete'));
     for(const x of [-.48,.48]){const f=tec(x<0?0x536b73:0x6d647c);k.caixa(.67,.19,.68,f,x,.10,-.33,{b:.04});k.caixa(.67,.48,.16,f,x,.16,-.61,{b:.04});k.caixa(.50,.095,.50,f,x,.28,-.28,{b:.034});for(const s of [-1,1]){k.caixa(.10,.32,.62,f,x+s*.28,.18,-.33,{b:.03});k.cil(.028,.028,.1,P.nogueira,x+s*.24,0,-.30,7);}d.assentos.push([x,-.26,0,.44,'leitura']);}
-    k.caixa(.56,.06,.35,P.carvalho,0,.38,.56,{b:.012});for(const x of [-.22,.22])k.caixa(.035,.38,.26,P.grafite,x,0,.56,{b:.004});k.caixa(.17,.025,.22,P.papel,-.11,.44,.56,{ry:.25,b:.003});k.caixa(.20,.035,.20,tinta(0xa75e52,.65),.12,.44,.55,{ry:-.2,b:.004});
+    k.caixa(.56,.06,.35,P.carvalho,0,.38,.56,{b:.012});for(const x of [-.22,.22])k.caixa(.035,.38,.26,P.grafite,x,0,.56,{b:.004});k.caixa(.17,.025,.22,P.papel,-.11,.44,.56,{ry:.25,b:.003});k.caixa(.18,.004,.226,P.nogueira,-.11,.437,.56,{ry:.25,b:0});k.caixa(.18,.004,.226,P.nogueira,-.11,.465,.56,{ry:.25,b:0});k.caixa(.20,.035,.20,tinta(0xa75e52,.65),.12,.44,.55,{ry:-.2,b:.004});
   },
   lazer(k,d){
     k.chao(-.94,-.94,.94,.94,.008,tec(0x576e69,'tapete'));k.caixa(.89,.045,.75,P.carvalho,0,.64,0,{b:.018});k.caixa(.20,.62,.22,P.grafite,0,0,0,{b:.018});k.caixa(.55,.045,.55,P.grafite,0,0,0,{b:.012});k.caixa(.50,.025,.50,P.nogueira,0,.685,0,{b:.004});
@@ -177,7 +178,7 @@ export const BUILD = {
     for (let c = 0; c < 3; c++) k.caixa(.5, .008, .02, luz(0xffd6a0, 3), -.6 + c * .6, 1.885, -.1, { b: 0 }); d.luzes.push([0, .1, 1.1, 0xffc888, .5]);
   },
   labor(k, d) {
-    k.caixa(1.78, .72, .8, P.branco, 0, .06, 0); k.caixa(1.7, .06, .72, P.preto, 0, 0, 0); k.caixa(1.88, .035, .92, { c: 0x23272f, r: .25 }, 0, .78, 0, { b: .01 }); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { k.caixa(.5, .2, .012, P.claro, -.58 + i * .58, .1 + j * .225, .402, { b: .006 }); puxador(k,-.58+i*.58,.26+j*.225,.425,.16); }
+    cabinetShell(k,1.78,.72,.8,P.branco,0,.06,0);for(const x of [-.29,.29])k.caixa(.025,.676,.75,P.claro,x,.082,0,{b:0});for(const y of [.30,.525])k.caixa(1.73,.022,.75,P.claro,0,y,0,{b:0}); k.caixa(1.7, .06, .72, P.preto, 0, 0, 0); k.caixa(1.88, .035, .92, { c: 0x23272f, r: .25,l:'furniturePolymer' }, 0, .78, 0, { b: .01 }); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { k.caixa(.5, .2, .012, P.claro, -.58 + i * .58, .1 + j * .225, .402, { b: .006 }); puxador(k,-.58+i*.58,.26+j*.225,.425,.16); }
     const y = .815; k.caixa(.21,.029,.25,P.branco,-.65,y,-.12,{b:.012});
     k.tubo([[-.65,y+.027,-.216],[-.65,y+.15,-.216],[-.65,y+.275,-.185],[-.65,y+.285,-.105]],.029,P.branco,{n:10,seg:8});
     k.caixa(.155,.018,.13,P.grafite,-.65,y+.102,-.09,{b:.004});k.caixa(.08,.003,.052,P.vidro,-.65,y+.122,-.09,{b:0});
@@ -186,13 +187,13 @@ export const BUILD = {
     for(const sign of [-1,1])k.cil(.025,.025,.019,P.grafite,-.65+sign*.048,y+.141,-.19,10,{rz:Math.PI/2});
     k.caixa(.44,.3,.32,P.claro,.62,y,-.2,{b:.022});k.caixa(.365,.135,.016,P.grafite,.62,y+.027,-.035,{b:.006});
     k.quad(.29,.085,P.malha,.62,y+.098,-.026);k.caixa(.39,.015,.28,P.aco,.62,y+.30,-.2,{b:.004}); statusMarker(k,d,'lab',.56,y+.2,-.038,.2,.1,0x59d39a); d.motion.push({kind:'scan',x:-.65,y:y+.128,z:-.09,w:.009,h:.038}); for (let i = 0; i < 3; i++) k.cil(.014, .014, .015, P.grafite, .74, y + .08 + i * .07, -.035, 8, { rx: Math.PI / 2 });
-    [0x59d39a, 0x7ec8e3, 0xf2b35d, 0xff9ec7].forEach((c, i) => { const x = -.3 + i * .09; k.cil(.012, .034, .11, { c, r: .1, e: .55 }, x, y, -.26, 12); k.cil(.013, .013, .05, { ...P.vidro }, x, y + .1, -.26, 8); }); k.caixa(.34, .02, .05, P.madeira, -.15, y + .09, -.1); for (let i = 0; i < 7; i++) k.cil(.01, .01, .12, { c: CORES[i % 6], r: .1, e: .25 }, -.29 + i * .046, y + .01, -.1, 6);
-    monitor(k, .16, y, -.22, 'perda', .44, .27, 0); teclado(k, .1, y, .2); k.caixa(.3, .08, .24, { c: 0x2f7a4a, r: .5 }, -.55, y, .22, { b: .006 }); for (let i = 0; i < 6; i++) k.caixa(.03 + d.r() * .03, .02, .03, i % 2 ? P.preto : P.latao, -.65 + (i % 3) * .09, y + .08, .17 + Math.floor(i / 3) * .09, { b: .003 }); // placa de protótipo
+    [0x59d39a, 0x7ec8e3, 0xf2b35d, 0xff9ec7].forEach((c, i) => { const x = -.3 + i * .09; hollowVessel(k,x,y,-.26,[[.034,0],[.034,.016],[.013,.093],[.013,.15]],{...P.vidro,c:0xe4f1fa},{wall:.003,floor:.004,seg:12});k.cil(.020,.030,.055,{c,r:.17,l:'furnitureWater'},x,y+.005,-.26,12,{b:0}); }); k.caixa(.34, .02, .05, P.madeira, -.15, y + .09, -.1); for (let i = 0; i < 7; i++) k.cil(.01, .01, .12, { c: CORES[i % 6], r: .1, e: .25 }, -.29 + i * .046, y + .01, -.1, 6);
+    monitor(k, .16, y, -.22, 'perda', .44, .27, 0); teclado(k, .1, y, .2); k.caixa(.3, .08, .24, { c: 0x2f7a4a, r: .5,l:'furniturePCB' }, -.55, y, .22, { b: .006 }); for (let i = 0; i < 6; i++) k.caixa(.03 + d.r() * .03, .02, .03, i % 2 ? P.preto : P.latao, -.65 + (i % 3) * .09, y + .08, .17 + Math.floor(i / 3) * .09, { b: .003 }); // placa de protótipo
     cadeira(k, -.1, .72, Math.PI, 0x3d3f47); d.assentos.push([-.1, .72, Math.PI, .47, 'digita']); d.luzes.push([0, 0, 1.6, 0xcfe4ff, .5]);
   },
   holo(k, d) {
     k.cil(.78, .88, .1, P.escuro, 0, 0, 0, 36); k.cil(.62, .7, .5, P.grafite, 0, .1, 0, 36); k.cil(.86, .74, .07, P.escuro, 0, .58, 0, 36); k.toro(.8, .012, luz(0x4ab4ff, 3), 0, .652, 0, { rx: Math.PI / 2, s2: 40 }); k.toro(.73, .01, luz(0x4ab4ff, 2.2), 0, .11, 0, { rx: Math.PI / 2, s2: 40 }); k.cil(.52, .52, .012, luz(0x1c5a94, 1.1), 0, .648, 0, 36); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; k.caixa(.1, .3, .02, { c: 0x2a6fb3, e: .7 }, Math.cos(a) * .655, .2, Math.sin(a) * .655, { ry: -a + Math.PI / 2 }); }
-    d.holo = [0, 1.45, 0]; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4, x = Math.cos(a) * 1.12, z = Math.sin(a) * 1.12; d.assentos.push([x, z, Math.atan2(-x, -z), 0, 'observa']); } d.luzes.push([0, 0, 2.1, 0x52b4ff, 1]);
+    k.toro(.51,.009,P.aco,0,.663,0,{rx:Math.PI/2,s1:5,s2:24});d.holo = [0, 1.45, 0]; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4, x = Math.cos(a) * 1.12, z = Math.sin(a) * 1.12; d.assentos.push([x, z, Math.atan2(-x, -z), 0, 'observa']); } d.luzes.push([0, 0, 2.1, 0x52b4ff, 1]);
   },
   anotacao(k, d) {
     for (const z of [-.5, .42]) { k.caixa(1.76, .035, .56, P.carvalho, 0, .61, z, { b: .01 }); for (const s of [-1, 1]) { k.caixa(.04, .61, .46, P.branco, s * .82, 0, z); } for (const x of [-.45, .45]) { k.em(x, .645, z - .1, 0, 0, 0, k => { k.caixa(.32, .012, .2, P.aco, 0, 0, .08, { b: .005 }); k.caixa(.27, .004, .1, P.escuro, 0, .012, .06, { b: 0 }); k.tela(.31, .19, pick(d, ['texto', 'design', 'graficos', 'texto']), 0, .115, -.05, 0, -.25); }); k.caixa(.13, .05, .18, tinta(pick(d, CORES), .7), x + .3, .645, z + .06, { b: .004 }); } }
@@ -200,7 +201,7 @@ export const BUILD = {
   },
   rack(k, d, liq) {
     const n = liq ? 6 : 4, H = 2.08; k.caixa(.86, .07, .92, P.preto, 0, 0, 0); for (const s of [-1, 1]) { k.caixa(.035, H - .07, .9, P.grafite, s * .4125, .07, 0, { b: .006 }); k.caixa(.045, H - .1, .03, P.aco, s * .375, .08, .435, { b: .004 }); for (let i = 0; i < 14; i++) k.quad(.012, .012, P.preto, s * .375, .18 + i * .135, .452); }
-    k.caixa(.86, .05, .92, P.escuro, 0, H, 0); k.caixa(.78, H - .12, .02, P.malha, 0, .09, -.44, { b: .004 }); k.caixa(.03, .2, .025, P.aco, .3, 1, -.46); k.caixa(.78, H - .12, .5, P.preto, 0, .09, -.08, { b: 0 });
+    k.caixa(.86, .05, .92, P.escuro, 0, H, 0); k.caixa(.78, H - .12, .02, P.malha, 0, .09, -.44, { b: .004 }); k.caixa(.03, .2, .025, P.aco, .3, 1, -.46); k.caixa(.74,H-.12,.018,P.preto,0,.09,-.404,{b:0});
     for(let i=0;i<n;i++){const h=(H-.26)/n,y=.14+i*h;d.slots.push([0,y,.2,.7,h*.9,.46,'srv']);
       for(const sign of [-1,1]){k.caixa(.018,h*.76,.019,P.grafite,sign*.352,y+h*.06,.441,{b:0});k.caixa(.024,h*.23,.024,P.aco,sign*.354,y+h*.14,.447,{b:0});}
       k.caixa(.68,.011,.022,P.grafite,0,y+h*.92,.432,{b:0});
@@ -217,7 +218,7 @@ export const BUILD = {
     k.chao(-2.9, .06, 2.9, .9, .006, { c: 0x6f7988, m: .5, r: .5, l: 'malha' }); if (liq) for (const [y, m] of [[2.5, P.azul], [2.62, P.vermelho]]) k.cil(.055, .055, 5.9, m, 0, y - 2.95, -.85, 10, { rz: Math.PI / 2 }); else k.caixa(5.9, .05, .3, P.aco, 0, 2.45, -.6, { b: .01 }); d.luzes.push([-1.5, .5, 2, liq ? 0x54b8ff : 0x9fe8d8, .5], [1.5, .5, 2, liq ? 0x54b8ff : 0x9fe8d8, .5]);
   },
   reservatorio(k, d) {
-    k.cil(.98, 1, .12, P.concreto, 0, 0, 0, 30); k.cil(.86, .86, 2.3, { c: 0xdfe5ea, r: .5, l: 'canelado', m: .1 }, 0, .12, 0, 30, { b: .02 }); k.cil(.05, .88, .26, P.claro, 0, 2.42, 0, 30, { b: 0 }); for (const y of [.5, 1.3, 2.1]) k.toro(.87, .02, P.aco, 0, y, 0, { rx: Math.PI / 2, s2: 34, s1: 5 }); k.caixa(.2, 1.9, .05, P.preto, 0, .32, .87, { b: .01 }); d.nivel = [0, .36, .9, .13, 1.82, .03]; for (const s of [-.11, .11]) k.caixa(.02, 2.5, .02, P.amarelo, .62 + s * .8, .1, .66 - s * .8, { b: 0 }); for (let i = 0; i < 9; i++) k.caixa(.22, .015, .015, P.amarelo, .62, .4 + i * .25, .66, { ry: .78, b: 0 }); k.cil(.08, .08, .9, P.azul, -.78, 0, .55, 12); k.quad(.5, .24, P.azul, 0, 2.3, .872);
+    k.cil(.98, 1, .12, P.concreto, 0, 0, 0, 30); k.cil(.86, .86, 2.3, { c: 0xdfe5ea, r: .5, l: 'canelado', m: .1 }, 0, .12, 0, 30, { b: .02 }); k.cil(.05,.88,.26,P.claro,0,2.42,0,30,{b:0});k.toro(.07,.008,P.aco,0,2.64,0,{rx:Math.PI/2,s1:5,s2:16}); for (const y of [.5, 1.3, 2.1]) k.toro(.87, .02, P.aco, 0, y, 0, { rx: Math.PI / 2, s2: 34, s1: 5 }); k.caixa(.2, 1.9, .05, P.preto, 0, .32, .87, { b: .01 }); d.nivel = [0, .36, .9, .13, 1.82, .03]; for (const s of [-.11, .11]) k.caixa(.02, 2.5, .02, P.amarelo, .62 + s * .8, .1, .66 - s * .8, { b: 0 }); for (let i = 0; i < 9; i++) k.caixa(.22, .015, .015, P.amarelo, .62, .4 + i * .25, .66, { ry: .78, b: 0 }); k.cil(.08, .08, .9, P.azul, -.78, 0, .55, 12); k.quad(.5, .24, P.azul, 0, 2.3, .872);
   },
   etar(k, d) {
     for (const x of [-.85,.39]) {
@@ -227,14 +228,14 @@ export const BUILD = {
         k.caixa(t,rim-base,e,P.concreto,x+side*(w-t)/2,base,0,{b:.008});
         k.caixa(w-2*t,rim-base,t,P.concreto,x,base,side*(e-t)/2,{b:.006});
       }
-      k.caixa(w-2*t-.018,water-base-.008,e-2*t-.018,{c:x<0?0x5f7f58:0x3f8f9a,r:.12},x,base+.005,0,{b:0});
+      k.caixa(w-2*t-.018,water-base-.008,e-2*t-.018,{c:x<0?0x5f7f58:0x3f8f9a,r:.12,l:'furnitureWater'},x,base+.005,0,{b:0});
       d.motion.push({kind:'water',x,y:water+.008,z:0,r:.34,index:x<0?0:1});
       k.caixa(w,.045,.15,P.aco,x,.735,.1,{b:.006});
       for(const side of [-1,1])k.caixa(w,.019,.014,P.amarelo,x,.795,.1+side*.065,{b:0});
     } const rx = { c: 0x7a4fa8, r: .45, m: .2 };
     k.caixa(.42, 1.5, 1.5, P.claro, 1.27, .02, 0, { b: .02 }); aletas(k, .02, .7, 1.2, P.cinza, 1.49, .5, 0, 6); k.tubo([[-.85, .5, -.9], [-.85, .9, -.95], [.39, .9, -.95], [1.25, .9, -.95], [1.25, .9, -.7]], .06, rx, { tensao: 0 }); k.cil(.07, .07, .8, rx, 1.2, 1.5, .4, 10); d.slots.push([1.28, .95, .3, .26, .2, .46, 'visor']); raio(k, 1.27, .7, .757);
   },
-  switch(k, d) { k.caixa(.86, .07, .9, P.preto); for (const s of [-1, 1]) k.caixa(.04, 1.13, .88, P.grafite, s * .41, .07, 0); k.caixa(.78, 1.1, .5, P.preto, 0, .08, -.1, { b: 0 }); k.caixa(.86, .04, .9, P.escuro, 0, 1.2, 0); for (let i = 0; i < 3; i++) d.slots.push([0, .22 + i * .31, .15, .74, .26, .5, 'portas']); k.caixa(.78,1.08,.02,P.malha,0,.09,-.43);equipTrim(k,.86,.9,1.24); for (let i = 0; i < 7; i++) { const x = -.3 + i * .1; k.tubo([[x, .55, .41], [x + .01, .46, .47], [x - .03, .3, .46], [-.36, .16, .44]], .009, tinta([0x3f7ad0, 0xe0b030, 0x3fa070][i % 3], .5)); } k.quad(.4, .02, luz(0x7ec8ff, 2.4), 0, 1.22, .452); d.luzes.push([0, .7, .8, 0x7ec8ff, .25]); },
+  switch(k, d) { k.caixa(.86, .07, .9, P.preto); for (const s of [-1, 1]) k.caixa(.04, 1.13, .88, P.grafite, s * .41, .07, 0); k.caixa(.74,1.1,.018,P.preto,0,.08,-.404,{b:0}); k.caixa(.86, .04, .9, P.escuro, 0, 1.2, 0); for (let i = 0; i < 3; i++) d.slots.push([0, .22 + i * .31, .15, .74, .26, .5, 'portas']); k.caixa(.78,1.08,.02,P.malha,0,.09,-.43);equipTrim(k,.86,.9,1.24); for (let i = 0; i < 7; i++) { const x = -.3 + i * .1; k.tubo([[x, .55, .41], [x + .01, .46, .47], [x - .03, .3, .46], [-.36, .16, .44]], .009, tinta([0x3f7ad0, 0xe0b030, 0x3fa070][i % 3], .5)); } k.quad(.4, .02, luz(0x7ec8ff, 2.4), 0, 1.22, .452); d.luzes.push([0, .7, .8, 0x7ec8ff, .25]); },
   switchdesk(k,d) {
     k.caixa(.62,.08,.48,P.grafite,0,0,0,{b:.02});
     k.caixa(.5,.48,.32,P.aco,0,.08,0,{b:.02});
@@ -247,13 +248,13 @@ export const BUILD = {
     BUILD.switch(k,d);k.quad(.75,.07,luz(0x55e0d0,2.6),0,1.12,.454);
   },
   switchfabric(k,d) {
-    k.caixa(.88,.08,.88,P.grafite,0,0,0);k.caixa(.83,1.82,.78,P.escuro,0,.08,0,{b:.028});
+    k.caixa(.88,.08,.88,P.grafite,0,0,0);cabinetShell(k,.83,1.82,.78,P.escuro,0,.08,0,{wall:.025});
     k.caixa(.77,1.62,.03,P.claro,0,.14,.399,{b:.01});
     for(let j=0;j<4;j++){k.caixa(.7,.31,.032,P.grafite,0,.24+j*.35,.428);for(let i=0;i<8;i++){const x=-.292+i*.083;k.caixa(.053,.054,.012,P.preto,x,.33+j*.35,.449);statusMarker(k,d,'network',x,.42+j*.35,.451,.021,.012,j%2?0x55e0d0:0x7b9dff,j*8+i);}}
     k.quad(.66,.05,luz(0x8eb8ff,3),0,1.85,.399);d.luzes.push([0,.45,1.15,0x7b9dff,.35]);
   },
-  storage(k, d) { k.caixa(.86, .07, .9, P.preto); for (const s of [-1, 1]) k.caixa(.04, 1.8, .88, P.claro, s * .41, .07, 0); k.caixa(.78, 1.78, .5, P.preto, 0, .08, -.1, { b: 0 }); k.caixa(.86, .05, .9, P.claro, 0, 1.87, 0); for (let i = 0; i < 3; i++) d.slots.push([0, .16 + i * .56, .18, .74, .5, .46, 'discos']); k.caixa(.78,1.76,.02,P.malha,0,.09,-.43);equipTrim(k,.86,.9,1.92); k.quad(.4, .02, luz(0xa99bf5, 2.4), 0, 1.895, .452); d.luzes.push([0, .7, .8, 0x9a8cff, .25]); },
-  fibra(k, d) { k.caixa(.4, 1.05, .28, P.claro, 0, .1, 0); k.caixa(.34, .1, .22, P.concreto, 0, 0, 0); k.caixa(.34, .9, .012, P.branco, 0, .18, .142); k.cil(.012, .012, .02, P.cromo, .12, .6, .15, 8, { rx: Math.PI / 2 }); etiqueta(k, 0, .95, .151); for (let i = 0; i < 4; i++) k.quad(.018, .018, luz(i ? 0x59d39a : 0xf2b35d, 3.4), -.06 + i * .04, .8, .151); for (let i = 0; i < 3; i++) k.tubo([[-.1 + i * .1, 1.14, 0], [-.1 + i * .1, 1.35, 0], [-.16 + i * .09, 1.55, -.1], [-.3, 1.7, -.32]], .014, i === 1 ? P.amarelo : P.borracha); },
+  storage(k, d) { k.caixa(.86, .07, .9, P.preto); for (const s of [-1, 1]) k.caixa(.04, 1.8, .88, P.claro, s * .41, .07, 0); k.caixa(.74,1.78,.018,P.preto,0,.08,-.404,{b:0}); k.caixa(.86, .05, .9, P.claro, 0, 1.87, 0); for (let i = 0; i < 3; i++) d.slots.push([0, .16 + i * .56, .18, .74, .5, .46, 'discos']); k.caixa(.78,1.76,.02,P.malha,0,.09,-.43);equipTrim(k,.86,.9,1.92); k.quad(.4, .02, luz(0xa99bf5, 2.4), 0, 1.895, .452); d.luzes.push([0, .7, .8, 0x9a8cff, .25]); },
+  fibra(k, d) { k.caixa(.4, 1.05, .28, P.claro, 0, .1, 0); k.caixa(.34, .1, .22, P.concreto, 0, 0, 0); k.caixa(.34,.9,.012,P.branco,0,.18,.142);for(const x of [-.145,.145])k.caixa(.018,.64,.012,P.grafite,x,.25,.15,{b:.002});k.quad(.21,.10,P.malha,0,.32,.149); k.cil(.012, .012, .02, P.cromo, .12, .6, .15, 8, { rx: Math.PI / 2 }); etiqueta(k, 0, .95, .151); for (let i = 0; i < 4; i++) k.quad(.018, .018, luz(i ? 0x59d39a : 0xf2b35d, 3.4), -.06 + i * .04, .8, .151); for (let i = 0; i < 3; i++) k.tubo([[-.1 + i * .1, 1.14, 0], [-.1 + i * .1, 1.35, 0], [-.16 + i * .09, 1.55, -.1], [-.3, 1.7, -.32]], .014, i === 1 ? P.amarelo : P.borracha); },
   noc(k, d) {
     for (let i = -1; i <= 1; i++) { k.em(i * .92, 0, .12 - Math.abs(i) * .02, -i * .16, 0, 0, k => { k.caixa(.96, .035, .56, { c: 0x2a303b, r: .4 }, 0, .61, 0, { b: .01 }); k.caixa(.9, .56, .03, P.grafite, 0, .05, -.22); k.caixa(.9, .01, .01, luz(0x4ab4ff, 2.4), 0, .59, .26, { b: 0 }); monitor(k, -.22, .645, -.1, ['rede', 'terminal', 'graficos'][i + 1], .4, .24, .12); monitor(k, .22, .645, -.1, ['graficos', 'rede', 'perda'][i + 1], .4, .24, -.12); teclado(k, 0, .645, .16); }); }
     k.caixa(2.8, .08, .12, P.grafite, 0, 1.05, -.88); for (const s of [-1.3, 1.3]) k.caixa(.08, 2.3, .1, P.grafite, s, 0, -.9); [['mapa', 0, 1.22], ['perda', -.98, .68], ['rede', .98, .68]].forEach(([t, x, w]) => k.tela(w, .84, t, x, 1.62, -.82)); k.caixa(2.75, .03, .05, luz(0x4ab4ff, 2), 0, 2.1, -.86);
@@ -270,22 +271,22 @@ export const BUILD = {
     for (const x of [-.85, .85]) { k.caixa(1.35, .1, 1.2, P.concreto, x, 0, 0); k.caixa(.9, 1.1, .7, P.verdeT, x, .15, 0, { b: .03 }); for (const s of [-1, 1]) aletas(k, .8, .85, .18, P.verdeT, x, .25, s * .44, 10, true); for (const q of [-.25, 0, .25]) { for (let i = 0; i < 4; i++) k.cil(.045, .065, .06, { c: 0x8a4a34, r: .2 }, x + q, 1.25 + i * .06, 0, 10); k.tubo([[x + q, 1.5, 0], [x + q, 1.8, .2], [Math.sign(x) + q * .2, 2.4, .5]], .01, P.cobre); } k.cil(.09, .09, .5, P.verdeT, x, 1.36, -.25, 12, { rz: Math.PI / 2 }); raio(k, x + .2, .9, .54); }
     for (let i = 0; i <= 8; i++) k.cil(.02, .02, 1, P.aco, -1.92 + i * .48, 0, 1.42, 6); for (const y of [.12, .5, .95]) k.caixa(3.86, .02, .015, P.aco, 0, y, 1.42, { b: 0 }); k.caixa(3.84, .85, .008, { ...P.vidro, c: 0xcfd6de }, 0, .1, 1.42, { b: 0 }); raio(k, 0, .65, 1.44);
   },
-  ups(k, d) { k.caixa(.8, .06, .8, P.preto); k.caixa(.84,1.7,.82,P.claro,0,.06,0,{b:.02});equipTrim(k,.84,.82,1.76); k.caixa(.72, .74, .015, P.branco, 0, .12, .412); aletas(k, .6, .4, .02, P.cinza, 0, .3, .42, 9); d.slots.push([0, 1.36, .19, .44, .22, .46, 'visor']); k.caixa(.72, .56, .015, P.branco, 0, .76, .412, { b: .005 }); etiqueta(k, -.2, 1.2, .422); k.caixa(.02, .3, .03, P.escuro, .3, .9, .425); k.caixa(.6, .03, .5, P.grafite, 0, 1.76, 0); aletas(k, .5, .03, .4, P.preto, 0, 1.785, 0, 9, true); },
+  ups(k, d) { k.caixa(.8, .06, .8, P.preto); cabinetShell(k,.84,1.7,.82,P.claro,0,.06,0,{wall:.025});equipTrim(k,.84,.82,1.76);k.caixa(.73,1.64,.022,P.grafite,0,.09,.385,{b:.006}); k.caixa(.72, .74, .015, P.branco, 0, .12, .412); aletas(k, .6, .4, .02, P.cinza, 0, .3, .42, 9); d.slots.push([0, 1.36, .19, .44, .22, .46, 'visor']); k.caixa(.72, .56, .015, P.branco, 0, .76, .412, { b: .005 }); etiqueta(k, -.2, 1.2, .422); k.caixa(.02,.3,.03,P.escuro,.3,.9,.425);k.quad(.18,.05,P.papel,-.15,.68,.421); k.caixa(.6, .03, .5, P.grafite, 0, 1.76, 0); aletas(k, .5, .03, .4, P.preto, 0, 1.785, 0, 9, true); },
   gerador(k, d) {
-    const c = { c: 0x3a6a8f, m: .15, r: .42 }; k.caixa(1.86, .1, .86, P.preto); k.caixa(1.8, .98, .8, c, 0, .1, 0, { b: .035 }); aletas(k, .42, .62, .02, P.preto, -.62, .28, .405, 11); for (const x of [-.05, .5]) { k.caixa(.5, .74, .012, { ...c, k: 1.12 }, x, .2, .402, { b: .006 }); k.caixa(.03, .1, .025, P.escuro, x + .18, .52, .415); } raio(k, .5, .72, .412); d.slots.push([-.05, .62, .18, .24, .15, .46, 'visor']);
+    const c = { c: 0x3a6a8f, m: .15, r: .42,l:'furnitureEnamel' }; k.caixa(1.86, .1, .86, P.preto); cabinetShell(k,1.8,.98,.8,c,0,.1,0,{wall:.032});k.caixa(.56,.64,.52,P.grafite,-.25,.19,-.03,{b:.025});k.cil(.18,.18,.52,P.aco,.43,.29,-.03,16,{rz:Math.PI/2});k.caixa(.42,.64,.025,P.malha,-.62,.28,.384,{b:.003});k.caixa(1.72,.88,.023,c,0,.16,.376,{b:.006});k.caixa(.42,.62,.025,P.malha,-.62,.28,.391,{b:0}); aletas(k, .42, .62, .02, P.preto, -.62, .28, .405, 11); for (const x of [-.05, .5]) { k.caixa(.5, .74, .012, { ...c, k: 1.12 }, x, .2, .402, { b: .006 }); k.caixa(.03, .1, .025, P.escuro, x + .18, .52, .415); } raio(k, .5, .72, .412); d.slots.push([-.05, .62, .18, .24, .15, .46, 'visor']);
     k.cil(.055, .055, .42, P.aco, .6, 1.08, -.12, 12); k.cil(.09, .09, .34, P.grafite, .3, 1.1, -.12, 14, { rz: Math.PI / 2 }); k.caixa(.09, .012, .11, P.aco, .63, 1.5, -.12, { rz: .5 }); for (const x of [-.7, .7]) k.toro(.05, .012, P.amarelo, x, 1.1, .2, { ry: Math.PI / 2, s1: 6, s2: 12 }); ventilador(k,d,-.55,1.126,0,.24); k.caixa(1.82, .05, .82, P.amarelo, 0, .1, 0, { b: .02 }); d.fumaca = [.6, 1.6, -.12];
   },
-  bateria(k, d) { k.caixa(1.84, .08, .82, P.preto); k.caixa(1.82, 1.2, .8, P.branco, 0, .08, 0, { b: .025 }); for (let i = 0; i < 6; i++) { k.caixa(.27, .96, .014, P.claro, -.735 + i * .294, .18, .402, { b: .006 }); k.caixa(.04,.55,.014,P.grafite,-.735+i*.294,.42,.412,{b:.004});d.motion.push({kind:'battery',x:-.735+i*.294,y:.42,z:.424,w:.028,h:.54,index:i}); k.caixa(.1, .016, .02, P.grafite, -.735 + i * .294, .28, .414); } aletas(k, 1.5, .03, .5, P.grafite, 0, 1.28, 0, 16, true); etiqueta(k, .7, 1.2, .402, .14); d.luzes.push([0, .6, 1, 0x59d39a, .35]); },
+  bateria(k, d) { k.caixa(1.84, .08, .82, P.preto); cabinetShell(k,1.82,1.2,.8,P.branco,0,.08,0,{wall:.027});for(const x of [-.735,-.441,-.147,.147,.441,.735])k.caixa(.24,.88,.60,P.grafite,x,.16,-.01,{b:.012}); for (let i = 0; i < 6; i++) { k.caixa(.27, .96, .014, P.claro, -.735 + i * .294, .18, .402, { b: .006 }); k.caixa(.04,.55,.014,P.grafite,-.735+i*.294,.42,.412,{b:.004});d.motion.push({kind:'battery',x:-.735+i*.294,y:.42,z:.424,w:.028,h:.54,index:i}); k.caixa(.1, .016, .02, P.grafite, -.735 + i * .294, .28, .414); } aletas(k, 1.5, .03, .5, P.grafite, 0, 1.28, 0, 16, true); etiqueta(k, .7, 1.2, .402, .14); d.luzes.push([0, .6, 1, 0x59d39a, .35]); },
   solar(k, d) { for (let i = -1; i <= 1; i++) for (let j = 0; j < 2; j++) { const x = i * .96, z = -.42 + j * .92; k.em(x, .5, z, 0, .5, 0, k => { k.caixa(.9, .025, .84, P.solar, 0, 0, 0, { b: .004 }); for (const s of [-1, 1]) { k.caixa(.92, .035, .022, P.aco, 0, -.005, s * .42, { b: .004 }); k.caixa(.022, .035, .84, P.aco, s * .45, -.005, 0, { b: .004 }); } }); k.cil(.02, .02, .7, P.aco, x, 0, z - .28, 7); k.cil(.02, .02, .28, P.aco, x, 0, z + .28, 7); k.caixa(.5, .05, .12, P.concreto, x, 0, z - .28); k.caixa(.5, .05, .12, P.concreto, x, 0, z + .28); } k.caixa(.28, .34, .12, P.claro, 1.3, .1, .02); },
-  ac(k, d) { k.caixa(.86, .62, .5, P.branco, 0, .1, -.05, { b: .03 }); for (const x of [-.3, .3]) k.caixa(.08, .1, .46, P.grafite, x, 0, -.05); ventilador(k,d,-.12,.41,.242,.22,true); aletas(k, .2, .46, .015, P.cinza, .3, .18, .202, 9); k.tubo([[.36, .3, -.28], [.4, .3, -.4], [.4, .05, -.42]], .02, P.cobre); etiqueta(k, .3, .66, .206); },
-  crac(k, d) { k.caixa(1.84, .08, .8, P.preto); k.caixa(1.84, 1.78, .8, P.claro, 0, .08, 0, { b: .025 }); for (const x of [-.6, 0, .6]) { k.caixa(.56, 1.6, .012, P.branco, x, .18, .402, { b: .006 }); aletas(k, .46, .8, .018, P.cinza, x, .26, .41, 15); k.caixa(.025, .16, .025, P.escuro, x + .22, 1.2, .415); } d.slots.push([0, 1.44, .18, .32, .18, .46, 'visor']); for (const x of [-.45, .45]) ventilador(k,d,x,1.915,0,.32); k.cil(.05, .05, .5, P.azul, .82, 1.84, -.3, 10); k.cil(.05, .05, .5, P.vermelho, .68, 1.84, -.3, 10); d.luzes.push([0, .7, 1.2, 0x9fd0ff, .3]); },
+  ac(k, d) { cabinetShell(k,.86,.62,.5,P.branco,0,.1,-.05,{wall:.024});k.caixa(.77,.54,.025,P.malha,0,.14,.188,{b:.004}); for (const x of [-.3, .3]) k.caixa(.08, .1, .46, P.grafite, x, 0, -.05); ventilador(k,d,-.12,.41,.242,.22,true); aletas(k, .2, .46, .015, P.cinza, .3, .18, .202, 9); k.tubo([[.36, .3, -.28], [.4, .3, -.4], [.4, .05, -.42]], .02, P.cobre); etiqueta(k, .3, .66, .206); },
+  crac(k, d) { k.caixa(1.84, .08, .8, P.preto); cabinetShell(k,1.84,1.78,.8,P.claro,0,.08,0,{wall:.026});k.caixa(1.70,.9,.48,P.malha,0,.24,-.045,{b:.006}); for (const x of [-.6, 0, .6]) { k.caixa(.56, 1.6, .012, P.branco, x, .18, .402, { b: .006 }); aletas(k, .46, .8, .018, P.cinza, x, .26, .41, 15); k.caixa(.025, .16, .025, P.escuro, x + .22, 1.2, .415); } d.slots.push([0, 1.44, .18, .32, .18, .46, 'visor']); for (const x of [-.45, .45]) ventilador(k,d,x,1.915,0,.32); k.cil(.05, .05, .5, P.azul, .82, 1.84, -.3, 10); k.cil(.05, .05, .5, P.vermelho, .68, 1.84, -.3, 10); d.luzes.push([0, .7, 1.2, 0x9fd0ff, .3]); },
   torre(k, d) {
     k.cil(.98, 1, .16, P.concreto, 0, 0, 0, 28); k.cil(.86, .86, .1, { c: 0x3a6f8a, r: .08 }, 0, .1, 0, 28, { b: 0 }); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + .2; k.caixa(.05, .34, .05, P.aco, Math.cos(a) * .82, .14, Math.sin(a) * .82, { ry: -a }); }
     k.loft([[.44, .9, .9], [.46, .92, .92], [.7, .86, .86], [1.1, .76, .76], [1.5, .71, .71], [1.72, .74, .74], [1.95, .8, .8], [1.98, .8, .8], [1.98, .74, .74], [1.7, .68, .68]], { c: 0xc9d2da, m: .15, r: .5, l: 'canelado' }, 0, 0, 0, 32, { tampa: false }); k.cil(.7, .7, .02, P.preto, 0, 1.68, 0, 24, { b: 0 }); for (const y of [.62, 1.2, 1.9]) k.toro(y < 1 ? .885 : y < 1.5 ? .755 : .81, .014, P.aco, 0, y, 0, { rx: Math.PI / 2, s2: 32, s1: 5 });
     ventilador(k, d, 0, 1.93, 0, .7); for (const s of [-.1, .1]) k.caixa(.02, 1.6, .02, P.amarelo, s, .4, .93, { rx: -.08 }); for (let i = 0; i < 7; i++) k.caixa(.2, .015, .015, P.amarelo, 0, .5 + i * .22, .925 - i * .018, { b: 0 }); k.cil(.07, .07, .7, P.azul, .9, .02, -.5, 12); d.nevoa = [0, 2.1, 0];
   },
-  freecool(k, d) { for (const x of [-1.25, 0, 1.25]) for (const z of [-.3, .3]) k.caixa(.08, .36, .08, P.aco, x, 0, z); k.caixa(2.84, .52, .82, P.claro, 0, .34, 0, { b: .025 }); for (const s of [-1, 1]) k.caixa(2.7, .4, .012, { ...P.chapa, gira: 0 }, 0, .4, s * .412, { b: 0 }); for (const x of [-.92, 0, .92]) ventilador(k,d,x,.918,0,.35); k.cil(.05, .05, .5, P.azul, 1.44, .5, -.2, 10, { rz: Math.PI / 2 }); k.cil(.05, .05, .5, P.vermelho, 1.44, .5, .15, 10, { rz: Math.PI / 2 }); },
-  cdu(k, d) { k.caixa(.84, .07, .78, P.preto); k.caixa(.84,1.62,.78,P.claro,0,.07,0,{b:.025});equipTrim(k,.84,.78,1.69); k.caixa(.72, .82, .012, P.vidro, 0, .16, .4, { b: 0 }); k.caixa(.7, .8, .01, P.preto, 0, .17, .388, { b: 0 }); for (const [x, m] of [[-.18, P.azul], [.18, P.vermelho]]) { k.cil(.045, .045, .74, m, x, .2, .39, 12); k.cil(.09, .09, .16, P.grafite, x, .42, .39, 14); k.cil(.07, .07, .56, m, x, 1.69, 0, 12); k.cil(.095, .095, .05, P.aco, x, 1.72, 0, 14); k.toro(.075, .012, P.amarelo, x, 1.98, .1, { s1: 6, s2: 14 }); } d.slots.push([0, 1.2, .17, .4, .24, .46, 'visor']); d.luzes.push([0, .6, .9, 0x54b8ff, .3]); },
+  freecool(k, d) { for (const x of [-1.25, 0, 1.25]) for (const z of [-.3, .3]) k.caixa(.08, .36, .08, P.aco, x, 0, z); cabinetShell(k,2.84,.52,.82,P.claro,0,.34,0,{wall:.025});k.caixa(2.68,.43,.62,P.malha,0,.385,0,{b:.01}); for (const s of [-1, 1]) k.caixa(2.7, .4, .012, { ...P.chapa, gira: 0 }, 0, .4, s * .412, { b: 0 }); for (const x of [-.92, 0, .92]) ventilador(k,d,x,.918,0,.35); k.cil(.05, .05, .5, P.azul, 1.44, .5, -.2, 10, { rz: Math.PI / 2 }); k.cil(.05, .05, .5, P.vermelho, 1.44, .5, .15, 10, { rz: Math.PI / 2 }); },
+  cdu(k, d) { k.caixa(.84, .07, .78, P.preto); cabinetShell(k,.84,1.62,.78,P.claro,0,.07,0,{wall:.025});equipTrim(k,.84,.78,1.69); k.caixa(.72, .82, .012, P.vidro, 0, .16, .4, { b: 0 }); k.caixa(.70,.8,.012,P.preto,0,.17,-.32,{b:0});k.caixa(.72,.67,.025,P.branco,0,1.0,.378,{b:.006});k.caixa(.72,.08,.025,P.grafite,0,.08,.378,{b:.004});for(const y of [.17,.98])k.caixa(.71,.05,.65,P.grafite,0,y,0,{b:.005}); for (const [x, m] of [[-.18, P.azul], [.18, P.vermelho]]) { k.cil(.045, .045, .74, m, x, .2, .26, 12); k.cil(.09, .09, .16, P.grafite, x, .42, .26, 14); k.cil(.07, .07, .56, m, x, 1.69, 0, 12); k.cil(.095, .095, .05, P.aco, x, 1.72, 0, 14); k.toro(.075, .012, P.amarelo, x, 1.98, .1, { s1: 6, s2: 14 }); } d.slots.push([0, 1.2, .17, .4, .24, .46, 'visor']); d.luzes.push([0, .6, .9, 0x54b8ff, .3]); },
   calor(k, d) { k.caixa(1.84, .1, .72, P.preto); k.caixa(1.8, .62, .68, P.claro, 0, .1, 0, { b: .025 }); for (let i = 0; i < 6; i++) k.cil(.042, .042, 1.5, P.cobre, 0, .82 + (i % 2) * .13 - .75, -.24 + i * .095, 12, { rz: Math.PI / 2 }); for (const s of [-1, 1]) k.caixa(.05, .32, .62, P.grafite, s * .76, .72, 0); k.quad(.5, .05, luz(0xff8a40, 2), 0, .5, .345); aletas(k, 1.2, .24, .015, P.cinza, 0, .18, .342, 6); k.cil(.06, .06, .5, P.vermelho, .84, .3, -.2, 12, { rz: Math.PI / 2 }); d.luzes.push([0, .4, 1.1, 0xff8a40, .4]); },
   avalia(k, d) {
     k.caixa(1.7,.07,.76,P.claro,0,.7,-.28);
@@ -319,12 +320,12 @@ export const BUILD = {
     d.luzes.push([0,-.1,1.5,0x43e0ba,.4]);
   },
   firewall(k,d) {
-    k.caixa(.82,.08,.68,P.grafite,0,0,0); k.caixa(.75,1.1,.62,P.escuro,0,.08,0);
+    k.caixa(.82,.08,.68,P.grafite,0,0,0); cabinetShell(k,.75,1.1,.62,P.escuro,0,.08,0,{wall:.024});
     for(let i=0;i<5;i++){k.caixa(.66,.13,.025,P.aco,0,.15+i*.19,.323);for(let j=0;j<4;j++)statusMarker(k,d,'firewall',-.24+j*.075,.21+i*.19,.34,.025,.025,j%2?0x55df9a:0x62baff,i*4+j);}
     k.quad(.3,.07,P.amarelo,0,1.09,.342);d.luzes.push([0,.35,1,0x41b5ff,.25]);
   },
   backupseg(k,d) {
-    k.caixa(.84,.08,.8,P.grafite,0,0,0);k.caixa(.78,1.42,.74,P.claro,0,.08,0);
+    k.caixa(.84,.08,.8,P.grafite,0,0,0);cabinetShell(k,.78,1.42,.74,P.claro,0,.08,0,{wall:.025});
     k.caixa(.7,1.28,.05,P.grafite,0,.15,.395,{b:.015});
     for(let i=0;i<4;i++){k.caixa(.54,.15,.035,P.aco,0,.27+i*.22,.435);statusMarker(k,d,'backup',.2,.32+i*.22,.456,.035,.035,0x72d6ff,i);}
     k.toro(.09,.016,P.cromo,-.18,1.26,.439,{s1:8,s2:18});k.caixa(.17,.027,.027,P.cromo,-.18,1.245,.451);
@@ -384,7 +385,7 @@ function gradeDobrada(k,d,type) {
   }
   d.fence=true;
 }
-const vasinho = (k, x, y, z) => { k.cil(.05, .04, .08, P.ceramica, x, y, z, 10); for (let i = 0; i < 5; i++) folhao(k, x, y + .07, z, i * 1.26, .14, .04, .6, P.folha2); };
+const vasinho = (k, x, y, z) => { hollowVessel(k,x,y,z,[[.04,0],[.042,.012],[.05,.08]],P.ceramica,{wall:.006,floor:.008,seg:10});k.cil(.043,.043,.004,P.terra,x,y+.06,z,10,{b:0}); for (let i = 0; i < 5; i++) folhao(k, x, y + .07, z, i * 1.26, .14, .04, .6, P.folha2); };
 BUILD.rackliq = (k, d) => BUILD.rack(k, d, true); BUILD.switch2 = BUILD.switch; BUILD.salaoliq = (k, d) => BUILD.salao(k, d, true);
 
 /** Anotações vazias de um módulo, com sorteio estável pela identidade */
