@@ -299,3 +299,11 @@ A copa e os sofás existentes, inclusive sofás no pátio, podem ser usados. For
 - `src/render/paisagem.js`: profundidade da bacia usada antes de permitir passeio de barco, sem alterar a simulação da água.
 - `src/render/cenario.js` e `street-plaza.js`: acabamento da carroceria, sinalização tátil e faixa de bicicleta separada da travessia, dos clientes e do passeio com cachorro.
 - `tests/urban-detail.mjs`: percursos, interação, guarda-chuva, pose do ciclista, redução/pausa e restrição do passeio aquático.
+
+### Preferências do sandbox
+
+- `src/sim/sandbox.js`: oito flags independentes e estritamente limitadas ao modo sandbox; normalização retrocompatível das opções.
+- `src/sim/sandbox-actions.js`: alteração durante a partida, sem avançar o relógio; pesquisas, obras e entregas existentes concluídas quando a facilidade correspondente é ativada. Desativar não desfaz o que já foi concluído.
+- `src/ui/sandbox-options.js`: configurações acessíveis no início da partida e em Empresa → Finanças, com seleção e limpeza individuais/conjuntas.
+- `src/sim/infra.js`, `deliveries.js`, `agua.js`, `model-lifecycle.js`, `compute.js`: catálogo completo, disponibilidade comercial e licenças, estoque ampliado, montagem com compra automática contabilizada, entrega imediata na caixa da instalação e obras sem espera; mantêm compatibilidade e limites físicos.
+- `tests/sandbox-options.mjs`: independência, operações reais, compatibilidade de saves, menus e exclusividade do sandbox.

@@ -1,3 +1,4 @@
+import {sandboxFlag} from './sandbox.js';
 import {calendarDuration} from './calendar.js';
 import { PARTS } from '../data/hardware.js';
 import { note, emit, yes, no, rnd } from './core.js';
@@ -29,12 +30,14 @@ export function putInStock(S, part, qty, used) {
   const i = S.inventory.find(x => x.part === part && !!x.used === !!used);
   if (i) i.qty += qty; else S.inventory.push({ part, qty, used: !!used });
 }
-export function advanceDeliveries(S) {
+export function advanceDeliveries(S,instantOnly=false) {
+  const instant=sandboxFlag(S,'instantDelivery');
+  if(instantOnly&&!instant)return;
   const batches = new Map(), pending = [];
   for (const o of S.orders) {
-    if (--o.eta > 0) { transportIncident(S, o); pending.push(o); continue; }
+    if (!instant&&--o.eta > 0) { transportIncident(S, o); pending.push(o); continue; }
     const st = destination(S, o.reg, o.site);
-    if (!st || st.building > 0) { o.eta = 1; pending.push(o); continue; }
+    if (!st || (!instant&&st.building > 0)) { o.eta = 1; pending.push(o); continue; }
     (st.mailbox ||= []).push({ ...o, site: st.id, eta: 0, arrived: S.hour });
     const ids=batches.get(st.id)||[];ids.push(o.id);batches.set(st.id,ids);
   }
@@ -43,7 +46,7 @@ export function advanceDeliveries(S) {
     const count=ids.length;
     const st = S.sites.find(x => x.id === id);
     note(S, 'bom', `Entrega em ${st.name}: ${count} ${count === 1 ? 'encomenda' : 'encomendas'} chegaram ao local.`, 'hardware', {tab:'Entregas',site:id});
-    emit('delivery', { site: id, count, ids });
+    emit('delivery', { site: id, count, ids, instant });
     emit('sfx', 'deliver');
   }
 }

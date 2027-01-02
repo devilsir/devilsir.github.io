@@ -1,3 +1,4 @@
+import {sandboxFlag} from './sandbox.js';
 import { MODELS, MODEL, LIC } from '../data/models.js';
 import { now, note } from './core.js';
 
@@ -27,10 +28,11 @@ export function catalogAt(time){
  const active=released.filter(m=>dates.get(modelFamily(m)).slice(0,2).includes(m.t));
  if(cache.size>512)cache.clear();cache.set(key,active);return active;
 }
-export const activeCatalog=S=>catalogAt(now(S));
+export const activeCatalog=S=>sandboxFlag(S,'allModels')?MODELS:catalogAt(now(S));
 export const modelActive=(S,id)=>activeCatalog(S).some(m=>m.id===id);
-export const modelRetired=(S,id)=>!!MODEL[id]&&MODEL[id].t<=now(S)&&!modelActive(S,id);
-export const archivedCatalog=S=>MODELS.filter(m=>m.t<=now(S)&&!modelActive(S,m.id));
+export const historicalRetired=(S,id)=>!!MODEL[id]&&MODEL[id].t<=now(S)&&!catalogAt(now(S)).some(m=>m.id===id);
+export const modelRetired=(S,id)=>!sandboxFlag(S,'allModels')&&historicalRetired(S,id);
+export const archivedCatalog=S=>MODELS.filter(m=>historicalRetired(S,m.id));
 const refId=ref=>typeof ref==='string'&&ref.startsWith('mkt:')?ref.slice(4):null;
 export function localWeights(S,id){
  const m=MODEL[id];
@@ -38,11 +40,12 @@ export function localWeights(S,id){
 }
 export function marketRefError(S,ref,{local=false}={}){
  const id=refId(ref);if(!id)return '';
- if(!MODEL[id]||MODEL[id].t>now(S))return 'Modelo ainda não lançado.';
+ if(!MODEL[id]||!sandboxFlag(S,'allModels')&&MODEL[id].t>now(S))return 'Modelo ainda não lançado.';
  if(modelRetired(S,id)&&!(local&&localWeights(S,id)))return 'Modelo descontinuado. Escolha uma das versões atuais.';
  return '';
 }
 export function syncModelLifecycle(S){
+ if(sandboxFlag(S,'allModels'))return;
  const d=Math.floor(now(S)/864e5);if(S._retiredDay===d)return;S._retiredDay=d;
  const archived=archivedCatalog(S),initial=!Array.isArray(S.retiredModels),seen=new Set(S.retiredModels||[]);
  for(const m of archived){

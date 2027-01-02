@@ -1,3 +1,4 @@
+import {sandboxFlag} from '../sim/sandbox.js';
 import {timeAt,calendarDuration,calendarClock,CLOCK_EXPLANATION} from '../sim/calendar.js';
 // Painéis: Empresa, Modelos (mercado, contratos, calculadora), Trabalho (agentes, fluxo), Pessoas (RH).
 import { h, g, num, short, usd, pct, tok, dateStr, params, bar, meter, stat, liveReadout, refreshReadouts, tag, btn, edu, chart, hbars, RES, tt } from './dom.js';
@@ -12,14 +13,14 @@ import { researchRate } from '../sim/game.js';
 import { fame, currentUsers } from '../sim/market.js';
 import { stationRoster } from '../sim/stations.js';
 import { agentBulk } from './agent-bulk.js';
-import { activeCatalog, archivedCatalog, modelRetired } from '../sim/model-lifecycle.js';
+import { activeCatalog, archivedCatalog, modelRetired,historicalRetired } from '../sim/model-lifecycle.js';
 import { nomeNivel } from '../sim/niveis.js';
 import { modelIdentityLabel } from './model-identity.js';
 
 export const field = (G, k, def) => G.form[k] ?? def;
 export function inp(G, k, def, a = {}) { const v = field(G, k, def); const el = h('input', { type: a.type || 'number', value: v, min: a.min, max: a.max, step: a.step || 'any', 'aria-label': a.label || k, style: a.w ? { width: a.w } : null, placeholder: a.ph, oninput: e => { G.form[k] = a.type === 'text' ? e.target.value : +e.target.value; a.on?.(); } }); return el; }
 export function sel(G, k, def, opts, a = {}) { let v = field(G, k, def);if(opts.length&&!opts.some(([id])=>String(id)===String(v))){v=opts.find(([id])=>String(id)===String(def))?.[0]??opts.find(([, ,dis])=>!dis)?.[0]??opts[0][0];G.form[k]=v;} return h('select', { 'aria-label': a.label || k, onchange: e => { G.form[k] = e.target.value; a.on ? a.on() : G.rerender(); } }, opts.map(([val, txt, dis]) => h('option', { value: val, selected: String(val) === String(v), disabled: dis }, txt))); }
-export const modelOpts = (S, o = {}) => { const r = []; for (const m of activeCatalog(S)) if ( (!o.host || (m.p && LIC[m.lic].host)) && (!o.api || m.pin)) r.push([`mkt:${m.id}`, `${m.n} · ${VENDORS[m.v].n}${m.pin ? '' : ' (pesos)'}`]); for (const m of S.models) r.push([`own:${m.id}`, `★ ${m.n} ${m.ver} · ${modelIdentityLabel(m)} (seu)`]); return r; };
+export const modelOpts = (S, o = {}) => { const r = []; for (const m of activeCatalog(S)) if ( (!o.host || (m.p && LIC[m.lic].host)) && (!o.api || m.pin)) r.push([`mkt:${m.id}`, `${m.n} · ${VENDORS[m.v].n}${m.pin ? '' : ' (pesos)'}${sandboxFlag(S,'allModels')?(m.t>now(S)?' · futuro liberado':historicalRetired(S,m.id)?' · descontinuado liberado':''):''}`]); for (const m of S.models) r.push([`own:${m.id}`, `★ ${m.n} ${m.ver} · ${modelIdentityLabel(m)} (seu)`]); return r; };
 const avail = activeCatalog;
 export function currentModelOption(S,ref,opts){return ref&&!opts.some(([id])=>id===ref)?[[ref,(getModel(S,ref)?.n||ref)+' · descontinuado',true],...opts]:opts;}
 
@@ -69,16 +70,16 @@ export const modelos = {
       edu('Diferencie: ', g('api', 'API'), ' (cobrança por milhão de tokens), ', g('assinatura', 'assinatura de aplicativo'), ' (cota por pessoa) e ', g('pesos_abertos', 'pesos abertos'), ' (você hospeda, segundo a licença). Notas por domínio, preços e velocidades são ', h('b', 'simulados'), ' para o jogo. Dados históricos vêm das fontes indicadas. Após dezembro de 2026, há anúncios com datas aproximadas e cenários hipotéticos explicitamente marcados; não são confirmação de lançamentos reais.'),
       h('div.row', 'Filtrar: ', sel(G, 'mk.f', 'todos', [['todos', 'Todos'], ['api', 'Com API'], ['pesos', 'Pesos abertos'], ['permissiva', 'Licença permissiva'],['arquivo','Descontinuados (histórico)'],['anunciados','Anunciados, ainda não lançados no jogo'],['futuro','Cronograma futuro até 2030']]), 'Empresa ',sel(G,'mk.vendor','todos',[['todos','Todas'],...Object.entries(VENDORS).map(([id,v])=>[id,v.n])])),
       h('table.t', h('thead', h('tr', h('th', 'Modelo'), h('th', 'Acesso e licença'), h('th.n', 'Média'), h('th.n', 'Entrada'), h('th.n', 'Saída'), h('th.n', 'Contexto'), h('th', ''))),
-        h('tbody', list.map(m => h('tr.click', { onclick: () => { G.form.mk = m.id; G.rerender(); } }, h('td', h('b', m.n), h('div.muted', `${VENDORS[m.v].n} · ${dateStr(m.t)}`),m.status?tag(m.status==='announced'?'Anúncio oficial · data simulada':'Cenário hipotético','w'):null,m.mediaPurpose?tag('Geração de '+(m.mediaPurpose==='imagem'?'imagem':'vídeo'),'i'):null), h('td', m.t>now(S)?tag('Ainda não disponível','w'):m.pin ? tag('API', 'i') : null, m.p ? tag(LIC[m.lic].n.split(' ')[0], m.lic === 'pesquisa' ? 'w' : 'g') : tag(m.lic==='servico'?'serviço':'proprietária', 'v'), m.p ? h('div.muted', `${params(m.p)}${m.a !== m.p ? ` (${params(m.a)} ativos)` : ''}`) : null),
+        h('tbody', list.map(m => h('tr.click', { onclick: () => { G.form.mk = m.id; G.rerender(); } }, h('td', h('b', m.n), h('div.muted', `${VENDORS[m.v].n} · ${dateStr(m.t)}`),m.status?tag(m.status==='announced'?'Anúncio oficial · data simulada':'Cenário hipotético','w'):null,m.mediaPurpose?tag('Geração de '+(m.mediaPurpose==='imagem'?'imagem':'vídeo'),'i'):null), h('td', m.t>now(S)?tag(sandboxFlag(S,'allModels')?'Liberado no sandbox':'Ainda não disponível','w'):historicalRetired(S,m.id)?tag(sandboxFlag(S,'allModels')?'Descontinuado · liberado':'Descontinuado','w'):m.pin ? tag('API', 'i') : null, m.p ? tag(LIC[m.lic].n.split(' ')[0], m.lic === 'pesquisa' ? 'w' : 'g') : tag(m.lic==='servico'?'serviço':'proprietária', 'v'), m.p ? h('div.muted', `${params(m.p)}${m.a !== m.p ? ` (${params(m.a)} ativos)` : ''}`) : null),
           h('td.n', num(avgScore(m.s))), h('td.n', m.pin ? usd(W.apiPrice(S, m.id, 'in'), 2) : '—'), h('td.n', m.pin ? usd(W.apiPrice(S, m.id, 'out'), 2) : '—'), h('td.n', m.ctx >= 1000 ? `${num(m.ctx / 1000, 0)} mi` : `${m.ctx} mil`), h('td', G.form.mk === m.id ? '▼' : '›'))))),
-      h('div.muted', 'Duas gerações mais recentes por família. Modelos descontinuados permanecem no histórico; pesos já hospedados continuam locais. Preços em US$ simulados por milhão de tokens.'),
+      h('div.muted', sandboxFlag(S,'allModels')?'Sandbox: todas as gerações disponíveis; datas e histórico preservados. ':'', 'Duas gerações mais recentes por família. Modelos descontinuados permanecem no histórico; pesos já hospedados continuam locais. Preços em US$ simulados por milhão de tokens.'),
       G.form.mk && list.some(m=>m.id===G.form.mk) ? modelCard(G, MODEL[G.form.mk]) : null);
   },
 };
 function modelCard(G, m) {
-  const S = G.S, L = LIC[m.lic], A = S.apis[m.v], retired=modelRetired(S,m.id),upcoming=m.t>now(S);
+  const S = G.S, L = LIC[m.lic], A = S.apis[m.v], retired=modelRetired(S,m.id),upcoming=m.t>now(S)&&!sandboxFlag(S,'allModels');
   return h('div.card.hl', h('h4', m.n, h('span.r', VENDORS[m.v].n)),
-    h('div.row', tag(L.n, m.lic === 'prop' ? 'v' : m.lic === 'pesquisa' ? 'w' : 'g'), upcoming?tag('Ainda não disponível','w'):retired?tag('Descontinuado','w'):m.pin ? tag('Disponível por API', 'i') : null,m.status?tag(m.status==='announced'?'Anúncio oficial · data simulada':'Cenário hipotético','w'):null, m.p ? tag(`${params(m.p)} parâmetros${m.a !== m.p ? `, ${params(m.a)} ativos` : ''}`) : null, tag(`contexto ${m.ctx >= 1000 ? num(m.ctx / 1000, 0) + ' milhão' : m.ctx + ' mil'} de tokens`)),
+    h('div.row', tag(L.n, m.lic === 'prop' ? 'v' : m.lic === 'pesquisa' ? 'w' : 'g'), upcoming?tag('Ainda não disponível','w'):historicalRetired(S,m.id)?tag(retired?'Descontinuado':'Descontinuado · liberado','w'):m.t>now(S)?tag('Liberado no sandbox','g'):m.pin ? tag('Disponível por API', 'i') : null,m.status?tag(m.status==='announced'?'Anúncio oficial · data simulada':'Cenário hipotético','w'):null, m.p ? tag(`${params(m.p)} parâmetros${m.a !== m.p ? `, ${params(m.a)} ativos` : ''}`) : null, tag(`contexto ${m.ctx >= 1000 ? num(m.ctx / 1000, 0) + ' milhão' : m.ctx + ' mil'} de tokens`)),
     h('p', L.d), m.note ? h('p.muted', 'Nota: ', m.note) : null,
     hbars(DK.filter(k => m.s[k] > 0).map(k => [DOM[k], m.s[k]]), v => num(v, 0), 100),
     m.src?h('div.src', 'Fonte: ', h('a', { href: m.src, target: '_blank', rel: 'noopener' }, m.src), ' · '+(m.chk==='pagina'?'página oficial':m.chk==='busca'?'resumo da fonte oficial':m.chk==='imprensa'?'cobertura de imprensa':'conhecimento geral')):h('p.muted','Sem fonte factual: esta geração é inteiramente hipotética.'),

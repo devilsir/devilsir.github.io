@@ -1,3 +1,4 @@
+import {sandboxFlag,SANDBOX_ORDER_LIMIT} from './sandbox.js';
 // Computação: servidores, memória, capacidade de inferência e de treino.
 // As fórmulas são aproximações usadas na prática ("contas de guardanapo"); ver docs/FORMULAS.md.
 import { PARTS, CLOUD } from '../data/hardware.js';
@@ -118,5 +119,5 @@ export function preTrainMem(sp,prec,batch){
 }
 
 export const cloudPrice = (S, gpu) => { const c = CLOUD.find(x => x.gpu === gpu); return c.price * Math.pow(idx(S, 'chips'), 1.1) * Math.pow(.86, Math.max(0, (now(S) - Date.parse(c.from)) / 31536e6)); };
-export const cloudQuota = (S, gpu) => Math.max(0, Math.round((PARTS[gpu].cls === 'datacenter' ? 48 : 96) * Math.pow(idx(S, 'chips'), -2.4) * (1 + S.hour / 5000)) - sum(S.cloud.filter(c => c.gpu === gpu && !c.res), c => c.n));
+export const cloudQuota = (S, gpu) => sandboxFlag(S,'unlimitedStock')?SANDBOX_ORDER_LIMIT:Math.max(0, Math.round((PARTS[gpu].cls === 'datacenter' ? 48 : 96) * Math.pow(idx(S, 'chips'), -2.4) * (1 + S.hour / 5000)) - sum(S.cloud.filter(c => c.gpu === gpu && !c.res), c => c.n));
 export const canHost = m => m.own ? true : !!(m.p && LIC[m.lic].host);

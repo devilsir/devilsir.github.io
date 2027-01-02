@@ -1,3 +1,5 @@
+import {sandboxOptions} from './sandbox-options.js';
+import {setSandboxOptions} from '../sim/sandbox-actions.js';
 import {researchAssignments,researchAssignmentBonus} from '../sim/routines.js';
 import {timeAt,calendarDuration,calendarClock,CLOCK_EXPLANATION} from '../sim/calendar.js';
 import {civicPanel} from './civic.js';
@@ -18,7 +20,7 @@ import { TELE, TEMPO, NOME_FENOMENO } from '../data/clima.js';
 import { techLink, targetLink, jumpSection } from './requirement-links.js';
 import { TECH, TECHMAP, BRANCHES } from '../data/research.js';
 import { ENCYCLO, GLOSS } from './glossary.js';
-import { CATS, has, sum, idx, now, day, growth, frontier, trendOn, inflation, envelope, sandboxUnlimited, setSandboxCash, setSandboxUnlimited, MAX_SANDBOX_CASH } from '../sim/core.js';
+import { CATS, has, sum, idx, now, day, growth, frontier, trendOn, inflation, envelope, setSandboxCash, MAX_SANDBOX_CASH } from '../sim/core.js';
 import { getModel, hosting } from '../sim/compute.js';
 import * as Mk from '../sim/market.js';
 import { benchmarkScores, runBenchmark, benchmarkHistory } from '../sim/benchmarks.js';
@@ -166,7 +168,7 @@ export const financas = {
       S.loans.length ? h('table.t', h('tr', h('th.n', 'Saldo'), h('th.n', 'Taxa'), h('th.n', 'Parcela'), h('th', '')), S.loans.map((l, i) => h('tr', h('td.n', usd(l.left)), h('td.n', pct(l.r, 1)), h('td.n', usd(l.pmt)), h('td', btn('Quitar', () => { RES(F.repay(S, i)); G.rerender(); }, { cls: 'sm' }))))) : null,
       h('h3', 'Investidores'), h('p', `Valor estimado da empresa: ${usd(S.stat.valuation)}. Uma rodada vende 15% da empresa.`), btn('Buscar rodada de investimento', () => { RES(F.raiseRound(S)); G.rerender(); }, { cls: 'sm' }));
     const rows = (M) => Object.keys(CATS).filter(k => M[k]).sort((a, b) => M[b] - M[a]).map(k => [CATS[k][0], M[k]]);
-    const sandbox = S.mode === 'sandbox' ? h('div.card.hl', h('h3', 'Controle de recursos do sandbox'), h('p.muted', 'Os custos e efeitos econômicos continuam sendo registrados. Se os recursos forem ilimitados, o sandbox repõe apenas o dinheiro necessário.'), h('div.row', h('label.ck', h('input', { type: 'checkbox', checked: sandboxUnlimited(S), onchange: e => { RES(setSandboxUnlimited(S, e.target.checked)); G.rerender(); } }), 'Recursos ilimitados')), h('div.row', h('label', 'Novo saldo (US$) ', inp(G, 'sandbox.cash', Math.max(0, Math.round(S.cash)), { min: 0, max: MAX_SANDBOX_CASH, label: 'Novo saldo do sandbox', w: '160px' })), btn('Definir saldo', () => { RES(setSandboxCash(S, field(G, 'sandbox.cash', S.cash))); G.rerender(); }, { cls: 'sm pri' })), h('p.muted', 'Os mesmos eventos automáticos e climáticos do modo livre continuam ativos; cenários manuais ficam em Notícias → Índices.')) : null;
+    const sandbox = S.mode === 'sandbox' ? h('div.card.hl', h('h3', 'Controle de recursos do sandbox'), sandboxOptions(S.sandbox,values=>{RES(setSandboxOptions(S,values));G.rerender();}), h('div.row', h('label', 'Novo saldo (US$) ', inp(G, 'sandbox.cash', Math.max(0, Math.round(S.cash)), { min: 0, max: MAX_SANDBOX_CASH, label: 'Novo saldo do sandbox', w: '160px' })), btn('Definir saldo', () => { RES(setSandboxCash(S, field(G, 'sandbox.cash', S.cash))); G.rerender(); }, { cls: 'sm pri' }),btn('Caixa máximo',()=>{RES(setSandboxCash(S,MAX_SANDBOX_CASH));delete G.form['sandbox.cash'];G.rerender();},{cls:'sm'})), h('p.muted', 'Os mesmos eventos automáticos e climáticos do modo livre continuam ativos; cenários manuais ficam em Notícias → Índices.')) : null;
     return h('div', sandbox, h('div.grid3', stat('Caixa', usd(S.cash)), stat('Ativos (equipamentos)', usd(S.assets), h('span', g('depreciacao', 'deprecia 2%/mês'))), stat('Dívida', usd(sum(S.loans, l => l.left)))),
       h('p.muted',CLOCK_EXPLANATION+' Fechamentos, juros, salários e assinaturas seguem o mês operacional, com receitas e despesas no mesmo ciclo.'),h('h3', 'Mês operacional corrente (até agora)'), hbars(rows(cur), usd), h('h3', 'Mês operacional anterior'), last ? [hbars(rows(last.M), usd), h('div.row.sp', h('b', 'Resultado operacional'), h('b', usd(last.rev - last.exp)))] : h('p.muted', 'Ainda não houve fechamento mensal.'),
       edu('Custos fixos (aluguel, salários) existem mesmo sem clientes. Custos variáveis (tokens, energia de uso) crescem com a demanda. Compras de hardware são investimento: saem do caixa e viram ativo, que se deprecia.'));

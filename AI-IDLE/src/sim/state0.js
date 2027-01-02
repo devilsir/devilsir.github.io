@@ -1,3 +1,4 @@
+import {normalizeSandbox} from './sandbox.js';
 import {cleanBrand} from '../data/branding.js';
 // Criação do estado inicial de uma partida.
 import { REGIONS } from '../data/regions.js';
@@ -34,7 +35,7 @@ export function newGame(o = {}) {
   const S = {
     v: VERSION, seed: (o.seed ?? Math.floor(Math.random() * 1e9)) | 0, rng: 0, nextId: 1, start, hour: 8,calendar:{anchorHour:8,lastDay:null}, mode: o.mode || 'historico', challenge: ch?.id || null, diffKey: DIFFS[o.diff] ? o.diff : 'normal', diff: { ...D }, goal: o.goal || 'valor',
     company: { name: (o.name || 'Aurora IA').slice(0, 28), ...cleanBrand(o), region: reg, spec: sp }, specBonus: { ...SPECS[sp].bonus },
-    cash: initialCash, ...(sandbox ? { sandbox: { unlimited: o.unlimited === true } } : {}), assets: 0, month: {}, today: {}, months: [], hist: [], loans: [], equity: 1, log: [], notifications: [], notificationSeq: 0, news: [], events: [], fired: {}, econ: { infl: 1, energia: 1, juros: 1 },
+    cash: initialCash, ...(sandbox ? { sandbox: normalizeSandbox(o.sandbox||o) } : {}), assets: 0, month: {}, today: {}, months: [], hist: [], loans: [], equity: 1, log: [], notifications: [], notificationSeq: 0, news: [], events: [], fired: {}, econ: { infl: 1, energia: 1, juros: 1 },
     rep: { trust: 50 + (SPECS[sp].bonus.trust || 0), green: 50, transp: 45 }, stat: { valuation: 0, users: 0, profitTotal: 0, placed: 0, failures: 0, overheats: 0, jobsOk: 0, jobsBad: 0, tokIn: 0, tokOut: 0, incidents: 0, gpuOcc: .5, agentsCost: 0, kwIT: 0 }, tot: { kwh: 0, wd: 0, wc: 0, co2: 0 },
     hudMetrics:{since:8,hours:[]},staff: [], pool: [], agents: [], tasks: [], offers: [], flow: { rounds: 3, budget: 60, timeout: 45, approve: false, who: { plano: 'qualquer', fazer: 'qualquer', testar: 'qualquer', revisar: 'qualquer' }, auto: false }, reuse: 0,
     subs: [], apis: {}, spentTok: {}, sites: [], stock: [], inventory: [], orders: [], sold: {}, cloud: [], datasets: [], models: [], trainings: [], products: [], deals: [], dealOffers: [], rivals: [], research: { done: [], active: null, pts: 0, log: [], pubs: 0 }, society: {}, programs: { requal: 0, criadores: 0, relatorio: 0, water: 0 }, protec: { carga: 0, chips: 0, clima: 0, lic: 0 }, marketing: 0,
@@ -49,7 +50,7 @@ export function newGame(o = {}) {
   add('mesa', 3, 3); add('mesa', 6, 3); add('bancada', 1, 1); add('planta', 8, 6); S.sites.push(st);
   const f = makePerson(S, 'fundador', 2); f.n = (o.founder || 'Você').slice(0, 24); f.sal = 0; f.mood = 85; S.staff.push(f);
   S.pool = []; if (ch?.unlock) S.research.done.push(...ch.unlock);
-  if (o.mode === 'sandbox' && o.allTech) S.research.done = TECH.map(t => t.id);
+  if (sandbox && S.sandbox.allTech) S.research.done = TECH.map(t => t.id);
   if (SPECS[sp].bonus.data) S.datasets.push({ id: uid(S, 'd'), n: 'Acervo inicial curado', tok: 4, q: .8, dup: .05, div: .6, lic: 'licenciado', risk: 0, pii: 0, contam: 0, mix: { ling: .5, cie: .3, fac: .2 }, work: 0, human: 1 });
   if (ch?.seca) S.society[reg].res = 24;
   if (ch?.terreno || ch?.id === 'calor' || ch?.id === 'dialogo') { const d = S0.site('s1', 'datacenter', reg, 'Terreno do desafio'); S.sites.push(d); }

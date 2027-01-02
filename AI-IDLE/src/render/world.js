@@ -1,3 +1,4 @@
+import {sandboxFlag} from '../sim/sandbox.js';
 import {experimentSnapshot,EXPERIMENT_ACTIVE,EXPERIMENT_IDLE} from './experiment-screen.js';
 import {fanBaseMatrix,fanRotorMatrix} from './fan-geometry.js';
 import {createRoutineEngine} from './npc-routines.js';
@@ -224,13 +225,15 @@ export function createWorld(el, getS, opts) {
     const c = new Lote(), g = new THREE.Group(); caminhao(c, S.company.color); c.malhas(R, g, 0, 2); g.visible = false; g.rotation.y = 0; cen.fora.add(g); cen.caminhao = { g, dir: 1, vel: 4.4, v: 0, parar: null, espera: 0, fora: true }; 
   }
   const canWatchDelivery=()=>view==='site'&&!noMenu&&[0,'f','p'].includes(nivel);
-  on('delivery', ({site,ids})=>{ if(site===siteId&&canWatchDelivery()&&!opts.reduce)deliveryQueue.set(site,[...(deliveryQueue.get(site)||[]),...ids]); });
+  on('delivery', ({site,ids,instant})=>{ if(!instant&&site===siteId&&canWatchDelivery()&&!opts.reduce)deliveryQueue.set(site,[...(deliveryQueue.get(site)||[]),...ids]); });
   function abandonDelivery() {
     if(siteId)deliveryQueue.delete(siteId);const c=cen?.caminhao,d=cen?.delivery;
     if(c){c.fora=true;c.g.visible=false;c.parar=null;c.deliveryPhase=null;c.activeIds=[];c.unloadProgress=0;}
     if(d){d.inFlight=0;d.moving.visible=false;if(d.cart)d.cart.visible=false;}
   }
+  on('sandbox',options=>{if(options.instantDelivery)abandonDelivery();});
   function deliveryLocked(site,id) {
+    if(sandboxFlag(getS(),'instantDelivery'))return false;
     return site===siteId&&canWatchDelivery()&&!opts.reduce&&((deliveryQueue.get(site)||[]).includes(id)||(cen?.caminhao?.activeIds||[]).includes(id));
   }
   function presentDeliveries(dt) {

@@ -1,3 +1,4 @@
+import {sandboxFlag,SANDBOX_ORDER_LIMIT} from './sandbox.js';
 import {calendarDuration} from './calendar.js';
 // Instalações: planta, energia, calor, água, hardware, estoque e entregas. Passo de 1 hora.
 import { MODULES, PARTS, SITE_TYPES, SUPPLIERS, KITS, CLOUD } from '../data/hardware.js';
@@ -30,13 +31,13 @@ export const modPrice = (S, t, reg) => Math.round(MODULES[t].price * inflation(S
 export function place(S, st, t, x, y, r = 0, f = 0) {
   const M = MODULES[t]; if (!M) return no('Módulo desconhecido.');
   if (st.building) return no('A obra desta instalação ainda não terminou.');
-  if (M.need && !has(S, M.need)) return no('Requer pesquisa antes.');
+  if (M.need && !has(S, M.need) && !sandboxFlag(S,'allEquipment')) return no('Requer pesquisa antes.');
   const imp = impedido(t, f); if (imp) return no(imp); if (!fits(st, t, x, y, r, null, f)) return no('Não cabe aqui.');
   if (st.type === 'escritorio' && ['subest', 'torre'].includes(t)) return no('Só em datacenters.');
   const c = modPrice(S, t, st.region); if (!can(S, c)) return no('Caixa insuficiente.');
   if (M.kwCap >= 8000 && siteGrid(S, st.region) + M.kwCap > REGIONS[st.region].grid * 2.2) return no('A rede elétrica local não comporta mais essa conexão. Considere outra região.');
   post(S, 'obras', -c); const m = { id: uid(S, 'm'), t, x, y, r, w: 0 }; if (f) m.f = f;
-  if (M.lead) m.wait = Math.round(M.lead * idx(S, 'trafo') * (protest(S, st.region) ? 1.6 : 1)) * 24;
+  if (M.lead && !sandboxFlag(S,'instantConstruction')) m.wait = Math.round(M.lead * idx(S, 'trafo') * (protest(S, st.region) ? 1.6 : 1)) * 24;
   st.mods.push(m); st._l = null; S.stat.placed++; emit('site', st.id); emit('sfx', 'place');
   return yes(m.wait ? `${M.n} encomendado: ${calendarDuration(m.wait)} até energizar.` : `${M.n} instalado.`);
 }
@@ -85,17 +86,17 @@ export const expandCost = (S, st) => expandInfo(S, st).custo;
 export const OBRAS = { andar: { n: 'Mais um andar', k: 'up', d: 'Novo andar coberto, sem consumir o limite de expansão lateral.' }, subsolo: { n: 'Subsolo', k: 'sub', d: 'Nível enterrado independente para servidores, baterias e reservatórios.' }, patio: { n: 'Pátio externo', k: 'patio', d: 'Área a céu aberto que pode ser ampliada em etapas de 5 m, com limite independente do prédio.' } };
 export function obraInfo(S, st, q) {
   const o = OBRAS[q], lim = limites(st), dc = st.type === 'datacenter', passo = q === 'patio' ? 5 : 1, atual = st[o.k] || 0, area = st.w * st.h, taxa = (dc ? 260 : 85) * REGIONS[st.region].rent * inflation(S) * S.diff.cost;
-  return { atual, max: lim[o.k], passo, cheio: atual + passo > lim[o.k], emAndamento: obrasAtivas(st)[q] || null, custo: Math.round(taxa * (q === 'andar' ? area * 1.1 * (1 + .15 * atual) : q === 'subsolo' ? area * 1.7 : 5 * st.h * .35)), dias: Math.round((q === 'andar' ? (dc ? 20 : 12) : q === 'subsolo' ? (dc ? 30 : 18) : 4) * (protest(S, st.region) ? 1.6 : 1)) };
+  return { atual, max: lim[o.k], passo, cheio: atual + passo > lim[o.k], emAndamento: obrasAtivas(st)[q] || null, custo: Math.round(taxa * (q === 'andar' ? area * 1.1 * (1 + .15 * atual) : q === 'subsolo' ? area * 1.7 : 5 * st.h * .35)), dias: sandboxFlag(S,'instantConstruction')?0:Math.round((q === 'andar' ? (dc ? 20 : 12) : q === 'subsolo' ? (dc ? 30 : 18) : 4) * (protest(S, st.region) ? 1.6 : 1)) };
 }
 export function ampliar(S, st, q) {
   if (!OBRAS[q]) return no('Obra inválida.'); if (st.building) return no('A obra desta instalação ainda não terminou.');
   const i = obraInfo(S, st, q); if (i.emAndamento) return no('Já há uma obra deste tipo em andamento.'); if (i.cheio) return no('O limite deste tipo de ampliação já foi atingido.'); const mo = q !== 'patio' && st.type === 'datacenter' && moratoria(S, st.region, st.porte); if (mo) return no(`Moratória em vigor: ${mo.t}.`);
-  if (!can(S, i.custo)) return no('Caixa insuficiente.'); post(S, 'obras', -i.custo); obrasAtivas(st)[q] = { q, h: i.dias * 24 }; emit('sfx', 'build'); return yes(`Obra iniciada: ${calendarDuration(i.dias*24)}.`);
+  if (!can(S, i.custo)) return no('Caixa insuficiente.'); post(S, 'obras', -i.custo); obrasAtivas(st)[q] = { q, h: i.dias * 24 }; if(sandboxFlag(S,'instantConstruction'))tocarObra(S,st,true); emit('sfx', 'build'); return yes(i.dias?`Obra iniciada: ${calendarDuration(i.dias*24)}.`:'Obra concluída.');
 }
-function tocarObra(S, st) {
+function tocarObra(S, st, instant=false) {
   const obras = obrasAtivas(st); let mudou = false;
   for (const [q, o] of Object.entries(obras)) {
-    if (!OBRAS[q] || --o.h > 0) continue;
+    if (!OBRAS[q] || (!instant&&--o.h > 0)) continue;
     const i = obraInfo(S, st, q); st[OBRAS[q].k] = i.atual + i.passo; delete obras[q]; mudou = true;
     note(S, 'bom', `${st.name}: ${q === 'andar' ? nomeNivel(st.up) : OBRAS[q].n.toLowerCase()} pronto.`, 'construir');
   }
@@ -110,9 +111,9 @@ export function newSite(S, type, reg, name, porte = 'regional') {
     if (P.grid >= 900 && siteGrid(S, reg) + P.grid > REGIONS[reg].grid * 2.2) return no('A rede elétrica local não comporta mais um projeto deste porte.');
   }
   post(S, 'obras', -c); const T = P || SITE_TYPES[type];
-  const delay = P ? Math.round(P.build * (protest(S, reg) ? 1.8 : 1) * (REGIONS[reg].reg || 1) * idx(S, 'obra', reg)) * 24 : 0;
+  const delay = P && !sandboxFlag(S,'instantConstruction') ? Math.round(P.build * (protest(S, reg) ? 1.8 : 1) * (REGIONS[reg].reg || 1) * idx(S, 'obra', reg)) * 24 : 0;
   const st = S0.site(uid(S, 's'), type, reg, name || `${P ? (porte === 'hiper' || porte === 'campus' ? T.n : 'Datacenter ' + T.n.toLowerCase()) : T.n} ${REGIONS[reg].n.split(' · ')[0]}`, porte); st.building = delay; S.sites.push(st); emit('sites');
-  return yes(delay ? `Obra iniciada: ${calendarDuration(delay)}.` : 'Escritório pronto para montar.', { site: st });
+  return yes(delay ? `Obra iniciada: ${calendarDuration(delay)}.` : 'Instalação pronta para montar.', { site: st });
 }
 
 /** Resumo derivado da planta: capacidades e conexões automáticas por proximidade */
@@ -147,7 +148,9 @@ export function dailyHardwareReleases(S) {
   const today=now(S), releases=Object.entries(PARTS).filter(([id,p])=>Date.parse(p.from)>today-864e5 && Date.parse(p.from)<=today && !p.need);
   if(releases.length)note(S,'info','Novas peças no mercado: '+releases.map(([,p])=>p.n).join(', ')+'.','hardware',{tab:'Comprar'});
 }
-export const available = (S, id) => now(S) >= Date.parse(PARTS[id].from) && (!PARTS[id].need || has(S, PARTS[id].need));
+export const available = (S,id)=>!!PARTS[id]&&(sandboxFlag(S,'allEquipment')||(now(S)>=Date.parse(PARTS[id].from)&&(!PARTS[id].need||has(S,PARTS[id].need))));
+export const kitAvailable=(S,k)=>!!k&&(sandboxFlag(S,'allEquipment')||!k.need||has(S,k.need))&&kitParts(k).every(([id])=>available(S,id));
+export const cloudAvailable=(S,c)=>!!c&&(sandboxFlag(S,'allEquipment')||now(S)>=Date.parse(c.from));
 export function partPrice(S, id, sup = 'global', reg = S.company.region) {
   const P = PARTS[id], U = SUPPLIERS.find(u => u.id === sup), R = REGIONS[reg], age = Math.max(0, (now(S) - Date.parse(P.from)) / (365 * DAY));
   const base = P.price * Math.pow(P.t === 'gpu' ? .87 : .93, Math.min(6, age));
@@ -157,12 +160,14 @@ export function partPrice(S, id, sup = 'global', reg = S.company.region) {
 const spec1 = (S, k) => S.specBonus[k] || 1;
 export const freight = (S, sup, reg, val, mode = 'caminhao') => { const U = SUPPLIERS.find(u => u.id === sup); return (val * .035 * REGIONS[reg].port * idxP(S, 'frete', reg) * U.exposure + 12) * transportFor(mode).price; };
 export function leadDays(S, id, sup, reg, mode = 'caminhao') {
+  if(sandboxFlag(S,'instantDelivery'))return 0;
   const P = PARTS[id], U = SUPPLIERS.find(u => u.id === sup), R = REGIONS[reg];
   let d = P.lead * U.lead * Math.pow(P.t === 'gpu' ? idxP(S, 'chips', reg) : idxP(S, 'memoria'), 1.6) + 2 * R.port * U.exposure * Math.pow(idxP(S, 'frete', reg), 1.5);
   if (P.ctrl && R.ctrl) d *= 1 + 2.2 * R.ctrl; return Math.max(1, Math.round(d * transportFor(mode).time));
 }
 /** Escassez limita a quantidade disponível, não só o preço */
 export function stockOf(S, id, sup) {
+  if(sandboxFlag(S,'unlimitedStock'))return SANDBOX_ORDER_LIMIT;
   const P = PARTS[id]; let q = P.t === 'gpu' ? (P.cls === 'datacenter' ? 64 : 120) : 600;
   q *= Math.pow(P.t === 'gpu' ? idxP(S, 'chips') : P.t === 'ram' || P.t === 'ssd' ? idxP(S, 'memoria') : 1, -2.2) * (sup === 'global' ? 1 : sup === 'regional' ? .35 : .2) * (1 + S.hour / 3000);
   return Math.max(0, Math.floor(q) - (S.sold[id + sup] || 0));
@@ -174,26 +179,37 @@ export function partQuote(S, id, qty, sup, reg, mode = 'caminhao') {
 }
 export function buyPart(S, id, qty, sup = 'global', reg = S.company.region, siteId, mode = 'caminhao') {
   const dest = destination(S, reg, siteId); if (!dest || (siteId && dest.id !== siteId)) return no('Escolha uma instalação para receber a entrega.'); reg = dest.region;
-  qty = Math.floor(qty); if (!(qty > 0)) return no('Quantidade inválida.'); if (!available(S, id)) return no('Ainda não disponível.');
-  const P = PARTS[id]; if (P.ctrl && REGIONS[reg].ctrl >= 1 && P.tf > 2400) return no('Exportação deste acelerador não licenciada para a região (regra simulada). Avalie a cadeia alternativa.');
+  qty = Math.floor(qty); if (!Number.isSafeInteger(qty)||!(qty > 0)||qty>SANDBOX_ORDER_LIMIT||!SUPPLIERS.some(x=>x.id===sup)) return no('Quantidade inválida.'); if (!available(S, id)) return no('Ainda não disponível.');
+  const P = PARTS[id]; if (!sandboxFlag(S,'allEquipment')&&P.ctrl && REGIONS[reg].ctrl >= 1 && P.tf > 2400) return no('Exportação deste acelerador não licenciada para a região (regra simulada). Avalie a cadeia alternativa.');
   if (stockOf(S, id, sup) < qty) return no(`Estoque do fornecedor: ${stockOf(S, id, sup)} un.`);
   if (!Object.hasOwn(TRANSPORTS,mode)) return no('Transporte inválido.'); const {value:v,shipping:f,days} = partQuote(S,id,qty,sup,reg,mode);
   if (!can(S, v + f)) return no('Caixa insuficiente.');
-  post(S, 'hardware', -v); post(S, 'logistica', -f); S.sold[id + sup] = (S.sold[id + sup] || 0) + qty;
-  const late = rnd(S) > SUPPLIERS.find(u => u.id === sup).rel ? 1.6 : 1, eta = Math.round(days * late) * 24;
-  S.orders.push({ id: uid(S, 'o'), part: id, qty, eta, tot: eta, sup, reg, site: dest.id, used: sup === 'usado', late: late > 1, transport: mode, shipping: f });
+  post(S, 'hardware', -v); post(S, 'logistica', -f);
+  const eta=queueOrder(S,id,qty,sup,dest,mode,days,f);
+  if(sandboxFlag(S,'instantDelivery')){advanceDeliveries(S,true);return yes(qty+'× '+P.n+' chegou à caixa de '+dest.name+'.');}
   return yes(`${qty}× ${P.n}: chega em ${dest.name} em ${calendarDuration(eta)}.`);
+}
+function queueOrder(S,id,qty,sup,dest,mode,days,shipping){
+ S.sold[id+sup]=(S.sold[id+sup]||0)+qty;
+ const late=sandboxFlag(S,'instantDelivery')?1:rnd(S)>SUPPLIERS.find(u=>u.id===sup).rel?1.6:1,eta=Math.round(days*late)*24;
+ S.orders.push({id:uid(S,'o'),part:id,qty,eta,tot:eta,sup,reg:dest.region,site:dest.id,used:sup==='usado',late:late>1,transport:mode,shipping});
+ return eta;
 }
 export const kitParts = k => { const p = k.parts; return [[p.board, 1], [p.cpu, 1], p.ram, p.ssd, p.gpu, [p.psu, 1]]; };
 export const kitPrice = (S, k, sup, reg) => sum(kitParts(k), ([id, q]) => partPrice(S, id, sup, reg) * q);
 export const kitQuote = (S,k,qty,sup,reg,mode='caminhao') => kitParts(k).reduce((a,[id,n])=> {const q=partQuote(S,id,n*qty,sup,reg,mode);return {value:a.value+q.value,shipping:a.shipping+q.shipping,total:a.total+q.total,days:Math.max(a.days,q.days)};},{value:0,shipping:0,total:0,days:0});
 export function buyKit(S, kid, qty, sup = 'global', reg = S.company.region, siteId, mode = 'caminhao') {
   const dest = destination(S, reg, siteId); if (!dest || (siteId && dest.id !== siteId)) return no('Escolha uma instalação para receber a entrega.'); reg = dest.region;
-  const k = KITS.find(x => x.id === kid); if (!k || !Object.hasOwn(TRANSPORTS,mode)) return no('Kit ou transporte inválido.'); qty = Math.floor(qty); if (!(qty > 0)) return no('Quantidade inválida.');
-  for (const [id, q] of kitParts(k)) { if (!available(S, id)) return no(`${PARTS[id].n} ainda não está disponível.`); if (PARTS[id].ctrl && REGIONS[reg].ctrl >= 1 && PARTS[id].tf > 2400) return no('Exportação deste acelerador não licenciada para a região.'); if (stockOf(S, id, sup) < q * qty) return no(`Sem estoque suficiente de ${PARTS[id].n}: ${stockOf(S, id, sup)} un.`); }
-  const v = kitQuote(S,k,qty,sup,reg,mode).total; if (!can(S, v)) return no('Caixa insuficiente (inclui frete).');
-  for (const [id, q] of kitParts(k)) { const r = buyPart(S, id, q * qty, sup, reg, dest.id, mode); if (!r.ok) return r; }
-  return yes(`Peças de ${qty}× ${k.n} encomendadas. Retire as peças na caixa de entregas de ${dest.name} para montar o servidor.`);
+  const k = KITS.find(x => x.id === kid); if (!k || !kitAvailable(S,k) || !Object.hasOwn(TRANSPORTS,mode)) return no('Kit ou transporte inválido.'); qty = Math.floor(qty); if (!Number.isSafeInteger(qty)||!(qty > 0)||qty>SANDBOX_ORDER_LIMIT||!SUPPLIERS.some(x=>x.id===sup)) return no('Quantidade inválida.');
+  for (const [id, q] of kitParts(k)) { if(q*qty>SANDBOX_ORDER_LIMIT)return no('Quantidade acima do limite por operação.'); if (!available(S, id)) return no(`${PARTS[id].n} ainda não está disponível.`); if (!sandboxFlag(S,'allEquipment')&&PARTS[id].ctrl && REGIONS[reg].ctrl >= 1 && PARTS[id].tf > 2400) return no('Exportação deste acelerador não licenciada para a região.'); if (stockOf(S, id, sup) < q * qty) return no(`Sem estoque suficiente de ${PARTS[id].n}: ${stockOf(S, id, sup)} un.`); }
+  const quotes=kitParts(k).map(([id,q])=>({id,qty:q*qty,...partQuote(S,id,q*qty,sup,reg,mode)}));
+  const total=sum(quotes,x=>x.total),value=sum(quotes,x=>x.value),shipping=total-value;
+  if(!can(S,total))return no('Caixa insuficiente (inclui frete).');
+  post(S,'hardware',-value);post(S,'logistica',-shipping);
+  if(S.cash<0&&S.cash>-1e-6)S.cash=0;
+  for(const q of quotes)queueOrder(S,q.id,q.qty,sup,dest,mode,q.days,q.shipping);
+  if(sandboxFlag(S,'instantDelivery'))advanceDeliveries(S,true);
+  return yes(`Peças de ${qty}× ${k.n} ${sandboxFlag(S,'instantDelivery')?'entregues':'encomendadas'}. Retire as peças na caixa de entregas de ${dest.name} para montar o servidor.`);
 }
 export const inv = (S, id) => sum(S.inventory.filter(i => i.part === id), i => i.qty);
 function take(S, id, q) { let used = 0; for (const i of S.inventory) if (i.part === id && q > 0) { const k = Math.min(q, i.qty); i.qty -= k; q -= k; if (i.used) used += k; } S.inventory = S.inventory.filter(i => i.qty > 0); return used; }
@@ -215,11 +231,16 @@ export function assemblyQuote(S,P) {
   const errors=checkBuild(P);
   const parts=errors.length?[]:kitParts({parts:P}).map(([id,qty])=>({id,qty,stock:inv(S,id),missing:Math.max(0,qty-inv(S,id))}));
   const missing=parts.filter(x=>x.missing);
-  return {errors,parts,missing,ok:!errors.length&&!missing.length,watts:errors.length?0:serverWatts({parts:P}),value:sum(parts,x=>partPrice(S,x.id,'global')*x.qty)};
+  const auto=sandboxFlag(S,'assembleWithoutParts'),extra=auto?sum(missing,x=>partPrice(S,x.id,'global')*x.missing):0;
+  if(auto&&missing.some(x=>!available(S,x.id)||(!sandboxFlag(S,'allEquipment')&&PARTS[x.id].ctrl&&REGIONS[S.company.region].ctrl>=1&&PARTS[x.id].tf>2400)))errors.push('Peça faltante ainda não disponível no mercado.');
+  if(auto&&missing.some(x=>stockOf(S,x.id,'global')<x.missing))errors.push('Estoque do fornecedor insuficiente para as peças faltantes.');
+  return {errors,parts,missing,auto,extra,ok:!errors.length&&(auto?can(S,extra):!missing.length),watts:errors.length?0:serverWatts({parts:P}),value:sum(parts,x=>partPrice(S,x.id,'global')*x.qty)};
 }
 export function assemble(S, P, name) {
   const q=assemblyQuote(S,P); if(q.errors.length)return no(q.errors[0]);
-  if(q.missing.length){const x=q.missing[0];return no(`Falta no estoque: ${x.missing}× ${PARTS[x.id].n}.`);}
+  if(q.missing.length&&!q.auto){const x=q.missing[0];return no(`Falta no estoque: ${x.missing}× ${PARTS[x.id].n}.`);}
+  if(q.auto&&!can(S,q.extra))return no('Caixa insuficiente para comprar as peças faltantes.');
+  if(q.auto&&q.extra){post(S,'hardware',-q.extra);for(const x of q.missing)S.sold[x.id+'global']=(S.sold[x.id+'global']||0)+x.missing;}
   const list = kitParts({ parts: P });
   let used = 0; for (const [id, q] of list) used += take(S, id, q);
   const v = { id: uid(S, 'v'), name: name || `SRV-${String(S.nextId).padStart(3, '0')}`, parts: JSON.parse(JSON.stringify(P)), hp: used ? rr(S, 62, 82) : 100, warr: used ? 0 : S.hour + 365 * 24, state: 'ok', on: true, role: 'inf', model: null, bits: 8, util: 0, temp: 24, thr: 1, mod: null };
@@ -294,7 +315,7 @@ export function repairNow(S, v) { const c = Math.round(sum(kitParts(v), ([id, q]
 
 // ---------- nuvem
 export function rent(S, gpu, n, reserved) {
-  n = Math.floor(n); const c = CLOUD.find(x => x.gpu === gpu); if (!(n > 0) || !c) return no('Quantidade inválida.'); if (now(S) < Date.parse(c.from)) return no('Ainda não ofertada.');
+  n = Math.floor(n); const c = CLOUD.find(x => x.gpu === gpu); if (!Number.isSafeInteger(n)||!(n > 0)||n>SANDBOX_ORDER_LIMIT || !c) return no('Quantidade inválida.'); if (!cloudAvailable(S,c)) return no('Ainda não ofertada.');
   if (!reserved && cloudQuota(S, gpu) < n) return no(`Cota disponível na nuvem agora: ${cloudQuota(S, gpu)} GPUs.`);
   S.cloud.push({ id: uid(S, 'c'), gpu, n, role: 'treino', model: null, bits: 8, util: 0, res: reserved ? S.hour + 90 * 24 : 0, price: reserved ? cloudPrice(S, gpu) * .72 : 0 }); S._host = null; return yes(`${n} GPUs alugadas. A cobrança é por hora, usando ou não.`);
 }
@@ -313,6 +334,17 @@ export function setEnergy(S, st, type) {
   const C = ENERGY_CONTRACTS[type]; st.energy = { type, price: REGIONS[st.region].kwh * C.mult * (1 + (idx(S, 'energia', st.region) - 1) * .85) * S.diff.cost, until: C.months ? S.hour + C.months * 730 : 0 }; return yes(`${C.n} contratado.`);
 }
 
+export function finishSandboxConstruction(S){
+ if(!sandboxFlag(S,'instantConstruction'))return;
+ for(const st of S.sites){
+  let changed=false;
+  if(st.building>0){st.building=0;changed=true;note(S,'bom',st.name+': obra concluída.','construir');}
+  for(const m of st.mods)if(m.wait>0){m.wait=0;changed=true;note(S,'bom',MODULES[m.t].n+' energizado em '+st.name+'.','construir');}
+  tocarObra(S,st,true);
+  if(st.agua?.obra){st.agua.fonte=st.agua.obra.k;st.agua.obra=null;changed=true;}
+  if(changed){st._l=null;emit('site',st.id);}
+ }
+}
 export function tickInfra(S, infraPower) {
   advanceDeliveries(S);
   let IT = 0, TOT = 0, WAT = 0, CO2 = 0;

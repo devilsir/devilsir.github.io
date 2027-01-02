@@ -1,3 +1,4 @@
+import {sandboxFlag} from './sandbox.js';
 import {calendarDuration} from './calendar.js';
 // Água: nível do manancial por região, racionamento, outorga, fontes e reservatórios.
 import { REGIONS } from '../data/regions.js';
@@ -50,6 +51,7 @@ export function setFonte(S, st, k) {
   const F = FONTES_AGUA[k]; if (!F || st.type !== 'datacenter') return no('Só em datacenters.'); st.agua ||= {}; if ((st.agua.fonte || 'rede') === k) return no('Esta já é a fonte atual.'); if (st.agua.obra) return no('Já há uma obra de abastecimento em andamento.');
   if (k === 'dessal' && !GEO[st.region].costa) return no('Dessalinização exige litoral.'); if (k === 'poco' && estagio(S, st.region) >= 2) return no('Novos poços estão suspensos durante o racionamento.');
   const c = custoFonte(S, st, k); if (!can(S, c)) return no('Caixa insuficiente.'); post(S, 'obras', -c); const G = S.society[st.region].groups; if (k === 'poco') { G.comunidade.tmp -= 7; G.ambientalistas.tmp -= 6; } if (k === 'reuso') { G.comunidade.tmp += 8; G.ambientalistas.tmp += 8; }
+  if(sandboxFlag(S,'instantConstruction')){st.agua.fonte=k;st.agua.obra=null;emit('site',st.id);return yes(F.n+' instalado.');}
   st.agua.obra = { k, ate: S.hour + F.dias * 24 }; return yes(F.dias ? `Obra iniciada: ${F.n.toLowerCase()} em ${calendarDuration(F.dias*24)}.` : `${F.n} a partir do próximo ciclo operacional.`);
 }
 export const custoOutorga = (S, st) => Math.round(260 * (porteDe(st)?.agua || 6) * inflation(S) * S.diff.cost);
