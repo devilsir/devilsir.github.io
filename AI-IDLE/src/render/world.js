@@ -1,4 +1,6 @@
 import {sandboxFlag} from '../sim/sandbox.js';
+import {architectureAtlasSize} from './environment-materials.js';
+import {NOMES as ATLAS_LAYERS} from './texturas.js';
 import {experimentSnapshot,EXPERIMENT_ACTIVE,EXPERIMENT_IDLE} from './experiment-screen.js';
 import {fanBaseMatrix,fanRotorMatrix} from './fan-geometry.js';
 import {createRoutineEngine} from './npc-routines.js';
@@ -50,7 +52,7 @@ const CEU = 0x141c30, V = (x, y, z) => new THREE.Vector3(x, y, z), EIXO_Y = V(0,
 export function createWorld(el, getS, opts) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; renderer.shadowMap.type = THREE.PCFShadowMap; el.appendChild(renderer.domElement);
-  const R = recursos(/alto|ultra/.test(opts.quality) ? 512 : 256, Math.min(opts.quality === 'baixo' ? 2 : 8, renderer.capabilities.getMaxAnisotropy()));
+  const R=recursos(architectureAtlasSize(/alto|ultra/.test(opts.quality)?512:256,ATLAS_LAYERS.length,renderer.capabilities.maxTextureSize,globalThis.navigator?.deviceMemory||4),Math.min(opts.quality==='baixo'?2:8,renderer.capabilities.getMaxAnisotropy()));
   const scene = new THREE.Scene(); scene.background = new THREE.Color(CEU); scene.fog = new THREE.Fog(CEU, 40, 90); const envs = {}; scene.environmentIntensity = .4;
   const skyCycle = createSkyCycle(); scene.add(skyCycle.mesh,skyCycle.bolt);
   const camera = new THREE.PerspectiveCamera(32, 1, .5, 420); camera.position.set(18, 20, 18);
@@ -291,13 +293,13 @@ export function createWorld(el, getS, opts) {
     const daylight=l.daylight, night=Math.max(l.night,w.cloud*.23);
     U.uNight.value+= (night-U.uNight.value)*(init?1:Math.min(1,dt*2+.07));
     sun.intensity=(dc?3.6:4.6)*(.035+.965*Math.pow(l.sun,.52))*(1-Math.min(.85,fecha))*(1+est.calor*.18)+luz*.4;
-    scene.environmentIntensity=.14+.26*daylight;
-    baseHemi=(dc?.7:.5)*(.32+.68*daylight);
+    scene.environmentIntensity=.17+.23*daylight;
+    baseHemi=(dc?.7:.5)*(.39+.61*daylight)*(1+.14*Math.min(1,fecha));
     hemi.intensity=baseHemi*(1+est.neve*.25)+luz*2.2;
     sun.color.set(0x8daaff).lerp(corTempo.set(dc?0xffeedd:0xffe0bb),daylight).lerp(corTempo.set(0xff924c),l.twilight*.75).lerp(corTempo.set(0xdfe9ff),est.neve*.7);
     skyCycle.set(l,w,tempo,luz,camera,nivel!==-1);skyCycle.fade(clarao,nivel!==-1&&!opts.reduce);
     scene.fog.color.copy(skyCycle.uniforms.horizon.value).lerp(corTempo.set(0x3a4454),est.chuva*.45).lerp(corTempo.set(0x6a4526),Math.max(est.calor,est.seca*.5)*.3).lerp(corTempo.set(0x9aa7b8),est.neve*.45).lerp(corTempo.set(0x8a6238),est.areia*.65).lerp(corTempo.set(0x7d6a5a),est.fumaca*.65).lerp(corTempo.set(0xc9d6f0),luz*.5);
-    if(nivel===-1){scene.fog.color.set(0x17110c);sun.intensity*=.25;hemi.intensity=q.powered===false?.12:.65;}
+    if(nivel===-1){scene.fog.color.set(0x17110c);sun.intensity*=.25;hemi.intensity=q.powered===false?.12:.70;}
     clima.g.visible=nivel!==-1;scene.background.copy(scene.fog.color);nevoeiro=nivel===-1?0:Math.max(veu,est.neve*.5,est.chuva*.25);
     if (cen.cheia) { const c = cen.cheia, y = -.16 + est.cheia * .125; c.visible = est.cheia > .04; c.position.y = y; c.material.uniforms.t.value = U.uTempo.value; }
     if (placa) placa.material.opacity = 1 - .94 * U.uApagao.value;

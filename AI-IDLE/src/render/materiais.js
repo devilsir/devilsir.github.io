@@ -88,7 +88,7 @@ float raj = .6 + .4 * sin(uTempo * 1.7 - position.x * .22 + position.z * .1); tr
         diffuseColor.rgb *= vColor.rgb;
         #endif
         #if defined(EXT) && !defined(COPA)
-        if (vS.x > .9) { float mg = texture(tAlb, vec3(vU * .043, cam)).g * .6 + texture(tAlb, vec3(vU * .17 + .3, cam)).g * .4; diffuseColor.rgb *= mix(vec3(.84, .88, .86), vec3(1.26, 1.18, 1.04), smoothstep(.35, .85, mg)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8, .63, .36) * (.1 + dot(diffuseColor.rgb, vec3(.62))), uSeca * .72); }
+        if (vS.x > .9 && (cam == ${CAMADA.grama}. || cam == ${CAMADA.envSoil}.)) { float mg = texture(tAlb, vec3(vU * .043, cam)).g * .6 + texture(tAlb, vec3(vU * .17 + .3, cam)).g * .4; diffuseColor.rgb *= mix(vec3(.84, .88, .86), vec3(1.26, 1.18, 1.04), smoothstep(.35, .85, mg)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8, .63, .36) * (.1 + dot(diffuseColor.rgb, vec3(.62))), uSeca * .72); }
         diffuseColor.rgb *= 1. - .3 * uMolhado;
         #endif
         #if defined(EXT) && !defined(COPA)
@@ -107,7 +107,11 @@ float raj = .6 + .4 * sin(uTempo * 1.7 - position.x * .22 + position.z * .1); tr
         diffuseColor.rgb = mix(diffuseColor.rgb, mapa.rgb * .5, mapa.a);
         vec2 gr = abs(fract(vW.xz - uPiso.xy - .5) - .5) / fwidth(vW.xz); float gl = (1. - min(min(gr.x, gr.y), 1.)) * uGrade;
         #endif`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vS.y * tA.a * 1.6, .06, 1.);')
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp(vS.y * tA.a * 1.6, .06, 1.);
+#ifdef EXT
+float rainFacing=smoothstep(.25,.8,inverseTransformDirection(normalize(vNormal),viewMatrix).y);
+roughnessFactor=mix(roughnessFactor,max(.10,roughnessFactor*.42),uMolhado*(.25+.65*rainFacing));
+#endif`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vS.x;')
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#ifdef COPA\nnormal = normalize(vNormal); nonPerturbedNormal = normal;\n#endif')
       .replace('#include <normal_fragment_maps>', `
@@ -178,7 +182,7 @@ export function recursos(tam, aniso) {
   const base = o => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, dithering: true, ...o });
   return R = {
     desktop,experiment,
-    op: estender(base()), piso: estender(base(), { PISO: '' }),
+    op:estender(base()),piso:estender(base(),{PISO:''}),arch:estender(base(),{EXT:''}),
     folha: estender(base({ side: THREE.DoubleSide }), {}), // folhas de palmeira e tecidos finos
     ext: estender(new THREE.MeshLambertMaterial({ vertexColors: true, dithering: true }), { EXT: '' }), extFolha: estender(new THREE.MeshLambertMaterial({ vertexColors: true, dithering: true, side: THREE.DoubleSide }), { EXT: '' }),
     copa: estender(new THREE.MeshLambertMaterial({ vertexColors: true, dithering: true, side: THREE.DoubleSide }), { COPA: '' }),
@@ -201,7 +205,7 @@ export function recursos(tam, aniso) {
 }
 
 /** Modo leve (qualidade baixa): o exterior dispensa o relevo */
-export function modoLeve(on) { if (!R) return; for (const m of [R.ext, R.extFolha]) { if (on === ('LEVE' in m.defines)) continue; if (on) m.defines.LEVE = ''; else delete m.defines.LEVE; m.needsUpdate = true; } }
+export function modoLeve(on) { if (!R) return; for (const m of [R.ext,R.extFolha,R.arch]) { if (on === ('LEVE' in m.defines)) continue; if (on) m.defines.LEVE = ''; else delete m.defines.LEVE; m.needsUpdate = true; } }
 
 /** Ambiente para reflexos: caixa com luminárias, janelas ao entardecer e piso, convertida em PMREM */
 export function ambiente(renderer, dc) {

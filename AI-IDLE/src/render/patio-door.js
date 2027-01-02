@@ -11,7 +11,8 @@ export const overlapsDoor=(left,right,center,width=PATIO_DOOR_WIDTH)=>center!=nu
 export function patioDoor(k,x,z,depth=.085){
   const w=PATIO_DOOR_WIDTH;
   for(const s of [-1,1])k.caixa(.055,2.14,depth,P.grafite,x+s*(w/2-.0275),0,z,{b:0});
-  k.caixa(w,.065,depth,P.grafite,x,2.075,z,{b:0});
+  k.caixa(w-.11,.065,depth,P.grafite,x,2.075,z,{b:0});
+  k.caixa(w-.11,.025,depth+.06,P.aco,x,0,z,{b:.004});
   k.caixa(.032,2.0,depth,P.grafite,x,.03,z,{b:0});
   for(const s of [-1,1]){
     k.caixa(w/2-.09,1.97,.025,P.vidro,x+s*w/4,.06,z,{b:0});
