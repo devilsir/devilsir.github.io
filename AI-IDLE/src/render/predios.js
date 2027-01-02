@@ -115,13 +115,18 @@ const M = {
     d: k => { for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) k.cil(.03, .035, 4.2, P.aco, a * .38, -.1, b * .38, 5, { rx: -b * .09, rz: a * .09, b: 0 }); for (let i = 1; i < 4; i++) for (const s of [-1, 1]) { k.caixa(1.05 - i * .2, .03, .03, P.aco, 0, i, s * (.56 - i * .1), { b: 0 }); k.caixa(.03, .03, 1.05 - i * .2, P.aco, s * (.56 - i * .1), i, 0, { b: 0 }); } for (let i = 0; i < 12; i++) k.caixa(.2, .75, .02, { c: 0xc8ccca, m: .5, r: .4 }, Math.sin(i * .5236) * .55, 4.1 + Math.cos(i * .5236) * .55 - .375, .22, { rz: -i * .5236, b: 0 }); k.cil(.08, .08, .3, P.grafite, 0, 3.95, .1, 10, { rx: Math.PI / 2 }); k.caixa(.03, .5, .8, { c: 0xb5442f }, 0, 3.85, -.7, { b: 0 }); k.cil(.75, .75, .6, { c: 0x8fa0a0, m: .4, r: .5, l: 'canelado' }, 1.6, -.1, .4, 20); k.cil(.69, .69, .02, { c: 0x3f8f93, r: .1 }, 1.6, .5, .4, 20, { b: 0 }); },
     r: k => { [0xc0392f, 0x2f6fb0].forEach((c, i) => moto(k, i * .75, 0, Math.PI / 2 + .25, c)); } },
 };
-export function marcos(k,d,reg,L,connected=false){const m=M[reg]||M.br;k.em(L.e[0],0,L.e[1],.5,0,0,k=>{
- if(connected&&['br','us','in'].includes(reg)){
+export function marco(k,d,reg,key,connected=false){
+ const m=M[reg]||M.br;
+ if(key==='e'&&connected&&['br','us','in'].includes(reg)){
   k.cil(.36,.41,.18,P.concreto,0,-.065,0,14,{b:.02});k.cil(.27,.3,.05,tinta(0x73a6b0,.25),0,.11,0,14,{b:0});
   k.cil(.04,.07,.5,P.aco,0,.11,0,9);k.cil(.14,.16,.06,P.concreto,0,.56,0,12);
   for(const x of [-.9,.9]){k.caixa(.67,.04,.29,P.madeira,x,.3,0,{b:.008});for(const p of [-.23,.23])k.caixa(.045,.32,.26,P.grafite,x+p,-.03,0,{b:0});}
- }else m.e(k,d);
- }); k.em(L.d[0], 0, L.d[1], -.35, 0, 0, k => m.d(k, d)); k.em(L.r[0], 0, L.r[1], 0, 0, 0, k => m.r(k, d)); }
+ }else m[key](k,d);
+}
+export function marcos(k,d,reg,L,connected=false){
+ for(const [key,rot] of [['e',.5],['d',-.35],['r',0]])k.em(L[key][0],0,L[key][1],rot,0,0,k=>marco(k,d,reg,key,connected));
+}
+
 
 /** Acabamento interno e cores de rua por região: p parede, q painel, f piso, calc calçada, car carros estacionados */
 export const AMBIENTE = {
