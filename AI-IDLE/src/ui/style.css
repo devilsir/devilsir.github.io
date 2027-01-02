@@ -336,3 +336,17 @@ input.menu-search-input:focus-visible { outline:0; }
 
 .tv-source{overflow-wrap:anywhere}
 .tv-news[data-page="2"] .tv-dialogue{border-left:2px solid var(--acc2)}
+
+/* Janela editorial compacta, com controles independentes do relógio da partida. */
+.tv-news{width:min(390px,calc(100vw - 28px));padding:10px;gap:7px;isolation:isolate;overscroll-behavior:contain}
+.tv-head{padding:0 2px}.tv-head strong{font-size:15px}.tv-label{max-width:50%;line-height:1.2;text-align:right;overflow-wrap:anywhere}
+.tv-screen{aspect-ratio:384/208;border:1px solid #709aaf;border-radius:10px;box-shadow:0 3px 12px #06182c55;background:#122d45}
+.tv-news h3{font-size:15px;line-height:1.36}.tv-dialogue{font-size:13px;line-height:1.55;border-inline-start:2px solid var(--line2);border-radius:7px;background:var(--card2);scrollbar-width:thin}
+.tv-footer{position:sticky;bottom:-10px;padding:5px 0 3px;background:var(--surf);gap:5px;align-items:center;justify-content:flex-end}
+.tv-footer .btn{min-height:30px;flex:none;font-size:11px;padding:5px 8px}.tv-footer .tv-page{margin-inline-end:auto}
+.tv-hold[aria-pressed=true]{border-color:var(--acc2);color:var(--acc2)}.tv-news[data-reading=true] .tv-progress i{background:#e8bc7e}
+.tv-news .btn:focus-visible,.tv-x:focus-visible,.tv-source:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+@media(max-width:900px){.tv-news{width:min(362px,calc(100vw - 20px));max-height:min(51vh,calc(100dvh - var(--top) - 132px));bottom:128px}.tv-news .tv-screen{max-height:none;min-height:0}}
+@media(max-width:480px){.tv-news{padding:8px;gap:5px}.tv-news .tv-screen{max-height:160px}.tv-news h3{font-size:14px}.tv-dialogue{font-size:12.5px;max-height:118px}.tv-footer{bottom:-8px}.tv-footer .btn{min-height:30px;padding:5px 6px;font-size:10.5px}}
+@media(max-height:500px) and (min-width:600px){.tv-news{max-height:calc(100dvh - var(--top) - 58px);bottom:48px;width:min(350px,calc(100vw - 28px));gap:4px}.tv-news .tv-screen{display:block;max-height:108px}.tv-news .tv-dialogue{max-height:86px;min-height:38px}}
+@media(max-height:350px){.tv-news .tv-screen{display:none}.tv-news .tv-dialogue{max-height:76px}}

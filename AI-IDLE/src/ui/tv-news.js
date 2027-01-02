@@ -42,19 +42,20 @@ export function createTVNews(G,openHistory){
  const title=h('h3'),label=h('span.tv-label'),speech=h('p.tv-dialogue',{'aria-live':'polite'}),pageText=h('span.tv-page');
  const source=h('a.tv-source',{target:'_blank',rel:'noopener'},'Fonte do acontecimento');
  const progress=h('div.tv-progress',{'aria-hidden':'true'},h('i'));
- const next=btn('Próximo',()=>advance(),{cls:'sm'}), prev=btn('Voltar',()=>showPage(Math.max(0,page-1)),{cls:'sm'});
+ const next=btn('Próximo',()=>advance(),{cls:'sm'}), prev=btn('Voltar',()=>showPage(Math.max(0,page-1)),{cls:'sm'}), hold=btn('Pausar',()=>{manual=!manual;syncHold();},{cls:'sm tv-hold'});
  const panel=h('aside.tv-news',{hidden:true,'aria-label':'Telejornal do jogo'},
    h('header.tv-head',h('strong','Telejornal'),label,h('button.tv-x',{type:'button','aria-label':'Fechar telejornal',title:'Fechar',onclick:()=>dismiss()},'×')),
    studio.node,progress,title,speech,source,
-   h('footer.tv-footer',prev,pageText,next,btn('Histórico',()=>{dismiss();openHistory();},{cls:'sm'})));
- const pending=[];let active=null,story=null,page=0,remaining=0,total=0,cooldown=0;
+   h('footer.tv-footer',prev,pageText,hold,next,btn('Histórico',()=>{dismiss();openHistory();},{cls:'sm'})));
+ const pending=[];let active=null,story=null,page=0,remaining=0,total=0,cooldown=0,manual=false;
+ function syncHold(){hold.textContent=manual?'Continuar':'Pausar';hold.setAttribute('aria-pressed',String(manual));hold.setAttribute('aria-label',manual?'Continuar telejornal':'Pausar telejornal');panel.setAttribute('data-reading',String(manual));}
  function showPage(p){
    if(!active)return;page=p;speech.textContent=story.pages[p].text;
    speech.scrollTop=0;pageText.textContent=(p+1)+'/'+story.pages.length;prev.hidden=p===0;
-   next.textContent=p===story.pages.length-1?'Encerrar':'Próximo';remaining=total=Math.max(8,Math.min(45,4+speech.textContent.length/15));progress.firstChild?.style?.setProperty?.('width','0%');
+   next.textContent=p===story.pages.length-1?'Encerrar':'Próximo';remaining=total=Math.max(9,Math.min(60,4+speech.textContent.length/14));progress.firstChild?.style?.setProperty?.('width','0%');
    studio.story(active,story,p,speech.textContent,remaining,story.pages[p].kind);panel.setAttribute('data-page',p);
  }
- function start(n){active=n;story=broadcastStory(n);label.textContent=story.label;title.textContent=story.headline;source.hidden=!/^https?:\/\//i.test(story.source||'');if(!source.hidden)source.setAttribute('href',story.source);source.textContent=story.sourceName+(n.date&&!n.human?' · '+dateStr(Date.parse(n.date)):'');showPage(0);panel.hidden=false;}
+ function start(n){active=n;manual=false;syncHold();story=broadcastStory(n);label.textContent=story.label;title.textContent=story.headline;source.hidden=!/^https?:\/\//i.test(story.source||'');if(!source.hidden)source.setAttribute('href',story.source);source.textContent=story.sourceName+(n.date&&!n.human?' · '+dateStr(Date.parse(n.date)):'');showPage(0);panel.hidden=false;}
  function dismiss(){active=null;panel.hidden=true;cooldown=7;}
  function advance(){if(!active)return;if(page+1<story.pages.length)showPage(page+1);else dismiss();}
  function enqueue(n){
@@ -64,9 +65,9 @@ export function createTVNews(G,openHistory){
  }
  function replay(n){if(!n?.t)return;const i=pending.findIndex(p=>key(p)===key(n));if(i>=0)pending.splice(i,1);start(n);}
  function update(dt,paused,blocked){
-   panel.setAttribute('data-paused',paused||blocked?'true':'false');
+   panel.setAttribute('data-paused',paused||blocked||manual?'true':'false');
    if(blocked){panel.hidden=true;return;}
-   if(active){const held=!!(panel.matches?.(':hover')||panel.contains?.(document.activeElement));studio.update(dt,paused||held,G.opts?.reduce||globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);if(panel.hidden)panel.hidden=false;if(!paused&&!held){remaining-=dt;progress.firstChild?.style?.setProperty?.('width',Math.max(0,Math.min(100,100*(1-remaining/total)))+'%');if(remaining<=0)advance();}return;}
+   if(active){const held=!!(panel.matches?.(':hover')||panel.contains?.(document.activeElement));studio.update(dt,paused||held||manual,G.opts?.reduce||globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);if(panel.hidden)panel.hidden=false;if(!paused&&!held&&!manual){remaining-=dt;progress.firstChild?.style?.setProperty?.('width',Math.max(0,Math.min(100,100*(1-remaining/total)))+'%');if(remaining<=0)advance();}return;}
    if(paused)return;
    cooldown=Math.max(0,cooldown-dt);
    if(!cooldown&&pending.length)start(pending.shift());

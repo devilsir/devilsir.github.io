@@ -1,39 +1,4 @@
-const NS='http://www.w3.org/2000/svg';
-const e=(t,a={},...kids)=>{const n=document.createElementNS(NS,t);for(const [k,v] of Object.entries(a))n.setAttribute(k,v);for(const c of kids)n.appendChild(typeof c==='string'?document.createTextNode(c):c);return n};
-const r=(x,y,w,h,fill='#355a70',rx=3)=>e('rect',{x,y,width:w,height:h,rx,fill});
-const c=(x,y,a,fill='#82cfd0')=>e('circle',{cx:x,cy:y,r:a,fill});
-const p=(d,fill='none',stroke='#86c7d3',sw=1.4)=>e('path',{d,fill,stroke,'stroke-width':sw,'stroke-linecap':'round','stroke-linejoin':'round'});
-const tx=(x,y,s)=>e('text',{x,y,fill:'#c7e5e9','font-size':8,'font-family':'system-ui,sans-serif','font-weight':600},s);
-const g=(...kids)=>e('g',{},...kids);
-const move=(n,x,y)=>n.setAttribute('transform',`translate(${x.toFixed(2)} ${y.toFixed(2)})`);
-const opacity=(n,v)=>n.setAttribute('opacity',Math.max(0,Math.min(1,v)).toFixed(3));
-const pulse=(t)=>.55+.45*Math.sin(t*2*Math.PI)**2;
-const lerp=(a,b,t)=>a+(b-a)*t;
-const person=(x,y,skin='#d9ab86',shirt='#6ba7bb')=>g(c(x,y,7,skin),p(`M${x-11} ${y+20}q0-12 11-12t11 12v5h-22z`,shirt,'#234559',.5));
-const card=(x,y,w,h,title)=>g(r(x,y,w,h,'#24475c'),r(x+3,y+3,w-6,10,'#426e80'),tx(x+7,y+11,title));
-export const VISUALS={
- education:()=>{const book=g(p('M174 88q22-9 45 3v46q-22-9-45-2z','#e4d8bb','#7899a7'),p('M219 91q23-12 45-3v47q-23-7-45 2z','#efe3c8','#7899a7'),p('M182 100h28m-28 7h25m-25 7h28m22-14h26m-26 7h23m-23 7h28','none','#8caaaf')),page=p('M219 91q0 19 15 35l-15 11z','#f6f0d7','#95a7a5'),teacher=person(306,92,'#d2a776','#66a7ad'),tick=p('M300 124l5 5 9-10','none','#e5d9a3',2.5),bubble=g(r(284,70,48,17,'#426b7f'),p('M293 78h27m-27 4h18','none','#e4edf3'));
- return {nodes:[book,page,teacher,bubble,tick],labels:['Aprendizagem','Supervisão'],animate(t){page.setAttribute('transform',`translate(${Math.sin(t*2.3)*9} 0)`);opacity(page,.35+.65*pulse(t*.5));opacity(tick,pulse(t*.55));move(bubble,0,Math.sin(t*2)*2);}};},
- summit:()=>{const desk=g(r(187,105,146,36,'#52798c',13),r(200,110,120,23,'#31586c',8)),delegates=[person(204,81,'#bb8b70'),person(258,78,'#e2b296','#6c9d91'),person(313,81,'#c69773','#a796aa')],pages=[r(218,116,22,12,'#e6e3cf'),r(269,116,22,12,'#e6e3cf')],talks=delegates.map((_,i)=>g(r(190+i*55,62,36,13,'#426d83'),p(`M${197+i*55} 68h20`,'none','#cce7ec')));
- return {nodes:[...delegates,desk,...pages,...talks],labels:['Cooperação','Compromissos'],animate(t){talks.forEach((n,i)=>{opacity(n,Math.floor(t/1.25)%3===i?1:.2);move(n,0,-Math.sin(t*3+i)*1.8);});pages.forEach((n,i)=>move(n,Math.sin(t*1.3+i)*2,0));}};},
- weather:()=>{const globe=g(c(216,109,36,'#255372'),p('M189 83q16-12 31 2l-5 11 13 7-7 13-12-4-6 20-12-9 3-20z','#6a9b91','#97c5b7',.6),p('M237 87l11 11-7 11 2 15-9 8-7-16 6-12z','#72a999','#97c5b7',.6),p('M180 109h72M216 73v72','none','#5e9fb9',.7)),cloud=g(p('M-17 5q-1-8 8-8q5-12 16-4q12-2 12 8q0 7-9 7h-22z','#b6d6e5','#668da4')),radar=g(c(308,107,28,'#1a4358'),c(308,107,19,'none'),p('M280 107h56m-28-28v56','none','#79bbc7',.8)),scan=p('M308 107l24-10','none','#e0cc87',2),rain=Array.from({length:4},(_,i)=>p(`M${191+i*9} 111l-3 7`,'none','#82c4dc'));
- return {nodes:[globe,radar,scan,...rain,cloud],labels:['Observações','Previsão'],animate(t){move(cloud,208+Math.sin(t*.9)*13,83+Math.sin(t*1.2)*3);scan.setAttribute('transform',`rotate(${(t*90)%360} 308 107)`);rain.forEach((n,i)=>{move(n,0,(t*7+i*4)%14);opacity(n,1-((t*.5+i*.1)%1));});}};},
- clinic:()=>{const screen=g(card(160,72,94,69,'EXAME'),p('M171 112h13l7-13 9 24 10-18 7 7h24','none','#cde09b',2)),doctor=person(311,87,'#d3a188','#e1e4d9'),sheet=g(r(285,113,44,32,'#a5c2cc'),p('M290 120h34m-34 6h24m-24 6h31','none','#36596a')),mark=p('M315 135l4 4 7-8','none','#ffe0a3',2),sweep=p('M172 88v45','none','#8bf2d9',1.4);
- return {nodes:[screen,doctor,sheet,mark,sweep],labels:['Exame e dados','Revisão humana'],animate(t){move(sweep,(t*22)%67,0);opacity(mark,pulse(t*.5));move(sheet,0,Math.sin(t*1.2)*1.4);}};},
- factory:()=>{const boxes=Array.from({length:3},(_,i)=>g(r(166+i*61,79,48,65,'#315d74'),r(172+i*61,85,36,7,'#88b9c9'),...Array.from({length:4},(_,j)=>r(172+i*61,99+j*9,36,5,'#193447')))),leds=Array.from({length:12},(_,i)=>c(178+Math.floor(i/4)*61,101+i%4*9,1.8,'#94dfb4')),packet=g(r(-7,-4,14,8,'#d9c18a'),p('M-3 -4v-3m6 3v-3M-3 4v3m6-3v3','none','#e7dfbb')),
- path=p('M164 151h192','none','#75acc1');
- return {nodes:[...boxes,...leds,path,packet],labels:['Computação','Capacidade'],animate(t){move(packet,170+(t%3.5)/3.5*178,151);leds.forEach((n,i)=>opacity(n,.25+.75*pulse(t*.5+i*.13)));}};},
- connect:()=>{const points=[[184,95],[226,79],[273,110],[329,82],[335,132],[189,135]],edges=[[0,1],[1,2],[2,3],[2,4],[0,5],[5,2]],lines=edges.map(([a,b])=>p(`M${points[a].join(' ')}L${points[b].join(' ')}`,'none','#6cb3c3',1.6)),people=points.map(([x,y],i)=>g(c(x,y,9,i%2?'#87bdb5':'#759fc0'),c(x,y-2.5,2.2,'#e2e8df'),p(`M${x-4} ${y+5}q4-8 8 0`,'none','#e2e8df',1.5))),packet=c(0,0,3.2,'#f5e1a3');
- return {nodes:[...lines,...people,packet],labels:['Conectividade','Inclusão'],animate(t){const i=Math.floor(t/.75)%edges.length,[a,b]=edges[i].map(i=>points[i]),f=t/.75%1;packet.setAttribute('cx',lerp(a[0],b[0],f));packet.setAttribute('cy',lerp(a[1],b[1],f));lines.forEach((n,j)=>opacity(n,j===i?1:.52));}};},
- audit:()=>{const document=card(162,72,90,76,'VERIFICAÇÃO'),shield=g(p('M279 78l36 12v19q0 24-36 32-36-8-36-32V90z','#286676','#9ed2d6'),p('M264 110l10 10 20-22','none','#f4df9e',2.5)),checks=Array.from({length:3},(_,i)=>p(`M170 ${101+i*15}l4 4 7-7m7 3h45`,'none','#badcc5',2)),scan=r(165,91,82,3,'#e8d096',1);
- return {nodes:[document,...checks,shield,scan],labels:['Políticas','Proteção'],animate(t){move(scan,0,(t%3)/3*53);checks.forEach((n,i)=>opacity(n,(Math.floor(t/.7)%4)>i?1:.25));opacity(shield,pulse(t*.25));}};},
- document:()=>{const original=card(160,70,79,78,'DOCUMENTO'),extract=card(281,70,79,78,'ESTRUTURA'),rows=Array.from({length:4},(_,i)=>p(`M170 ${95+i*11}h57`,'none','#98bac8',2)),cells=Array.from({length:9},(_,i)=>r(289+i%3*19,94+Math.floor(i/3)*13,16,10,'#76afb4',1)),scan=r(164,87,71,3,'#f2dca1',1),arrow=p('M246 110h27m-7-6 7 6-7 6','none','#a8e5dc',2);
- return {nodes:[original,extract,...rows,...cells,scan,arrow],labels:['Documento','Dados extraídos'],animate(t){const f=t%3/3;move(scan,0,f*53);cells.forEach((n,i)=>opacity(n,f>(i+1)/11?1:.18));opacity(arrow,pulse(t*.6));}};},
- algorithm:()=>{const cards=Array.from({length:3},(_,i)=>g(card(158+i*70,79,63,60,['PROPOSTA','TESTE','REVISÃO'][i]),...Array.from({length:3},(_,j)=>p(`M${166+i*70} ${102+j*10}h${28+j*7}`,'none','#a1c5cb',2)))),arrows=[p('M221 109h8m-4-4 4 4-4 4','none','#cae8d7'),p('M291 109h8m-4-4 4 4-4 4','none','#cae8d7')],tick=p('M321 131l4 4 8-9','none','#f2d7a5',2.5);
- return {nodes:[...cards,...arrows,tick],labels:['Propor e testar','Validar'],animate(t){const i=Math.floor(t/1.15)%3;cards.forEach((n,j)=>{opacity(n,i===j?1:.62);move(n,0,i===j? -2:0);});opacity(tick,i===2?1:.2);}};},
- minerals:()=>{const ore=g(p('M160 133l15-31 16 9 17-18 22 40z','#a89a76','#d6c198'),p('M173 126l10-12 10 12m3-12 9-10 12 18','none','#ddc6a0',2)),plant=g(r(258,97,48,38,'#486e7e'),r(263,83,10,14,'#7aa1ac'),r(280,89,22,7,'#8fb9be'),p('M267 120h28m-28 6h28','none','#c6e2de')),transformer=g(r(324,100,33,35,'#436b7d'),p('M329 106v23m6-23v23m6-23v23m6-23v23','none','#b4cfce'),p('M327 96h25','none','#d7bc83',2)),truck=g(r(-9,-6,15,7,'#d1b47c'),r(6,-4,7,5,'#aecbd6'),c(-5,2,3,'#193343'),c(8,2,3,'#193343')),road=p('M161 145h196','none','#779fae');
- return {nodes:[ore,plant,transformer,road,truck],labels:['Matérias-primas','Equipamentos'],animate(t){move(truck,175+(t%4)/4*166,145);opacity(transformer,pulse(t*.23));}};},
- world:()=>{const scene=g(r(157,73,205,76,'#426f87'),c(321,90,10,'#e3cb8e'),p('M157 122l34-27 26 25 29-40 41 43 26-23 49 22v27H157z','#537d83','#89adad'),p('M157 134l55-12 24 5 44 22H157z','#7f9a8b','#9fbaa0'),p('M237 149l35-24 24 0 33 24z','#d0c5ac','#b7c8bb')),cloud=g(r(174,83,36,9,'#b6d3e2',4),c(185,83,7,'#b6d3e2')),focus=g(p('M236 100h-12v10m54-10h12v10m-66 18v10h12m54-10v10h-12','none','#f3e1aa',2),c(257,119,2,'#e9d39a'));
- return {nodes:[scene,cloud,focus],labels:['Ambiente','Interação'],animate(t){move(cloud,18+Math.sin(t*.7)*15,0);move(focus,Math.sin(t*1.1)*13,Math.sin(t*.7)*5);}};}
-};
-export function newsIllustration(name){return VISUALS[name]?.()||null;}
+import {sceneFor} from './tv-scenes.js';
+const names=['education','summit','weather','clinic','factory','connect','audit','document','algorithm','minerals','world'];
+export const VISUALS=Object.fromEntries(names.map(name=>[name,()=>sceneFor(name)]));
+export const newsIllustration=name=>VISUALS[name]?.()||null;
