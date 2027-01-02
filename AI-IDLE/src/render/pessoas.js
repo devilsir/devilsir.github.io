@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { Lote } from './lote.js';
 import { P } from './models3d.js';
+import {buildHair} from './hair-details.js';
+import {createDrinkMug,drinkFrame,poseDrinking,restDrinkMug} from './drink-cycle.js';
 import {contactHand,gripWorld,GRIP} from './hand-contact.js';
 import {accessoriesFor,wristWatch,earrings,necklace,eyeFrames,capDetails,gripAmount} from './npc-accessories.js';
 import {faceSurface,headSurface,eyePatch,mouthPatch,handMesh,applyJointWeights,morphDeltas,morphNormals,blinkEnvelope} from './person-anatomy.js';
@@ -71,16 +73,7 @@ function geometria(cor, look, papel, x) {
   const mouthPatches=mouthPatch(k,pele,look);
   if(acc.ear)details.push(earrings(k,acc.ear,acc.earSide,acc.gold));
   const estilo = x.capacete ? 0 : (look[1] * 2 + look[2] + look[0] + v) % 12 % (x.frio || v === 7 && !ROUPA[papel] ? 1 : 12);
-  const calota = (t, r = .142, o = {}) => k.esf(r, cab, 0, 1.334, -.008, { sx: .95, sy: 1.06, sz: 1, t1: t, rx: -.36, seg: 18, pil: 8, ruido: .025, ...o });
-  if (estilo === 0) calota(.46); else if (estilo === 1) { calota(.47, .146); k.esf(.075, cab, .035, 1.455, .058, { sx: 1.35, sy: .5, sz: .9, ruido: .1 }); } else if (estilo === 2) { calota(.53, .145); k.esf(.055, cab, 0, 1.455, -.085, { ruido: .06 }); } else if (estilo === 3) { calota(.55, .148); k.loft([[1.18,.085,.035,0,-.10],[1.23,.118,.055,0,-.08],[1.32,.134,.085,0,-.055],[1.4,.11,.09,0,-.04]], cab, 0, 0, 0, 12); } else if (estilo === 4) k.esf(.165, cab, 0, 1.424, -.052, { sx: 1.02, sy: .91, sz: .92, seg: 16, ruido: .07 }); else if (estilo === 5) { calota(.47, .144); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) k.esf(.026 - i * .003, cab, s * .112, 1.32-i*.035,-.055, { seg: 7 }); } else if (estilo === 7) { calota(.5, .146); k.esf(.07, cab, 0, 1.5, -.05, { ruido: .05 }); k.toro(.045, .01, top, 0, 1.465, -.045, { rx: 1.3, s1: 5, s2: 12 }); } // coque alto
-  else if (estilo === 8) { calota(.55, .15); k.loft([[1.213,.1,.05,0,-.075],[1.26,.145,.095,0,-.045], [1.34, .15, .11, 0, -.03]], cab, 0, 0, 0, 14); } // chanel
-  else if (estilo === 9) { calota(.5, .145); k.tubo([[0, 1.4, -.13], [0, 1.37, -.19], [.01,1.25,-.2],[.02,1.18,-.20]], .034, cab, { n: 10, seg: 8 }); k.toro(.03, .01, top, 0, 1.385, -.165, { s1: 5, s2: 10 }); } // rabo de cavalo
-  else if (estilo === 10) { calota(.5, .146); for (let i = 0; i < 16; i++) { const a = i / 16 * 5 + 2.2; k.tubo([[Math.cos(a) * .12, 1.38, Math.sin(a) * .12 - .01], [Math.cos(a) * .15, 1.27, Math.sin(a) * .14 - .01], [Math.cos(a) * .145, 1.21-(i%3)*.015, Math.sin(a) * .13 - .02]], .014, cab, { n: 5, seg: 5 }); } } // tranças
-  else if (estilo === 11) { calota(.47, .1455); for (let i = 0; i < 9; i++) k.esf(.045, cab, Math.sin(i * 2.4) * .075, 1.455 + (i % 3) * .012, .03 - (i / 9) * .11 + Math.cos(i * 2.4) * .03, { ruido: .12, seg: 8 }); } // cacheado curto
-  else calota(.4, .1375, { ruido: 0 });
-  if(!x.capacete&&!x.frio&&!(acc.cap&&!ROUPA[papel])&&[0,1,2,11].includes(estilo)){
-    for(let i=0;i<3;i++){const ux=-.052+i*.045;k.loft([[1.406,.008,.011,ux,.105],[1.426,.025,.019,ux+.004,.101],[1.447,.020,.022,ux+.012,.081],[1.456,.011,.012,ux+.019,.057]],cab,0,0,0,10);}
-  }
+  details.push(buildHair(k,cab,estilo,!!(x.capacete||x.frio||acc.cap&&!ROUPA[papel]),{...top,l:'npcCotton'}));
   if (x.frio && !x.capacete) { const go = { c: [0x2f4a6a, 0x8a2f2a, 0xe0d8c4, 0x3f5f4a][(v + 1) % 4], r: 1, l: 'npcKnit' }; k.esf(.153, go, 0, 1.352, -.012, { sx: .96, sy: 1.02, t1:.47,rx:0,seg:16 }); k.loft([[1.36,.15,.156,0,-.012],[1.407,.151,.157,0,-.012]], { ...go, k: .8 }, 0, 0, 0, 16, { tampa: false }); k.esf(.036, { c: 0xf0ece2, r: 1, l: 'npcKnit' }, 0, 1.52, -.05, { ruido: .15, seg: 8 }); }
   else if (acc.cap&&!ROUPA[papel]) details.push(capDetails(k,top));
   if(look[0]%3===1&&[0,6,1,11].includes(estilo)){
@@ -108,9 +101,10 @@ export function pessoa(R, cor, look = [0, 0, 0], papel = '', x = {}) {
     const make=(name,bone,draw,pos)=>{const l=new Lote(),q=new THREE.Group();draw(l);l.malhas(R,q,0,2);q.position.set(...pos);bone.add(q);q.visible=false;props[name]=q;};
     make('book',ossos[4],l=>{l.caixa(.21,.008,.16,P.nogueira,0,-.006,0,{b:.002});l.caixa(.19,.012,.15,P.papel,0,.002,0,{b:.002});l.caixa(.008,.008,.145,P.grafite,0,.006,0,{b:0});},[-.078,-.219,.101]);
     make('notes',ossos[4],l=>{l.caixa(.14,.015,.20,P.carvalho,0,0,0,{b:.004});l.caixa(.12,.004,.17,P.papel,0,.016,0,{b:0});l.caixa(.055,.01,.025,P.aco,0,.022,-.073,{b:.002});},[0,-.19,.065]);
-    make('cup',ossos[6],l=>{l.loft([[-.01,.026,.026],[.05,.032,.032],[.06,.032,.032]],{...P.ceramica,l:'ceramic'},0,0,0,12,{tampa:false});l.loft([[.06,.028,.028],[.05,.028,.028],[-.006,.022,.022]],{...P.ceramica,l:'ceramic',k:.8},0,0,0,12,{tampa:false});l.cil(.025,.025,.005,P.ceramica,0,-.01,0,12,{b:0});l.cil(.027,.027,.002,P.nogueira,0,.048,0,12,{b:0});l.tubo([[.030,.043,0],[.056,.043,0],[.092,.043,0],[.098,.025,0],[.095,.003,0],[.057,-.002,0],[.027,.003,0]],.004,{...P.ceramica,l:'ceramic'},{n:13,seg:6,tensao:0});},[-.065,-.262,.021]);
+
+    props.cup=createDrinkMug(R,g,new THREE.Vector3(-.14,.70,.31),Math.PI);props.cup.visible=false;
   }
-  g.userData = { props,ossos, malha:m, j: new Float32Array(20), a: new Float32Array(20), fase: 0, h: look[0] * 1.7 + look[1] * .9 + look[2] * 2.3 }; g.userData.a[0] = g.userData.j[0] = .7; return g;
+  g.userData = { props,drinkClock:0,drinkR:R,ossos, malha:m, j: new Float32Array(20), a: new Float32Array(20), fase: 0, h: look[0] * 1.7 + look[1] * .9 + look[2] * 2.3 }; g.userData.a[0] = g.userData.j[0] = .7; return g;
 }
 const CAIXA_PICK = new THREE.BoxGeometry(.6, 1.5, .6), INVIS = new THREE.MeshBasicMaterial(); CAIXA_PICK.userData.keep = 1;
 
@@ -120,7 +114,7 @@ const poe = (a, ...v) => { for (let i = 0; i < 20; i++) a[i] = v[i] || 0; };
 /** Anima a pose. estado: andar, acena, telefone, digita, reuniao, relaxa, bebe, observa, conserta, protesta, parado */
 export function animar(g, estado, t, dt, v = {}) {
   if(!(dt>0))return;
-  const u = g.userData, a = u.a, s = Math.sin, f = t + u.h * 3, H = v.quadril || .47, resp = s(f * 1.7) * .018, olha = s(f * .37) * s(f * .23 + 1) * .55;
+  const u = g.userData, a = u.a, s = Math.sin, f = t + u.h * 3, H = v.quadril || .47, elapsed=estado==='bebe'?(Number.isFinite(v.drinkElapsed)?v.drinkElapsed:(u.drinkClock+=dt)):0,drink=estado==='bebe'?drinkFrame(elapsed):null,resp = s(f * 1.7) * .018, olha = s(f * .37) * s(f * .23 + 1) * .55;
   if (estado === 'andar') { // passada: apoio e balanço com quadril e ombros em oposição; a amplitude segue a velocidade
     const vel = v.vel || 1.3, m = Math.min(1, vel / 1.25); const A = Math.max(.14, .52 * m); u.fase += dt * vel * 2.28 / Math.sin(A); const p = u.fase, q = s(p), c = Math.cos(p), jo = x => .1 + Math.pow(Math.max(0, s(x + 1.95)), 1.4) * 1.05 * m;
     poe(a, .69 - .012 * m + Math.abs(c) * .024 * m, .02 + .05 * m, .03 + .03 * m, q * .15 * m, -.04, -q * .11 * m + olha * .25, q * .52 * m, .08, -.3 - Math.max(0, -q) * .45 * m, -q * .52 * m, -.08, -.3 - Math.max(0, q) * .45 * m, -q * A - .05 * m, jo(p), q * A - .05 * m, jo(p + Math.PI), c * .035 * m, -c * .02 * m);
@@ -157,7 +151,7 @@ export function animar(g, estado, t, dt, v = {}) {
   else if (estado === 'telefone') poe(a, .7, 0, .06 + resp, olha * .2, .3, s(f * .4) * .12, -.02, .1, -.25, -.62, .1, -1.72 + s(f * 3) * .02, -.02, .03, .06, .14, .035, 0, 0, -.5);
   else if (estado === 'reuniao') { const fala = s(f * .5) > .25, w = fala ? s(f * 3.1) : 0; poe(a, H, 0, .05 + resp, olha * .3, .02 + (fala ? s(f * 2.3) * .06 : .04), olha, -.45 - (fala ? .25 + w * .18 : 0), .12, -1.15 + w * .3, -.45, -.1, -1.2, -1.5, 1.45, -1.5, 1.38, 0, 0, .3, -.35); }
   else if (estado === 'relaxa') poe(a, H, -.12, -.12 + resp, 0, .12, olha * .8, -.3, .14, -.95, -.3, -.14, -.95, -1.42, 1.25, -1.42, 1.1, 0, .06, .4, -.4);
-  else if (estado === 'bebe') { const b = Math.max(0, s(f * .6)); poe(a, H, 0, .04 + resp, .1, -.06 * b, olha * .7, -.35, .12, -1.2, -.75 - b * .45, .05, -1.1 - b * .75, -1.2, 1.25, -1.3, 1.35, 0, 0, .3, .3); }
+  else if (estado === 'bebe') { const b=drink.lift;poe(a,H,0,.07+resp,.02,-.075*b,0,-.25,.11,-.96,-.32,-.10,-.84,-1.35,1.4,-1.35,1.4,0,0,.18,-.18); }
   else if (estado === 'observa') poe(a, .7, .02, .1 + resp, olha * .2, .06, olha * .5, -.42, .05, -1.5, -.3 - Math.max(0, s(f * .8)) * .5, -.05, -1.6, -.02, .04, .03, .04, s(f * .5) * .02, .03, .7, -.5);
   else if (estado === 'conserta') poe(a, .66, .05, .22, s(f * 1.1) * .08, .05, s(f * 1.3) * .15, -1.35 + s(f * 7) * .14, .05, -.65, -1.2 + s(f * 6 + 1) * .2, -.05, -.8 + s(f * 9) * .2, -.22, .32, .1, .15);
   else if (estado === 'protesta') { const p = s(f * 4); poe(a, .69 + Math.abs(p) * .018, 0, -.04, s(f * 2) * .1, -.1, olha * .6, v.cartaz ? -.5 : -2.6 + p * .3, .2, v.cartaz ? -1.3 : -.35, v.cartaz ? -2.75 + p * .1 : -2.4 + s(f * 4 + 1) * .35, -.12, -.25, -.05, .08, .05, .08, p * .03); }
@@ -174,12 +168,17 @@ export function animar(g, estado, t, dt, v = {}) {
     const blend=1-Math.exp(-dt*16);u.malha.morphTargetInfluences[0]+=(open-u.malha.morphTargetInfluences[0])*blend;
     const blink=v.reduce?0:blinkEnvelope(t*(.9+(u.h%5)*.07),u.h*1.37);
     u.malha.morphTargetInfluences[1]=blink;
-    const grip=gripAmount(estado,f,v);
-    u.malha.morphTargetInfluences[2]+=(grip-u.malha.morphTargetInfluences[2])*blend;
+    const grip=drink?drink.grip:gripAmount(estado,f,v);
+    if(drink)u.malha.morphTargetInfluences[2]=grip;else u.malha.morphTargetInfluences[2]+=(grip-u.malha.morphTargetInfluences[2])*blend;
   }
-  if(u.props){u.props.book&&(u.props.book.visible=estado==='leitura');u.props.notes&&(u.props.notes.visible=estado==='pesquisa');u.props.cup&&(u.props.cup.visible=estado==='bebe');}
+  if(u.props){u.props.book&&(u.props.book.visible=estado==='leitura');u.props.notes&&(u.props.notes.visible=estado==='pesquisa');if(u.props.cup&&estado!=='bebe'){restDrinkMug(u.props.cup);u.props.cup.visible=false;}}
   B[0].position.y = j[0]; B[0].rotation.set(j[1], 0, j[16]); B[1].rotation.set(j[2], j[3], 0); B[2].rotation.set(j[4], j[5], j[17]); B[3].rotation.set(j[6], 0, j[7]); B[4].rotation.set(j[8], 0, -j[18]); B[5].rotation.set(j[9], 0, j[10]); B[6].rotation.set(j[11], 0, -j[19]); B[7].rotation.x = j[12]; B[8].rotation.x = j[13]; B[9].rotation.x = j[14]; B[10].rotation.x = j[15];
   if(u.umbrella?.visible){g.updateMatrixWorld(true);const shoulder=B[5].getWorldPosition(new THREE.Vector3()),scale=B[5].getWorldScale(new THREE.Vector3()).x,forward=new THREE.Vector3(0,0,1).transformDirection(g.matrixWorld),right=new THREE.Vector3(-1,0,0).transformDirection(g.matrixWorld),target=shoulder.addScaledVector(forward,.29*scale).addScaledVector(right,.085*scale).add(new THREE.Vector3(0,-.15*scale,0));contactHand(g,-1,target,new THREE.Vector3(0,1,0));const p=B[6].localToWorld(new THREE.Vector3(0,-.205,.022)),grip=gripWorld(g,-1);u.umbrella.position.copy(g.worldToLocal(p));u.umbrella.updateMatrixWorld(true);if(u.umbrella.userData.content)u.umbrella.userData.content.position.copy(u.umbrella.worldToLocal(grip));}
+  if(estado==='bebe'){
+    let mug=v.drinkMug;
+    if(!mug&&u.props){mug=u.props.cup;if(!mug.visible){mug.userData.drink.rest.set(-.14,H+.23,.31);mug.position.copy(mug.userData.drink.rest);}mug.visible=true;}
+    if(mug)poseDrinking(g,mug,elapsed,dt);
+  }else u.drinkClock=0;
   if(estado==='leitura'&&u.props?.book){const book=u.props.book;book.updateMatrixWorld(true);const target=book.localToWorld(new THREE.Vector3(-.088,0,-.08)),axis=new THREE.Vector3(1,0,0).transformDirection(book.matrixWorld);contactHand(g,-1,target,axis);}
 
 }

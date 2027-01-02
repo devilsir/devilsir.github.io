@@ -1,0 +1,96 @@
+import * as THREE from 'three';
+const TAU=Math.PI*2,V=(...a)=>new THREE.Vector3(...a),smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);},lerp=(a,b,t)=>a+(b-a)*t;
+const scalp={x:.132*.92,y:.132*1.06,z:.132*.97,cy:1.325};
+const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+const styles=[
+ {id:'crop',thick:.007,flow:8,wave:.0017},{id:'swept',thick:.015,flow:7,wave:.0038},{id:'taper',thick:.013,flow:4,wave:.0030},
+ {id:'long-straight',thick:.015,flow:7,wave:.0018,curtain:1.065},{id:'coily',thick:.031,flow:11,wave:.0075},{id:'short-waves',thick:.017,flow:6,wave:.0045},
+ {id:'buzz',thick:.0035,flow:9,wave:.0007},{id:'bun',thick:.013,flow:7,wave:.0015},{id:'bob',thick:.017,flow:5,wave:.0027,curtain:1.19},
+ {id:'ponytail',thick:.012,flow:6,wave:.0016},{id:'braids',thick:.013,flow:12,wave:.0025},{id:'curly',thick:.026,flow:7,wave:.008}
+];
+export const HAIR_STYLES=styles.map(x=>x.id);
+function addMesh(k,material,verts,uv,indices,flip=false){
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));if(flip)for(let i=0;i<indices.length;i+=3)[indices[i+1],indices[i+2]]=[indices[i+2],indices[i+1]];g.setIndex(indices);g.computeVertexNormals();const n=g.attributes.normal;for(let i=0;i<n.count;i++){const a=V(n.getX(i),n.getY(i),n.getZ(i));if(a.lengthSq()<1e-10)n.setXYZ(i,0,1,0);else if(Math.abs(a.length()-1)>.001)n.setXYZ(i,...a.normalize().toArray());}k.geo(g,material,0,0,0,{uv:1});
+}
+function thetaLimit(phi,s,under){
+ const a=Math.cos(phi),side=Math.abs(Math.sin(phi));
+ const front=under?1.08:s.id==='swept'?1.16:1.10;
+ return a>=0?front+(1.48-front)*Math.pow(1-a,.75):1.48+.48*Math.pow(-a,.83)+(s.id==='coily'?.07:0);
+}
+function volume(theta,phi,s,under){
+ const f=Math.sin(theta),ca=Math.cos(phi),base=under?.0036:s.thick;
+ let height=base+(under?0:s.wave*(Math.sin(phi*s.flow+theta*5.1)+.42*Math.sin(phi*(s.flow+3)-theta*9))*Math.pow(Math.max(0,f),.55));
+ if(!under&&s.id==='swept')height+=.021*Math.exp(-((wrap(phi-.48)/.82)**2)-((theta-.62)/.62)**2);
+ if(!under&&s.id==='taper')height+=.010*Math.exp(-(((theta-.32)/.65)**2));
+ if(!under&&s.id==='coily')height+=.007*Math.cos(phi*13+theta*19)*Math.cos(theta*12);
+ if(!under&&s.id==='short-waves')height+=.004*Math.sin(theta*12+phi*4);
+ if(!under&&s.id==='curly')height+=.005*Math.sin(theta*15-phi*9);
+ return Math.max(.0025,height);
+}
+function scalpPoint(theta,phi,s,under,edge=0){
+ const sin=Math.sin(theta),raw=V(scalp.x*sin*Math.sin(phi),scalp.cy+scalp.y*Math.cos(theta),scalp.z*sin*Math.cos(phi)),n=V(raw.x/(scalp.x**2),(raw.y-scalp.cy)/(scalp.y**2),raw.z/(scalp.z**2)).normalize();
+ const t=volume(theta,phi,s,under),thick=edge?Math.max(0,t*(1-edge))-.001:t;
+ return raw.addScaledVector(n,thick);
+}
+function shell(k,mat,s,under){
+ const n=24,rows=8,verts=[],uv=[],ix=[],stride=n+1;
+ for(let j=0;j<=rows+1;j++)for(let i=0;i<=n;i++){
+  const phi=i/n*TAU,theta=j===rows+1?thetaLimit(phi,s,under):.005+(thetaLimit(phi,s,under)-.005)*j/rows;
+  const a=scalpPoint(theta,phi,s,under,j===rows+1?1:0);verts.push(...a.toArray());uv.push(phi*.135,theta*.14);
+ }
+ for(let j=0;j<rows+1;j++)for(let i=0;i<n;i++){const a=j*stride+i;ix.push(a,a+stride,a+1,a+1,a+stride,a+stride+1);}
+ // Surface parameter starts at crown and advances downwards. Correct the winding once.
+ const v=i=>V(...verts.slice(i*3,i*3+3)),a=5*stride+3,b=a+stride,c=a+1,normal=v(b).sub(v(a)).cross(v(c).sub(v(a))),center=v(a).sub(V(0,scalp.cy,0));
+ addMesh(k,mat,verts,uv,ix,normal.dot(center)<0);
+}
+function curtain(k,mat,s){
+ const n=20,rows=6,verts=[],uv=[],ix=[],stride=n+1;
+ // Front edges are tucked behind the pinna and glasses, leaving the face unobstructed.
+ for(let inner=0;inner<2;inner++)for(let j=0;j<=rows;j++)for(let i=0;i<=n;i++){
+  const t=j/rows,phi=1.29+i/n*(TAU-2*1.29),side=Math.abs(Math.sin(phi)),back=Math.max(0,-Math.cos(phi)),bottom=s.curtain+.026*side+.008*Math.sin(phi*5),y=lerp(1.386,bottom,t),root=.127+Math.sin(Math.PI*t)*.010,amp=s.id==='bob'?.019:.013,rad=root+amp*Math.sin(Math.PI*t*.8)+s.wave*1.1*Math.sin(phi*8+t*5)-inner*.008;
+  const x=rad*Math.sin(phi),z=(rad+.006)*Math.cos(phi)-(.025+.017*t)*smooth(t*3)-.011*back*t;
+  verts.push(x,y,z);uv.push(phi*.14,t*Math.abs(1.386-bottom));
+ }
+ const layer=(rows+1)*stride;
+ for(let j=0;j<rows;j++)for(let i=0;i<n;i++){const a=j*stride+i,b=a+layer;ix.push(a,a+1,a+stride,a+1,a+stride+1,a+stride,b,b+stride,b+1,b+1,b+stride,b+stride+1);}
+ for(let i=0;i<n;i++){const a=rows*stride+i,b=a+layer;ix.push(a,b,a+1,a+1,b,b+1);}
+ for(let j=0;j<rows;j++)for(const i of [0,n]){const a=j*stride+i,b=a+layer;ix.push(a,a+stride,b,b,a+stride,b+stride);}
+ const v=i=>V(...verts.slice(i*3,i*3+3)),a=3*stride+Math.floor(n/2),normal=v(a+1).sub(v(a)).cross(v(a+stride).sub(v(a))),center=v(a).sub(V(0,scalp.cy,-.025));
+ addMesh(k,mat,verts,uv,ix,normal.dot(center)<0);
+}
+function lock(k,mat,points,radius,{steps=9,segments=7,twist=0,elliptic=.76,braid=false}={}){
+ const curve=new THREE.CatmullRomCurve3(points.map(p=>V(...p)),false,'catmullrom',.25),frames=curve.computeFrenetFrames(steps,false),verts=[],uv=[],ix=[],stride=segments+1,length=curve.getLength();
+ for(let j=0;j<=steps;j++){
+  const t=j/steps,center=curve.getPointAt(t),r=radius*(.86+.18*Math.sin(t*Math.PI))*Math.pow(Math.max(.014,1-t),.31);
+  for(let i=0;i<=segments;i++){const a=i/segments*TAU+twist*t,bump=braid?1+.17*Math.cos(a*3+t*18):1+.08*Math.cos(a*3+t*5);const q=center.clone().addScaledVector(frames.normals[j],r*Math.cos(a)*bump).addScaledVector(frames.binormals[j],r*Math.sin(a)*elliptic*bump);verts.push(...q.toArray());uv.push(i/segments*TAU*radius,t*length);}
+ }
+ for(let j=0;j<steps;j++)for(let i=0;i<segments;i++){const a=j*stride+i;ix.push(a,a+stride,a+1,a+1,a+stride,a+stride+1);}
+ const v=i=>V(...verts.slice(i*3,i*3+3)),a=2*stride+1,normal=v(a+stride).sub(v(a)).cross(v(a+1).sub(v(a))),center=v(a).sub(curve.getPointAt(2/steps));
+ addMesh(k,mat,verts,uv,ix,normal.dot(center)<0);
+}
+function knot(k,mat,x,y,z,r,n=16,rows=8){
+ const verts=[],uv=[],ix=[],stride=n+1;
+ for(let j=0;j<=rows;j++)for(let i=0;i<=n;i++){const phi=i/n*TAU,theta=.002+(Math.PI-.004)*j/rows,w=.96+.07*Math.cos(phi*5+theta*7);verts.push(x+Math.sin(theta)*Math.sin(phi)*r*w,y+Math.cos(theta)*r*.87,z+Math.sin(theta)*Math.cos(phi)*r*w);uv.push(phi*r,theta*r);}
+ for(let j=0;j<rows;j++)for(let i=0;i<n;i++){const a=j*stride+i;ix.push(a,a+stride,a+1,a+1,a+stride,a+stride+1);}
+ const v=i=>V(...verts.slice(i*3,i*3+3)),a=4*stride+3,normal=v(a+stride).sub(v(a)).cross(v(a+1).sub(v(a))),center=v(a).sub(V(x,y,z));addMesh(k,mat,verts,uv,ix,normal.dot(center)<0);
+}
+export function buildHair(k,mat,index,under=false,accent={c:0x445b70,r:.8,l:'npcCotton'}){
+ const style=styles[index%styles.length]||styles[0],s=under?styles[0]:style,start=k.buf.op.p.length/3;
+ shell(k,mat,s,under);
+ if(!under){
+  if(s.curtain)curtain(k,mat,s);
+  if(s.id==='swept'){
+   for(let i=0;i<3;i++){const x=-.055+i*.041;lock(k,{...mat,k:1.04},[[x,1.448,.033],[x+.021,1.481,.053],[x+.045,1.465,.082],[x+.038,1.425,.10]],.017,{steps:7,segments:6,elliptic:.65});}
+  }
+  if(s.id==='coily'||s.id==='curly'){
+   for(let i=0;i<9;i++){const a=.4+i*TAU/9,theta=i%2?.61:.78,p=scalpPoint(theta,a,s,false),r=s.id==='coily'?.025:.030;knot(k,{...mat,k:.98+(i%3)*.035},p.x,p.y-.009,p.z,r,8,5);}
+   knot(k,mat,0,1.488,-.009,s.id==='coily'?.034:.037,10,5);
+
+  }
+  if(s.id==='bun'){knot(k,mat,0,1.466,-.095,.067);k.toro(.037,.005,accent,0,1.434,-.091,{rx:Math.PI/2,s1:5,s2:14});}
+  if(s.id==='ponytail'){lock(k,mat,[[0,1.405,-.12],[.004,1.397,-.16],[.014,1.32,-.185],[.018,1.20,-.18],[.010,1.105,-.15]],.046,{steps:12,segments:9,twist:.5,elliptic:.81});k.toro(.033,.005,accent,0,1.401,-.144,{ry:.08,s1:5,s2:14});}
+  if(s.id==='braids'){for(let i=0;i<6;i++){const a=1.39+i*(TAU-2*1.39)/5,x=.124*Math.sin(a),z=.126*Math.cos(a)-.025;lock(k,mat,[[x*.93,1.392,z*.90],[x,1.33,z-.008],[x*.99,1.22,z-.014],[x*.90,1.115+(i%2)*.015,z-.025]],.0128,{steps:9,segments:6,twist:3.9,elliptic:.83,braid:true});}}
+  if(s.id==='bob'){for(const sign of [-1,1])lock(k,mat,[[sign*.105,1.407,-.025],[sign*.14,1.332,-.04],[sign*.137,1.245,-.051],[sign*.108,1.197,-.058]],.024,{steps:8,segments:7,elliptic:.68});}
+ }
+ return {name:'hair',style:under?'under-headwear':style.id,index,start,count:k.buf.op.p.length/3-start,under};
+}

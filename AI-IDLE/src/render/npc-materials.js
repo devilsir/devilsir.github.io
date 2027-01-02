@@ -9,7 +9,8 @@ export const NPC_SURFACES={
  npcSkin:{esc:.075,f:.7,g(u,v,o){const n=grain(u,v),b=.5+.22*wave(u,v,3,4)+.13*wave(u,v,7,-2),k=.965+.025*b+.01*n;out(o,k,k*(.988+.009*b),k*(.979+.014*b),.72+.12*b,.08*n+.07*b);}},
  npcNail:{esc:.025,f:1.3,g(u,v,o){const n=.5+.25*wave(u,v,12,1)+.17*wave(u,v,19,0),k=.96+.035*n;out(o,k,k*.994,k*.985,.46+.10*n,.34*n);}},
  npcLips:{esc:.035,f:1.25,g(u,v,o){const n=.5+.30*wave(u,v,14,2)+.12*wave(u,v,23,-1);const k=.91+.08*n;out(o,k,k*.975,k*.97,.72+.14*n,.21*n);}},
- npcHair:{esc:.13,f:1.65,g(u,v,o){const flow=u+.018*wave(u,v,0,3),f=.5+.30*wave(flow,v,34,0)+.13*wave(flow,v,17,1),b=.5+.16*wave(u,v,4,1)+.12*grain(u,v),k=.74+.18*f+.08*b;out(o,k,k*.985,k*.97,.78-.19*f,.48*f+.10*b);}},
+ npcHair:{esc:.125,f:1.55,g(u,v,o){const flow=u+.024*wave(u,v,0,3)+.007*wave(u,v,3,5),ridges=.5+.25*wave(flow,v,28,0)+.13*wave(flow,v,51,1)+.06*wave(flow,v,79,-2),lock=.5+.29*wave(u,v,6,1)+.12*grain(u,v),shine=.5+.24*wave(u,v,2,4),k=.75+.15*ridges+.07*lock+.03*shine;out(o,k,k*.988,k*.978,.79-.20*ridges-.08*shine,.43*ridges+.16*lock);}},
+
  npcCotton:{esc:.085,f:1.4,g(u,v,o){const n=fabric(u,v,22,22),b=grain(u,v),k=.82+.12*n+.06*b;out(o,k,k,k,.88+.18*n,.56*n+.12*b);}},
  npcDenim:{esc:.11,f:1.5,g(u,v,o){const n=.5+.29*wave(u,v,18,-12)+.14*wave(u,v,34,4),b=grain(u,v),k=.78+.15*n+.07*b;out(o,k,k*.99,k,.90+.12*n,.62*n+.11*b);}},
  npcKnit:{esc:.10,f:1.65,g(u,v,o){const s=fract(v*12),u2=u+.013*wave(u,v,0,12),a=wave(u2,v,18,0),n=.5+.26*a+.18*Math.cos(s*2*Math.PI),k=.80+.15*n+.05*grain(u,v);out(o,k,k,k,1.0,.63*n);}},

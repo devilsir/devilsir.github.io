@@ -1,3 +1,4 @@
+import {drinkBusy} from './drink-cycle.js';
 import {MODULES} from '../data/hardware.js';
 import {nivelDe,andares,desloca} from '../sim/niveis.js';
 import {staffRoutinePlan,normalizeVisualRoutines,roomKey} from '../sim/routines.js';
@@ -104,7 +105,7 @@ export function createRoutineEngine(){
     r.timer+=dt;const phase=Math.min(1,r.timer/.85),p=r.from||r.pos,mid=seat.access?.q||p;r.pos=phase<.52?[p[0]+(mid[0]-p[0])*phase/.52,p[1]+(mid[1]-p[1])*phase/.52]:[mid[0]+(seat.p.x-mid[0])*(phase-.52)/.48,mid[1]+(seat.p.z-mid[1])*(phase-.52)/.48];r.angle=seat.ry;if(phase>=1){r.phase='seated';r.timer=0;}continue;
    }
    if(r.phase==='seated'){
-    if(eq(r.target,desired))continue;r.phase='rise';r.timer=0;r.from=r.pos.slice();continue;
+    if(r.pose==='bebe'){r.timer+=dt;if(eq(r.target,desired)||drinkBusy(r.timer))continue;}else if(eq(r.target,desired))continue;r.phase='rise';r.timer=0;r.from=r.pos.slice();continue;
    }
    if(r.phase==='walk'){
     if(!eq(r.target,desired)){r.phase='stand';r.path=[];r.seat=null;r.target=null;continue;}
