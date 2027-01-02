@@ -1,3 +1,4 @@
+import {rectangularShell} from './surface-assembly.js';
 // Corpo do prédio da empresa: andares vistos por fora, subsolo cortado na terra e pátio externo.
 import * as THREE from 'three';
 import { Lote } from './lote.js';
@@ -24,9 +25,7 @@ export function corpo(R, S, st, y0, n, teto) {
       for(let j=0;j<q;j++){
         const px=-L/2+(j+.5)*p,lit=Math.abs(Math.sin(j*12.9+y*3.1+ry*7))>.35;
         if(overlapsDoor(px-p/2,px+p/2,extDoor)){
-          for(const [a,b] of wallSegments(px-p/2,px+p/2,extDoor))k.caixa(b-a,ALT-.17,.18,wall,(a+b)/2,0,0,{b:0});
-          const a=Math.max(px-p/2,extDoor-.65),b=Math.min(px+p/2,extDoor+.65);
-          k.caixa(b-a,ALT-.17-2.14,.18,wall,(a+b)/2,2.14,0,{b:0});
+          rectangularShell(k,[px-p/2,0,px+p/2,ALT-.17],.18,wall,[[extDoor-.65,0,extDoor+.65,2.14]],0);
           continue;
         }
         wallBay(k,px,p,ALT-.17,wall,{window:!dc,lit,z:0});
@@ -77,7 +76,7 @@ export function subsolo(R, st, chao, grama) {
 /** Pátio: laje com juntas de 1 m, cerca baixa, portão e refletores. Vai no lote do cenário, no nível da rua */
 export function patio(k, a, b, larg, cor, luzes) {
   const x0 = a + 1, x1 = x0 + larg, cx = (x0 + x1) / 2, l = { c: 0xa6a8a6, r: .88, l: 'envConcrete' }, n = Math.round(larg), m = Math.round(b * 2);
-  k.caixa(x1-a+.1,.10,b*2+.30,l,(a+x1)/2,-.103,0,{b:0}); for (let i = 0; i <= n; i++) k.caixa(.025,.002,b*2,{...l,k:.65},Math.min(x1,x0+i),-.002,0,{b:0}); for (let j = 0; j <= m; j++) k.caixa(larg,.002,.025,{...l,k:.65},cx,-.002,Math.min(b,-b+j),{b:0});
+  k.caixa(x1-a+.1,.10,b*2+.30,l,(a+x1)/2,-.103,0,{b:0}); for (let i = 0; i <= n; i++) k.caixa(.025,.002,b*2,{...l,k:.65},Math.min(x1,x0+i),-.002,0,{b:0}); for (let j = 0; j <= m; j++) for(let i=0;i<n;i++){const a=x0+i+.0125,b0=Math.min(x1,x0+i+1)-.0125;if(b0>a)k.caixa(b0-a,.002,.025,{...l,k:.65},(a+b0)/2,-.002,Math.min(b,-b+j),{b:0});}
   for (const [x, z, w, e] of [[x1 + .2, 0, .07, b * 2 + .5], [cx, -b - .2, larg + .4, .07], [cx, b + .2, larg + .4, .07]]) { const fx = w > e; for (const y of [.25, .6, .95]) k.caixa(fx ? w : .03, .03, fx ? .03 : e, P.aco, x, y, z, { b: 0 }); const q = Math.ceil(Math.max(w, e) / 1.25); for (let i = 0; i <= q; i++) { const u = (i / q - .5) * Math.max(w, e); k.cil(.03, .03, 1.1, P.grafite, x + (fx ? u : 0), -.05, z + (fx ? 0 : u), 6, { b: 0 }); } }
   k.caixa(1.5, .9, .04, tinta(0xe8b02c, .5), cx, .05, b + .24); k.caixa(1.1, .28, .02, tinta(cor, .6), cx, .36, b + .27, { b: 0 });
   for (const z of [-b + .1, b - .1]) { k.cil(.045, .06, 3.2, P.grafite, x1 + .2, -.05, z, 8); k.caixa(.4, .12, .3, P.grafite, x1, 3.1, z); k.caixa(.32, .02, .22, luz(0xfff0d0, 7), x1 - .03, 3.08, z, { b: 0 }); luzes.push([x1 - 1.6, z * .7, 4.6, 0xffe6c0, 1]); }

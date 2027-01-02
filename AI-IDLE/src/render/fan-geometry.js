@@ -18,7 +18,7 @@ export function fanHousing(k,r){
   k.cil(q(.062),q(.062),q(.110),metal,0,q(-.055),q(-.085),12,{rx:Math.PI/2,b:q(.004)});
   k.toro(q(.93),q(.035),metal,0,0,q(.155),{s1:6,s2:28});
   for(const v of [.23,.48,.72])k.toro(q(v),q(.015),metal,0,0,q(.14),{s1:5,s2:28});
-  for(let i=0;i<4;i++)k.caixa(q(1.73),q(.026),q(.026),metal,0,q(-.013),q(.14),{rz:i*Math.PI/4,b:q(.004)});
+  for(let i=0;i<8;i++)k.em(0,0,0,0,0,i*Math.PI/4,k=>k.caixa(q(.70),q(.026),q(.026),metal,q(.52),q(-.013),q(.14),{b:0}));
   k.cil(q(.17),q(.17),q(.028),caseMat,0,q(-.014),q(.143),18,{rx:Math.PI/2,b:q(.004)});
   for(let i=0;i<4;i++){const a=(i+.5)*Math.PI/2;k.cil(q(.036),q(.036),q(.018),metal,Math.cos(a)*q(.94),Math.sin(a)*q(.94)-q(.009),q(.174),8,{rx:Math.PI/2,b:0});}
 }

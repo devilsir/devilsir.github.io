@@ -1,0 +1,1678 @@
+{
+  "modules": {
+    "mesa": {
+      "catalog": {
+        "count": 113,
+        "area": 0.024226292266825253,
+        "diff": 73,
+        "diffArea": 0.013450723493840439,
+        "exposed": 0.006544780614562621,
+        "triangles": 3628
+      },
+      "audit": {
+        "count": 113,
+        "area": 0.024226292266825253,
+        "diff": 73,
+        "diffArea": 0.013450723493840439,
+        "exposed": 0.006544780614562621,
+        "triangles": 4352
+      },
+      "variant-2": {
+        "count": 113,
+        "area": 0.024226292266825253,
+        "diff": 73,
+        "diffArea": 0.013450723493840439,
+        "exposed": 0.006544780614562621,
+        "triangles": 3628
+      }
+    },
+    "bancada": {
+      "catalog": {
+        "count": 35,
+        "area": 0.019799977974319496,
+        "diff": 35,
+        "diffArea": 0.019799977974319496,
+        "exposed": 0,
+        "triangles": 1208
+      },
+      "audit": {
+        "count": 35,
+        "area": 0.019799977974319496,
+        "diff": 35,
+        "diffArea": 0.019799977974319496,
+        "exposed": 0,
+        "triangles": 1208
+      },
+      "variant-2": {
+        "count": 35,
+        "area": 0.019799977974319496,
+        "diff": 35,
+        "diffArea": 0.019799977974319496,
+        "exposed": 0,
+        "triangles": 1208
+      }
+    },
+    "reuniao": {
+      "catalog": {
+        "count": 215,
+        "area": 0.050406837223621805,
+        "diff": 5,
+        "diffArea": 0.0010410637012296783,
+        "exposed": 0.024682886761195875,
+        "triangles": 6862
+      },
+      "audit": {
+        "count": 215,
+        "area": 0.050406837223621805,
+        "diff": 5,
+        "diffArea": 0.0010410637012296783,
+        "exposed": 0.024682886761195875,
+        "triangles": 6862
+      },
+      "variant-2": {
+        "count": 215,
+        "area": 0.050406837223621805,
+        "diff": 5,
+        "diffArea": 0.0010410637012296783,
+        "exposed": 0.024682886761195875,
+        "triangles": 6862
+      }
+    },
+    "cafe": {
+      "catalog": {
+        "count": 24,
+        "area": 0.002904000000000095,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.002904000000000095,
+        "triangles": 6194
+      },
+      "audit": {
+        "count": 24,
+        "area": 0.002904000000000095,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.002904000000000095,
+        "triangles": 6194
+      },
+      "variant-2": {
+        "count": 24,
+        "area": 0.002904000000000095,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.002904000000000095,
+        "triangles": 6194
+      }
+    },
+    "sofa": {
+      "catalog": {
+        "count": 8,
+        "area": 0.04379954222720479,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.04320000000000002,
+        "triangles": 2632
+      },
+      "audit": {
+        "count": 8,
+        "area": 0.04379954222720479,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.04320000000000002,
+        "triangles": 2632
+      },
+      "variant-2": {
+        "count": 8,
+        "area": 0.04379954222720479,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.04320000000000002,
+        "triangles": 2632
+      }
+    },
+    "leitura": {
+      "catalog": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 1118
+      },
+      "audit": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 1118
+      },
+      "variant-2": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 1118
+      }
+    },
+    "lazer": {
+      "catalog": {
+        "count": 84,
+        "area": 0.05172713754596968,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.010775568772984804,
+        "triangles": 3206
+      },
+      "audit": {
+        "count": 84,
+        "area": 0.05172713754596968,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.010775568772984804,
+        "triangles": 3206
+      },
+      "variant-2": {
+        "count": 84,
+        "area": 0.05172713754596968,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.010775568772984804,
+        "triangles": 3206
+      }
+    },
+    "planta": {
+      "catalog": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 796
+      },
+      "audit": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 796
+      },
+      "variant-2": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 796
+      }
+    },
+    "arte": {
+      "catalog": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 432
+      },
+      "audit": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 432
+      },
+      "variant-2": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 432
+      }
+    },
+    "estante": {
+      "catalog": {
+        "count": 2084,
+        "area": 0.6141055974776632,
+        "diff": 2084,
+        "diffArea": 0.6141055974776632,
+        "exposed": 0.6020716828160051,
+        "triangles": 9288
+      },
+      "audit": {
+        "count": 2670,
+        "area": 0.7912334322572525,
+        "diff": 2670,
+        "diffArea": 0.7912334322572525,
+        "exposed": 0.7759104108238578,
+        "triangles": 8928
+      },
+      "variant-2": {
+        "count": 2304,
+        "area": 0.696427825970259,
+        "diff": 2304,
+        "diffArea": 0.696427825970259,
+        "exposed": 0.6834814696595387,
+        "triangles": 9376
+      }
+    },
+    "labor": {
+      "catalog": {
+        "count": 72,
+        "area": 0.015175568772984895,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.00978778438649245,
+        "triangles": 6726
+      },
+      "audit": {
+        "count": 72,
+        "area": 0.015175568772984895,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.00978778438649245,
+        "triangles": 6726
+      },
+      "variant-2": {
+        "count": 72,
+        "area": 0.015175568772984895,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.00978778438649245,
+        "triangles": 6726
+      }
+    },
+    "holo": {
+      "catalog": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 3036
+      },
+      "audit": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 3036
+      },
+      "variant-2": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 3036
+      }
+    },
+    "anotacao": {
+      "catalog": {
+        "count": 120,
+        "area": 0.03232670631895426,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.016163353159477145,
+        "triangles": 4392
+      },
+      "audit": {
+        "count": 120,
+        "area": 0.03232670631895426,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.016163353159477145,
+        "triangles": 4392
+      },
+      "variant-2": {
+        "count": 120,
+        "area": 0.03232670631895426,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.016163353159477145,
+        "triangles": 4392
+      }
+    },
+    "avalia": {
+      "catalog": {
+        "count": 40,
+        "area": 0.01077556877298481,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.005387784386492405,
+        "triangles": 2222
+      },
+      "audit": {
+        "count": 40,
+        "area": 0.01077556877298481,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.005387784386492405,
+        "triangles": 2222
+      },
+      "variant-2": {
+        "count": 40,
+        "area": 0.01077556877298481,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.005387784386492405,
+        "triangles": 2222
+      }
+    },
+    "curadoria": {
+      "catalog": {
+        "count": 40,
+        "area": 0.01077556877298481,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.005387784386492405,
+        "triangles": 2362
+      },
+      "audit": {
+        "count": 40,
+        "area": 0.01077556877298481,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.005387784386492405,
+        "triangles": 2362
+      },
+      "variant-2": {
+        "count": 40,
+        "area": 0.01077556877298481,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.005387784386492405,
+        "triangles": 2362
+      }
+    },
+    "simulador": {
+      "catalog": {
+        "count": 80,
+        "area": 0.02155113754596988,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.010775568772984995,
+        "triangles": 4176
+      },
+      "audit": {
+        "count": 80,
+        "area": 0.02155113754596988,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.010775568772984995,
+        "triangles": 4176
+      },
+      "variant-2": {
+        "count": 80,
+        "area": 0.02155113754596988,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.010775568772984995,
+        "triangles": 4176
+      }
+    },
+    "rack": {
+      "catalog": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 1206
+      },
+      "audit": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 1206
+      },
+      "variant-2": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 1206
+      }
+    },
+    "rackliq": {
+      "catalog": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 2046
+      },
+      "audit": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 2046
+      },
+      "variant-2": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 2046
+      }
+    },
+    "salao": {
+      "catalog": {
+        "count": 63,
+        "area": 0.1470196816271213,
+        "diff": 63,
+        "diffArea": 0.1470196816271213,
+        "exposed": 0.009019681627119977,
+        "triangles": 7522
+      },
+      "audit": {
+        "count": 63,
+        "area": 0.1470196816271213,
+        "diff": 63,
+        "diffArea": 0.1470196816271213,
+        "exposed": 0.009019681627119977,
+        "triangles": 7522
+      },
+      "variant-2": {
+        "count": 63,
+        "area": 0.1470196816271213,
+        "diff": 63,
+        "diffArea": 0.1470196816271213,
+        "exposed": 0.009019681627119977,
+        "triangles": 7522
+      }
+    },
+    "salaoliq": {
+      "catalog": {
+        "count": 63,
+        "area": 0.1470196816271213,
+        "diff": 63,
+        "diffArea": 0.1470196816271213,
+        "exposed": 0.009019681627119977,
+        "triangles": 12678
+      },
+      "audit": {
+        "count": 63,
+        "area": 0.1470196816271213,
+        "diff": 63,
+        "diffArea": 0.1470196816271213,
+        "exposed": 0.009019681627119977,
+        "triangles": 12678
+      },
+      "variant-2": {
+        "count": 63,
+        "area": 0.1470196816271213,
+        "diff": 63,
+        "diffArea": 0.1470196816271213,
+        "exposed": 0.009019681627119977,
+        "triangles": 12678
+      }
+    },
+    "switchdesk": {
+      "catalog": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 1260
+      },
+      "audit": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 1260
+      },
+      "variant-2": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 1260
+      }
+    },
+    "switch": {
+      "catalog": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 2012
+      },
+      "audit": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 2012
+      },
+      "variant-2": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 2012
+      }
+    },
+    "switch200": {
+      "catalog": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 2014
+      },
+      "audit": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 2014
+      },
+      "variant-2": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 2014
+      }
+    },
+    "switch2": {
+      "catalog": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 2012
+      },
+      "audit": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 2012
+      },
+      "variant-2": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 2012
+      }
+    },
+    "switchfabric": {
+      "catalog": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 1798
+      },
+      "audit": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 1798
+      },
+      "variant-2": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 1798
+      }
+    },
+    "storage": {
+      "catalog": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 332
+      },
+      "audit": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 332
+      },
+      "variant-2": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 332
+      }
+    },
+    "fibra": {
+      "catalog": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 1070
+      },
+      "audit": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 1070
+      },
+      "variant-2": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 1070
+      }
+    },
+    "noc": {
+      "catalog": {
+        "count": 96,
+        "area": 0.059947601447911184,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.02997380072395553,
+        "triangles": 5224
+      },
+      "audit": {
+        "count": 96,
+        "area": 0.059947601447911184,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.02997380072395553,
+        "triangles": 5224
+      },
+      "variant-2": {
+        "count": 96,
+        "area": 0.059947601447911184,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.02997380072395553,
+        "triangles": 5224
+      }
+    },
+    "quadro": {
+      "catalog": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 504
+      },
+      "audit": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 504
+      },
+      "variant-2": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 504
+      }
+    },
+    "trafo": {
+      "catalog": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 3928
+      },
+      "audit": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 3928
+      },
+      "variant-2": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 3928
+      }
+    },
+    "subest": {
+      "catalog": {
+        "count": 240,
+        "area": 0.027949109869557787,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.027949109869557787,
+        "triangles": 9686
+      },
+      "audit": {
+        "count": 240,
+        "area": 0.027949109869557787,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.027949109869557787,
+        "triangles": 9686
+      },
+      "variant-2": {
+        "count": 240,
+        "area": 0.027949109869557787,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.027949109869557787,
+        "triangles": 9686
+      }
+    },
+    "ups": {
+      "catalog": {
+        "count": 10,
+        "area": 0.12984395940818785,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.12984395940818785,
+        "triangles": 1220
+      },
+      "audit": {
+        "count": 10,
+        "area": 0.12984395940818785,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.12984395940818785,
+        "triangles": 1220
+      },
+      "variant-2": {
+        "count": 10,
+        "area": 0.12984395940818785,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.12984395940818785,
+        "triangles": 1220
+      }
+    },
+    "gerador": {
+      "catalog": {
+        "count": 137,
+        "area": 1.4325980339151188,
+        "diff": 56,
+        "diffArea": 1.3893522433616319,
+        "exposed": 0.028725138638377598,
+        "triangles": 4544
+      },
+      "audit": {
+        "count": 137,
+        "area": 1.4325980339151188,
+        "diff": 56,
+        "diffArea": 1.3893522433616319,
+        "exposed": 0.028725138638377598,
+        "triangles": 4544
+      },
+      "variant-2": {
+        "count": 137,
+        "area": 1.4325980339151188,
+        "diff": 56,
+        "diffArea": 1.3893522433616319,
+        "exposed": 0.028725138638377598,
+        "triangles": 4544
+      }
+    },
+    "bateria": {
+      "catalog": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 1988
+      },
+      "audit": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 1988
+      },
+      "variant-2": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 1988
+      }
+    },
+    "solar": {
+      "catalog": {
+        "count": 96,
+        "area": 0.0027102234179987653,
+        "diff": 24,
+        "diffArea": 0.0010689836996804758,
+        "exposed": 0.0027102234179987653,
+        "triangles": 2252
+      },
+      "audit": {
+        "count": 96,
+        "area": 0.0027102234179987653,
+        "diff": 24,
+        "diffArea": 0.0010689836996804758,
+        "exposed": 0.0027102234179987653,
+        "triangles": 2252
+      },
+      "variant-2": {
+        "count": 96,
+        "area": 0.0027102234179987653,
+        "diff": 24,
+        "diffArea": 0.0010689836996804758,
+        "exposed": 0.0027102234179987653,
+        "triangles": 2252
+      }
+    },
+    "ac": {
+      "catalog": {
+        "count": 48,
+        "area": 0.000240143451197692,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.000240143451197692,
+        "triangles": 3520
+      },
+      "audit": {
+        "count": 48,
+        "area": 0.000240143451197692,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.000240143451197692,
+        "triangles": 3520
+      },
+      "variant-2": {
+        "count": 48,
+        "area": 0.000240143451197692,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.000240143451197692,
+        "triangles": 3520
+      }
+    },
+    "crac": {
+      "catalog": {
+        "count": 126,
+        "area": 0.1685715342316848,
+        "diff": 30,
+        "diffArea": 0.16755539004149356,
+        "exposed": 0.1678960720950955,
+        "triangles": 8576
+      },
+      "audit": {
+        "count": 126,
+        "area": 0.1685715342316848,
+        "diff": 30,
+        "diffArea": 0.16755539004149356,
+        "exposed": 0.1678960720950955,
+        "triangles": 8576
+      },
+      "variant-2": {
+        "count": 126,
+        "area": 0.1685715342316848,
+        "diff": 30,
+        "diffArea": 0.16755539004149356,
+        "exposed": 0.1678960720950955,
+        "triangles": 8576
+      }
+    },
+    "torre": {
+      "catalog": {
+        "count": 48,
+        "area": 0.00243120436129883,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.0012156021806494178,
+        "triangles": 5712
+      },
+      "audit": {
+        "count": 48,
+        "area": 0.00243120436129883,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.0012156021806494178,
+        "triangles": 5712
+      },
+      "variant-2": {
+        "count": 48,
+        "area": 0.00243120436129883,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.0012156021806494178,
+        "triangles": 5712
+      }
+    },
+    "freecool": {
+      "catalog": {
+        "count": 184,
+        "area": 0.13006350272581235,
+        "diff": 64,
+        "diffArea": 0.12854400000000044,
+        "exposed": 0.1266477016354874,
+        "triangles": 9060
+      },
+      "audit": {
+        "count": 184,
+        "area": 0.13006350272581235,
+        "diff": 64,
+        "diffArea": 0.12854400000000044,
+        "exposed": 0.1266477016354874,
+        "triangles": 9060
+      },
+      "variant-2": {
+        "count": 184,
+        "area": 0.13006350272581235,
+        "diff": 64,
+        "diffArea": 0.12854400000000044,
+        "exposed": 0.1266477016354874,
+        "triangles": 9060
+      }
+    },
+    "reservatorio": {
+      "catalog": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 2374
+      },
+      "audit": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 2374
+      },
+      "variant-2": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 2374
+      }
+    },
+    "etar": {
+      "catalog": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 1620
+      },
+      "audit": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 1620
+      },
+      "variant-2": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 1620
+      }
+    },
+    "cdu": {
+      "catalog": {
+        "count": 3,
+        "area": 0.0041999999999999815,
+        "diff": 3,
+        "diffArea": 0.0041999999999999815,
+        "exposed": 0,
+        "triangles": 1866
+      },
+      "audit": {
+        "count": 3,
+        "area": 0.0041999999999999815,
+        "diff": 3,
+        "diffArea": 0.0041999999999999815,
+        "exposed": 0,
+        "triangles": 1866
+      },
+      "variant-2": {
+        "count": 3,
+        "area": 0.0041999999999999815,
+        "diff": 3,
+        "diffArea": 0.0041999999999999815,
+        "exposed": 0,
+        "triangles": 1866
+      }
+    },
+    "calor": {
+      "catalog": {
+        "count": 10,
+        "area": 0.0008444387862623567,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.0008444387862623567,
+        "triangles": 1666
+      },
+      "audit": {
+        "count": 10,
+        "area": 0.0008444387862623567,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.0008444387862623567,
+        "triangles": 1666
+      },
+      "variant-2": {
+        "count": 10,
+        "area": 0.0008444387862623567,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.0008444387862623567,
+        "triangles": 1666
+      }
+    },
+    "incendio": {
+      "catalog": {
+        "count": 2,
+        "area": 0.00007127999999999995,
+        "diff": 2,
+        "diffArea": 0.00007127999999999995,
+        "exposed": 0,
+        "triangles": 1156
+      },
+      "audit": {
+        "count": 2,
+        "area": 0.00007127999999999995,
+        "diff": 2,
+        "diffArea": 0.00007127999999999995,
+        "exposed": 0,
+        "triangles": 1156
+      },
+      "variant-2": {
+        "count": 2,
+        "area": 0.00007127999999999995,
+        "diff": 2,
+        "diffArea": 0.00007127999999999995,
+        "exposed": 0,
+        "triangles": 1156
+      }
+    },
+    "socsec": {
+      "catalog": {
+        "count": 80,
+        "area": 0.021551137545969906,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.010775568772984995,
+        "triangles": 3822
+      },
+      "audit": {
+        "count": 80,
+        "area": 0.021551137545969906,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.010775568772984995,
+        "triangles": 3822
+      },
+      "variant-2": {
+        "count": 80,
+        "area": 0.021551137545969906,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0.010775568772984995,
+        "triangles": 3822
+      }
+    },
+    "firewall": {
+      "catalog": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 586
+      },
+      "audit": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 586
+      },
+      "variant-2": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 586
+      }
+    },
+    "backupseg": {
+      "catalog": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 684
+      },
+      "audit": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 684
+      },
+      "variant-2": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 684
+      }
+    },
+    "seguranca": {
+      "catalog": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 312
+      },
+      "audit": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 312
+      },
+      "variant-2": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 312
+      }
+    },
+    "barreira": {
+      "catalog": {
+        "count": 28,
+        "area": 0.0018810000000000057,
+        "diff": 28,
+        "diffArea": 0.0018810000000000057,
+        "exposed": 0.0018810000000000057,
+        "triangles": 832
+      },
+      "audit": {
+        "count": 28,
+        "area": 0.0018810000000000057,
+        "diff": 28,
+        "diffArea": 0.0018810000000000057,
+        "exposed": 0.0018810000000000057,
+        "triangles": 832
+      },
+      "variant-2": {
+        "count": 28,
+        "area": 0.0018810000000000057,
+        "diff": 28,
+        "diffArea": 0.0018810000000000057,
+        "exposed": 0.0018810000000000057,
+        "triangles": 832
+      }
+    },
+    "barreira_l": {
+      "catalog": {
+        "count": 24,
+        "area": 0.0016720000000000012,
+        "diff": 24,
+        "diffArea": 0.0016720000000000012,
+        "exposed": 0.0016720000000000012,
+        "triangles": 1072
+      },
+      "audit": {
+        "count": 24,
+        "area": 0.0016720000000000012,
+        "diff": 24,
+        "diffArea": 0.0016720000000000012,
+        "exposed": 0.0016720000000000012,
+        "triangles": 1072
+      },
+      "variant-2": {
+        "count": 24,
+        "area": 0.0016720000000000012,
+        "diff": 24,
+        "diffArea": 0.0016720000000000012,
+        "exposed": 0.0016720000000000012,
+        "triangles": 1072
+      }
+    },
+    "barreira_u": {
+      "catalog": {
+        "count": 42,
+        "area": 0.0029250005317826245,
+        "diff": 42,
+        "diffArea": 0.0029250005317826245,
+        "exposed": 0.0029250005317826245,
+        "triangles": 2188
+      },
+      "audit": {
+        "count": 42,
+        "area": 0.0029250005317826245,
+        "diff": 42,
+        "diffArea": 0.0029250005317826245,
+        "exposed": 0.0029250005317826245,
+        "triangles": 2188
+      },
+      "variant-2": {
+        "count": 42,
+        "area": 0.0029250005317826245,
+        "diff": 42,
+        "diffArea": 0.0029250005317826245,
+        "exposed": 0.0029250005317826245,
+        "triangles": 2188
+      }
+    },
+    "cameras": {
+      "catalog": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 1158
+      },
+      "audit": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 1158
+      },
+      "variant-2": {
+        "count": 0,
+        "area": 0,
+        "diff": 0,
+        "diffArea": 0,
+        "exposed": 0,
+        "triangles": 1158
+      }
+    }
+  },
+  "walls": {
+    "paredeEscritorio:8:0": {
+      "count": 82,
+      "area": 0.2059272348158766,
+      "diff": 18,
+      "diffArea": 0.1983993611145743,
+      "exposed": 0.008474594815876646,
+      "triangles": 952
+    },
+    "paredeEscritorio:8:1": {
+      "count": 41,
+      "area": 0.10296361740793908,
+      "diff": 9,
+      "diffArea": 0.09919968055728712,
+      "exposed": 0.004237297407939128,
+      "triangles": 1572
+    },
+    "paredeEscritorio:8:2": {
+      "count": 0,
+      "area": 0,
+      "diff": 0,
+      "diffArea": 0,
+      "exposed": 0,
+      "triangles": 224
+    },
+    "paredeEscritorio:8:3": {
+      "count": 41,
+      "area": 0.10296361740793908,
+      "diff": 9,
+      "diffArea": 0.09919968055728712,
+      "exposed": 0.004237297407939128,
+      "triangles": 580
+    },
+    "paredeEscritorio:10:0": {
+      "count": 82,
+      "area": 0.20592723481587655,
+      "diff": 18,
+      "diffArea": 0.1983993611145743,
+      "exposed": 0.00847459481587659,
+      "triangles": 1676
+    },
+    "paredeEscritorio:10:1": {
+      "count": 82,
+      "area": 0.20592723481587655,
+      "diff": 18,
+      "diffArea": 0.1983993611145743,
+      "exposed": 0.00847459481587659,
+      "triangles": 1940
+    },
+    "paredeEscritorio:10:2": {
+      "count": 82,
+      "area": 0.20592723481587655,
+      "diff": 18,
+      "diffArea": 0.1983993611145743,
+      "exposed": 0.00847459481587659,
+      "triangles": 948
+    },
+    "paredeEscritorio:10:3": {
+      "count": 41,
+      "area": 0.1029636174079368,
+      "diff": 9,
+      "diffArea": 0.09919968055728712,
+      "exposed": 0.004237297407936852,
+      "triangles": 592
+    },
+    "paredeEscritorio:16:0": {
+      "count": 123,
+      "area": 0.308890852223814,
+      "diff": 27,
+      "diffArea": 0.29759904167186124,
+      "exposed": 0.012711892223814218,
+      "triangles": 2936
+    },
+    "paredeEscritorio:16:1": {
+      "count": 123,
+      "area": 0.3088908522238188,
+      "diff": 27,
+      "diffArea": 0.29759904167186124,
+      "exposed": 0.012711892223818992,
+      "triangles": 3116
+    },
+    "paredeEscritorio:16:2": {
+      "count": 82,
+      "area": 0.20592723481587294,
+      "diff": 18,
+      "diffArea": 0.19839936111457435,
+      "exposed": 0.008474594815872927,
+      "triangles": 1628
+    },
+    "paredeEscritorio:16:3": {
+      "count": 123,
+      "area": 0.3088908522238188,
+      "diff": 27,
+      "diffArea": 0.29759904167186124,
+      "exposed": 0.012711892223818992,
+      "triangles": 2124
+    },
+    "paredeEscritorio:22:0": {
+      "count": 205,
+      "area": 0.5148180870396886,
+      "diff": 45,
+      "diffArea": 0.4959984027864349,
+      "exposed": 0.02118648703968936,
+      "triangles": 3756
+    },
+    "paredeEscritorio:22:1": {
+      "count": 164,
+      "area": 0.4118544696317582,
+      "diff": 36,
+      "diffArea": 0.3967987222291479,
+      "exposed": 0.016949189631758954,
+      "triangles": 3782
+    },
+    "paredeEscritorio:22:2": {
+      "count": 164,
+      "area": 0.4118544696317472,
+      "diff": 36,
+      "diffArea": 0.3967987222291478,
+      "exposed": 0.016949189631748074,
+      "triangles": 2364
+    },
+    "paredeEscritorio:22:3": {
+      "count": 123,
+      "area": 0.30889085222381596,
+      "diff": 27,
+      "diffArea": 0.2975990416718609,
+      "exposed": 0.012711892223816551,
+      "triangles": 3494
+    },
+    "paredeEscritorio:34:0": {
+      "count": 287,
+      "area": 0.7207453218555941,
+      "diff": 63,
+      "diffArea": 0.6943977639010099,
+      "exposed": 0.029661081855594157,
+      "triangles": 6192
+    },
+    "paredeEscritorio:34:1": {
+      "count": 246,
+      "area": 0.6177817044476719,
+      "diff": 54,
+      "diffArea": 0.5951980833437227,
+      "exposed": 0.025423784447672182,
+      "triangles": 6398
+    },
+    "paredeEscritorio:34:2": {
+      "count": 246,
+      "area": 0.6177817044476526,
+      "diff": 54,
+      "diffArea": 0.5951980833437227,
+      "exposed": 0.025423784447652864,
+      "triangles": 3780
+    },
+    "paredeEscritorio:34:3": {
+      "count": 246,
+      "area": 0.6177817044476719,
+      "diff": 54,
+      "diffArea": 0.5951980833437227,
+      "exposed": 0.025423784447672182,
+      "triangles": 4896
+    },
+    "paredeDC:8:0": {
+      "count": 38,
+      "area": 0.007035358120300795,
+      "diff": 14,
+      "diffArea": 0.004500958120300725,
+      "exposed": 0.0012672000000000343,
+      "triangles": 1272
+    },
+    "paredeDC:8:1": {
+      "count": 47,
+      "area": 0.026451358120300823,
+      "diff": 23,
+      "diffArea": 0.023916958120300754,
+      "exposed": 0.0012672000000000343,
+      "triangles": 1932
+    },
+    "paredeDC:8:2": {
+      "count": 24,
+      "area": 0.0036480754954955445,
+      "diff": 8,
+      "diffArea": 0.0019584754954954757,
+      "exposed": 0.0008448000000000344,
+      "triangles": 1296
+    },
+    "paredeDC:8:3": {
+      "count": 40,
+      "area": 0.007035352227979315,
+      "diff": 16,
+      "diffArea": 0.004500952227979246,
+      "exposed": 0.0012672000000000343,
+      "triangles": 1384
+    },
+    "paredeDC:10:0": {
+      "count": 51,
+      "area": 0.010422492545877352,
+      "diff": 19,
+      "diffArea": 0.007043292545877404,
+      "exposed": 0.0016895999999999647,
+      "triangles": 1888
+    },
+    "paredeDC:10:1": {
+      "count": 61,
+      "area": 0.029838492545877345,
+      "diff": 29,
+      "diffArea": 0.026459292545877373,
+      "exposed": 0.0016895999999999647,
+      "triangles": 2196
+    },
+    "paredeDC:10:2": {
+      "count": 52,
+      "area": 0.010422636535796734,
+      "diff": 20,
+      "diffArea": 0.0070434365357967856,
+      "exposed": 0.0016895999999999647,
+      "triangles": 2000
+    },
+    "paredeDC:10:3": {
+      "count": 38,
+      "area": 0.007035354186046486,
+      "diff": 14,
+      "diffArea": 0.004500954186046527,
+      "exposed": 0.0012671999999999718,
+      "triangles": 1912
+    },
+    "paredeDC:16:0": {
+      "count": 66,
+      "area": 0.013809919061326571,
+      "diff": 26,
+      "diffArea": 0.009585919061326604,
+      "exposed": 0.002111999999999986,
+      "triangles": 2152
+    },
+    "paredeDC:16:1": {
+      "count": 84,
+      "area": 0.03618639906132655,
+      "diff": 44,
+      "diffArea": 0.0319623990613266,
+      "exposed": 0.002111999999999986,
+      "triangles": 2812
+    },
+    "paredeDC:16:2": {
+      "count": 52,
+      "area": 0.010422637953615206,
+      "diff": 20,
+      "diffArea": 0.007043437953615235,
+      "exposed": 0.0016895999999999856,
+      "triangles": 2176
+    },
+    "paredeDC:16:3": {
+      "count": 65,
+      "area": 0.01380991668874166,
+      "diff": 25,
+      "diffArea": 0.009585916688741692,
+      "exposed": 0.002111999999999986,
+      "triangles": 1912
+    },
+    "paredeDC:22:0": {
+      "count": 93,
+      "area": 0.020584329657991157,
+      "diff": 37,
+      "diffArea": 0.014670729657991169,
+      "exposed": 0.0029567999999999786,
+      "triangles": 3032
+    },
+    "paredeDC:22:1": {
+      "count": 102,
+      "area": 0.039999333477005634,
+      "diff": 46,
+      "diffArea": 0.03408573347700565,
+      "exposed": 0.0029567999999999786,
+      "triangles": 3340
+    },
+    "paredeDC:22:2": {
+      "count": 78,
+      "area": 0.017196415315070816,
+      "diff": 30,
+      "diffArea": 0.012127615315070832,
+      "exposed": 0.0025343999999999783,
+      "triangles": 3056
+    },
+    "paredeDC:22:3": {
+      "count": 80,
+      "area": 0.01719719768518501,
+      "diff": 32,
+      "diffArea": 0.012128397685185028,
+      "exposed": 0.0025343999999999753,
+      "triangles": 3056
+    },
+    "paredeDC:34:0": {
+      "count": 135,
+      "area": 0.030746168801326447,
+      "diff": 55,
+      "diffArea": 0.022298168801327005,
+      "exposed": 0.004223999999999752,
+      "triangles": 4528
+    },
+    "paredeDC:34:1": {
+      "count": 152,
+      "area": 0.05312211830235589,
+      "diff": 72,
+      "diffArea": 0.04467411830235644,
+      "exposed": 0.004223999999999752,
+      "triangles": 5188
+    },
+    "paredeDC:34:2": {
+      "count": 135,
+      "area": 0.03074583366145984,
+      "diff": 55,
+      "diffArea": 0.022297833661460386,
+      "exposed": 0.004223999999999752,
+      "triangles": 4288
+    },
+    "paredeDC:34:3": {
+      "count": 120,
+      "area": 0.02735877177429183,
+      "diff": 48,
+      "diffArea": 0.01975557177429234,
+      "exposed": 0.003801599999999763,
+      "triangles": 4552
+    }
+  }
+}

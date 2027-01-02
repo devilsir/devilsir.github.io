@@ -22,7 +22,7 @@ export class Lote {
   }
   /** Caixa apoiada em y (como no resto do jogo). o: b = chanfro, rx/ry/rz = rotação em torno do centro */
   caixa(w, h, d, m, x = 0, y = 0, z = 0, o = {}) {
-    const B = this.buf[m.q || 'op'], H = [w / 2, h / 2, d / 2], b = o.b ?? Math.min(.018, Math.min(w, h, d) * .28), es = ESCALA[CAMADA[m.l || 'liso']], id = [[], [], []]; this._pre(x, y + h / 2, z, o);
+    const B = this.buf[m.q || 'op'], H = [w / 2, h / 2, d / 2], b = Math.max(0,Math.min(o.b ?? .018,Math.min(w,h,d)*((o.b==null)?.28:.49))), es = ESCALA[CAMADA[m.l || 'liso']], id = [[], [], []]; this._pre(x, y + h / 2, z, o);
     let ox = (x * 7.3 + z * 3.1) % 1, oy = (z * 5.7 + y * 2.3) % 1; if (o.fixo) oy = H[1] / es + o.fixo[1] / 4; // fachada alinhada ao chão e às quinas
     for (let a = 0; a < 3; a++) for (let q = 0; q < 8; q++) { const s = [q & 1 ? 1 : -1, q & 2 ? 1 : -1, q & 4 ? 1 : -1], P = s.map((k, i) => k * (H[i] - (i === a ? 0 : b))), n = [0, 0, 0]; n[a] = s[a]; if (o.fixo) ox = H[a === 0 ? 2 : 0] / es + o.fixo[0] / 6; const uv = a === 0 ? [P[2], P[1]] : a === 1 ? [P[0], P[2]] : [P[0], P[1]]; id[a][q] = this._v(B, m, ...P, ...n, (m.gira ? uv[1] : uv[0]) / es + ox, (m.gira ? uv[0] : uv[1]) / es + oy); }
     const tri = (i, j, k) => { const p = B.p, n = B.n, ax = p[j * 3] - p[i * 3], ay = p[j * 3 + 1] - p[i * 3 + 1], az = p[j * 3 + 2] - p[i * 3 + 2], bx = p[k * 3] - p[i * 3], by = p[k * 3 + 1] - p[i * 3 + 1], bz = p[k * 3 + 2] - p[i * 3 + 2]; const s = (ay * bz - az * by) * (n[i * 3] + n[j * 3] + n[k * 3]) + (az * bx - ax * bz) * (n[i * 3 + 1] + n[j * 3 + 1] + n[k * 3 + 1]) + (ax * by - ay * bx) * (n[i * 3 + 2] + n[j * 3 + 2] + n[k * 3 + 2]); s >= 0 ? B.i.push(i, j, k) : B.i.push(i, k, j); };

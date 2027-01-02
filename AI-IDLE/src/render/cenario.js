@@ -1,3 +1,4 @@
+import {rectangularShell,framedOpening} from './surface-assembly.js';
 import {carModel} from './vehicle-models.js';
 import { frameOpening,wallLight } from './architecture.js';
 import {createUrbanClearance,appendLote} from './city-clearance.js';
@@ -39,27 +40,39 @@ const LADO = (W, H) => [[0, -H / 2, 0, W], [-W / 2, 0, Math.PI / 2, H], [0, H / 
 
 export function paredeEscritorio(k, d, L, lado, cor, luzes, I,door=null) {
   const h = 2.6, m = { c:I.p,r:.92,l:'envPlaster' }, m2={c:I.q,r:.88,l:'envAcoustic'}, z = -.09, vaos = Math.max(1, Math.floor(L / 3)), pas = L / vaos;
-  for(const [a,b] of wallSegments(-L/2,L/2,door))k.caixa(b-a,.09,.035,P.nogueira,(a+b)/2,0,.012,{b:.008}); k.caixa(L+.30,.07,.24,P.grafite,0,h,z,{b:.015});k.caixa(L+.10,.045,.11,{c:I.q,r:.85,l:'envPlaster'},0,h-.052,.012,{b:.003});
-  for (let i = 0; i < vaos; i++) {
+  for(const [a,b] of wallSegments(-L/2+(lado%2?.0295:-.0055),L/2-(lado%2?.0295:-.0055),door))k.caixa(b-a,.09,.035,P.nogueira,(a+b)/2,0,.012,{b:.008}); k.caixa(L+(lado%2?-.06:.42),.07,.24,P.grafite,0,h,z,{b:.015});k.caixa(L+(lado%2?-.134:.086),.045,.11,{c:I.q,r:.85,l:'envPlaster'},0,h-.052,.012,{b:.003});
+  const holes=[]; for (let i = 0; i < vaos; i++) {
     const x = -L / 2 + (i + .5) * pas, janela = lado === 0 || lado === 2 ? i % 3 !== 1 || vaos < 3 : i % 2 === 0, w = Math.min(2.3, pas - .6), pr = (pas - w) / 2;
-    if(overlapsDoor(x-pas/2,x+pas/2,door)){for(const [a,b] of wallSegments(x-pas/2,x+pas/2,door))k.caixa(b-a,h,.18,m,(a+b)/2,0,z,{b:0});const a=Math.max(x-pas/2,door-PATIO_DOOR_WIDTH/2),b=Math.min(x+pas/2,door+PATIO_DOOR_WIDTH/2);k.caixa(b-a,h-2.14,.18,m,(a+b)/2,2.14,z,{b:0});continue;}
+    if(overlapsDoor(x-pas/2,x+pas/2,door))continue;
     if (janela) {
-      k.caixa(pas, .82, .18, m, x, 0, z, { b: 0 }); k.caixa(pas, .32, .18, m, x, h - .32, z, { b: 0 }); for (const s of [-1, 1]) k.caixa(pr, h - 1.14, .18, m, x + s * (w + pr) / 2, .82, z, { b: 0 });
-      k.caixa(w+.1,.04,.27,P.carvalho,x,.81,.015);k.caixa(w+.11,.033,.24,P.claro,x,h-.36,.005,{b:.004}); for (const s of [-1, 0, 1]) k.caixa(.045, h - 1.14, .07, P.grafite, x + s * (w / 2 - .02), .82, z); for (const y of [.84, h - .36]) k.caixa(w, .045, .07, P.grafite, x, y, z); k.caixa(w, h - 1.2, .012, P.vidro, x, .86, z, { b: 0 });
+      holes.push([x-w/2,.82,x+w/2,2.28]);
+      framedOpening(k,x,.82,w,1.46,z,P.grafite,{depth:.075,frame:.046,mullions:1,glass:P.vidro});
+      k.caixa(w+.10,.05,.245,P.carvalho,x,.785,.018,{b:.009});
+      k.caixa(w+.065,.035,.122,P.claro,x,2.265,.015,{b:.007});
+      for(const sign of [-1,1])k.caixa(.037,1.43,.100,P.claro,x+sign*(w/2+.011),.835,.008,{b:.006});
       if (i % 2) for (let j = 0; j < 7; j++) k.caixa(w - .06, .006, .045, P.branco, x, h - .42 - j * .055, .02, { rx: .5, b: 0 }); luzes.push([x, 'jan']);
     } else {
-      k.caixa(pas, h, .18, m, x, 0, z, { b: 0 }); const q = (i + lado) % 3; k.caixa(w, 1.9, .03, q === 1 ? { c: 0x9a6a42, r: .55, l:'furnitureVeneer', gira:1 } : m2, x, .38, .012, { b: .01 }); if (q === 1) for (let j = 0; j < 14; j++) k.caixa(.045, 1.88, .03, P.nogueiraV, x - w / 2 + .09 + j * (w - .18) / 13, .39, .035, { b: .006 });
+      const q = (i + lado) % 3; k.caixa(w, 1.9, .03, q === 1 ? { c: 0x9a6a42, r: .55, l:'furnitureVeneer', gira:1 } : m2, x, .38, .012, { b: .01 }); if (q === 1) for (let j = 0; j < 14; j++) k.caixa(.045, 1.88, .03, P.nogueiraV, x - w / 2 + .09 + j * (w - .18) / 13, .39, .035, { b: .006 });
       else if (q === 0) [[-.5, 1.35, .6, .8, 'a'], [.32, 1.5, .8, .52, 'b']].forEach(([a, b, c, e, t]) => { k.caixa(c, e, .03, P.preto, x + a, b - e / 2, .04, { b: .006 }); k.quad(c - .06, e - .06, P.papel, x + a, b, .057); if (t === 'a') { k.quad(c * .5, c * .5, tinta(cor, .8), x + a, b + .08, .06, { rz: .785 }); k.quad(c * .5, .03, P.escuro, x + a, b - .27, .06); } else for (let j = 0; j < 5; j++) k.quad(.07, .1 + d.r() * .22, tinta([0x3f6fa8, cor, 0x4d9a72][j % 3], .8), x + a - .24 + j * .12, b - .04, .06); });
       else { for (let a = 0; a < 5; a++) for (let b = 0; b < 4; b++) k.caixa(.36, .4, .025 + ((a * 3 + b * 5) % 3) * .012, { c: [0x5b6f8f, 0x46566f, 0x6d7f9c][(a + b * 2) % 3], r:1,l:'envAcoustic' }, x - w / 2 + .23 + a * (w - .46) / 4, .5 + b * .43, .035, { b: .012 }); }
       for (const s of [-1, 1]) { k.caixa(.07, .24, .07, P.latao, x + s * (w / 2 + .14), 1.7, .045); k.caixa(.05, .012, .05, luz(0xffc988, 8), x + s * (w / 2 + .14), 1.945, .05, { b: 0 }); k.caixa(.05, .012, .05, luz(0xffc988, 8), x + s * (w / 2 + .14), 1.69, .05, { b: 0 }); luzes.push([x + s * (w / 2 + .14), 'arandela']); }
     }
   }
+  if(door!=null)holes.push([door-PATIO_DOOR_WIDTH/2,0,door+PATIO_DOOR_WIDTH/2,2.14]);
+  rectangularShell(k,[-L/2-(lado%2?0:.18),0,L/2+(lado%2?0:.18),h],.18,m,holes,z);
 }
 export function paredeDC(k, d, L, lado, cor, luzes, I,door=null) {
-  const h = 3.1, m = { c: new THREE.Color(0x8f98a6).lerp(new THREE.Color(I.q), .3).getHex(), m: .3, r:.55,l:'envCladding' }; for(const [a,b] of wallSegments(-L/2,L/2,door)){k.caixa(b-a,h,.16,m,(a+b)/2,0,-.09,{b:0});k.caixa(b-a,.32,.05,{c:0x2c333e,r:.6,m:.3,l:'envCladding'},(a+b)/2,0,.01,{b:.01});}if(door!=null)k.caixa(PATIO_DOOR_WIDTH,h-2.14,.16,m,door,2.14,-.09,{b:0}); k.caixa(L + .3, .1, .26, P.escuro, 0, h, -.09, { b: .02 });
-  const n = Math.max(2, Math.round(L / 4)); for (let i = 0; i <= n; i++) { const x = -L / 2 + i * L / n; if(!overlapsDoor(x-.08,x+.08,door)){k.caixa(.16,h,.06,P.grafite,x,0,.02);k.caixa(.05,h,.1,P.grafite,x,0,.05);} if (i < n) { const c = x + L / n / 2; wallLight(k,c,2.62,.05,L/n-.7,true); luzes.push([c, 'tubo']); } }
-  for(const [a,b] of wallSegments(-L/2,L/2,door))k.caixa(b-a,.05,.05,{c:cor,r:.4,e:.5},(a+b)/2,.42,.02,{b:.01}); for (const [y, c] of [[2.86, 0x2f74c0], [2.98, 0xb93a2a]]) k.cil(.035, .035, L - .2, tinta(c, .4, .3), 0, y - (L - .2) / 2, .11, 10, { rz: Math.PI / 2 });
-  if ((lado === 1 || lado === 3)&&door==null) { const x = L * .28; k.caixa(1.9, 2.3, .05, P.claro, x, 0, .03, { b: .01 }); for (let j = 0; j < 11; j++) k.caixa(1.76, .17, .03, P.chapa, x, .06 + j * .2, .06, { b: .02 }); for (const s of [-1, 1]) k.caixa(.08, 2.36, .1, P.amarelo, x + s * .97, 0, .05); k.caixa(.32, .12, .03, luz(0x3fdc7f, 1.8), x, 2.42, .05); }
+  const h=3.1,loadX=(lado===1||lado===3)&&door==null?L*.28:null,cut=door??loadX,cutWidth=door!=null?1.30:1.90,m = { c: new THREE.Color(0x8f98a6).lerp(new THREE.Color(I.q), .3).getHex(), m: .3, r:.55,l:'envCladding' }; rectangularShell(k,[-L/2-(lado%2?.01:.17),0,L/2+(lado%2?.01:.17),h],.16,m,cut==null?[]:[[cut-cutWidth/2,0,cut+cutWidth/2,door!=null?2.14:2.30]],-.09);for(const [a,b] of wallSegments(-L/2+(lado%2?.035:-.015),L/2-(lado%2?.035:-.015),cut,cutWidth))k.caixa(b-a,.32,.05,{c:0x2c333e,r:.6,m:.3,l:'envCladding'},(a+b)/2,0,.01,{b:.01});k.caixa(L+(lado%2?-.08:.44),.1,.26,P.escuro,0,h,-.09,{b:.02});
+  const n = Math.max(2, Math.round(L / 4)); for (let i = 0; i <= n; i++) { const x = -L / 2 + i * L / n; const postX=i===0?x+.19:i===n?x-.19:x;if(!overlapsDoor(postX-.08,postX+.08,cut,cutWidth)){k.em(postX,0,.02,0,0,0,k=>{k.caixa(.16,h-.32,.055,P.grafite,0,.32,0,{b:.006});k.caixa(.05,h-.35,.062,P.aco,0,.335,.045,{b:.007});});} if (i < n) { const c = x + L / n / 2; wallLight(k,c,2.62,.05,L/n-.7,true); luzes.push([c, 'tubo']); } }
+  for(const [a,b] of wallSegments(-L/2+(lado%2?.045:-.005),L/2-(lado%2?.045:-.005),cut,cutWidth))k.caixa(b-a,.05,.05,{c:cor,r:.4,e:.5},(a+b)/2,.42,.02,{b:.01}); for(const [y,c] of [[2.86,0x2f74c0],[2.98,0xb93a2a]]){const m=tinta(c,.4,.3);k.cil(.035,.035,L-.35,m,0,y-(L-.35)/2,.11,10,{rz:Math.PI/2});if(lado%2===0)for(const side of [-1,1]){const p=[];for(let i=0;i<=5;i++){const a=-Math.PI/2+i*Math.PI/10;p.push([side*(L/2-.175+.065*Math.cos(a)),y,.175+.065*Math.sin(a)]);}k.tubo(p,.035,m,{n:7,seg:10,tensao:.20});}}
+  if(loadX!=null){
+    const x=loadX;
+    rectangularShell(k,[x-.95,0,x+.95,2.30],.10,P.grafite,[[x-.84,0,x+.84,2.18]],-.02);
+    k.caixa(1.67,2.175,.018,P.escuro,x,0,-.04,{b:0});
+    for(let j=0;j<11;j++)k.caixa(1.65,.188,.026,P.chapa,x,.006+j*.195,.005,{b:.006});
+    for(const sign of [-1,1])k.caixa(.055,2.24,.045,P.amarelo,x+sign*.919,.02,.055,{b:.006});
+    k.caixa(.32,.12,.03,luz(0x3fdc7f,1.8),x,2.42,.055);
+  }
   for (let i = 0; i < n; i += 2) { const x = -L / 2 + (i + .5) * L / n; if (overlapsDoor(x-.7,x+.7,door)||((lado===1||lado===3)&&door==null&&Math.abs(x-L*.28)<1.8))continue; k.caixa(1.3, .72, .04, P.escuro, x, 1.35, .02); for (let j = 0; j < 7; j++) k.caixa(1.2, .06, .03, P.aco, x, 1.39 + j * .094, .045, { rx: .6, b: .004 }); }
 }
 
@@ -108,7 +121,7 @@ export function montarCenario(R, S, st) {
     }
   }
   // borda escura no piso do escritório e tapete de entrada
-  if (!dc) { const t = P.nogueira, y = .004, o = .3, l = .09; for (const q of [[-a + o, -b + o, a - o, -b + o + l], [-a + o, b - o - l, a - o, b - o]]) rodape.chao(...q, y, t); for (const q of [[-a + o, -b + o, -a + o + l, b - o], [a - o - l, -b + o, a - o, b - o]]) rodape.chao(...q, y, { ...t, gira: 1 }); entrada.chao(-.9, b - .95, .9, b - .12, .009, { c: 0x3a3d44, r: 1, l: 'tapete' }); entrada.chao(-.8, b - .85, .8, b - .22, .011, { c: 0x4c5059, r: 1, l: 'tapete' }); }
+  if (!dc) { const t = P.nogueira, y = .004, o = .3, l = .09; for (const q of [[-a + o, -b + o, a - o, -b + o + l], [-a + o, b - o - l, a - o, b - o]]) rodape.chao(...q, y, t); for (const q of [[-a + o, -b + o + l, -a + o + l, b - o - l], [a - o - l, -b + o + l, a - o, b - o - l]]) rodape.chao(...q, y, { ...t, gira: 1 }); entrada.chao(-.9, b - .95, .9, b - .12, .009, { c: 0x3a3d44, r: 1, l: 'tapete' }); entrada.chao(-.8, b - .85, .8, b - .22, .011, { c: 0x4c5059, r: 1, l: 'tapete' }); }
   entrada.chao(-.60,b-.10,.60,b+.18,.006,{c:0x7a838a,r:.71,l:'envConcrete'});
   // lados: paredes completas, prédios e árvores altas
   const deferredTrees=[];
