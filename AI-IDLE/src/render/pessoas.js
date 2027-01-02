@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { Lote } from './lote.js';
 import { P } from './models3d.js';
+import {contactHand,gripWorld,GRIP} from './hand-contact.js';
+import {accessoriesFor,wristWatch,earrings,necklace,eyeFrames,capDetails,gripAmount} from './npc-accessories.js';
 import {faceSurface,headSurface,eyePatch,mouthPatch,handMesh,applyJointWeights,morphDeltas,morphNormals,blinkEnvelope} from './person-anatomy.js';
 
 const PELE = [0xf0c3a0, 0xd8a078, 0xb27850, 0x8a5638, 0x643c26, 0xe6b490], CABELO = [0x1a1412, 0x4a2e1e, 0x8a5828, 0xd0aa62, 0x8f9094, 0x2c1a36], CALCA = [0x2c3a58, 0x35363b, 0x5a4a38, 0x2c4648, 0x1f2028];
@@ -47,13 +49,13 @@ function geometria(cor, look, papel, x) {
   if (tipo === 'fone' || tipo === 'colete' || tipo === 'jaleco') { k.caixa(.05, .066, .006, P.branco, .065, .915, .118, { b: .002 }); k.quad(.036, .022, top, .065, .955, .1225); }
   k.loft([[1.126,.054,.052],[1.17,.047,.048],[1.225,.049,.05]],pele, 0, 0, 0, 10);
   // braços e mãos
-  const gripPatches=[];
+  const gripPatches=[],details=[],acc=accessoriesFor(look,papel,v,x);
   for (const [s, br, an] of [[1, O.bracoE, O.antE], [-1, O.bracoD, O.antD]]) {
     osso(br); k.esf(.05, tipo === 'colete' ? { c: 0xff7a1a, r: .7, l: 'npcCotton', e: .12 } : peca, s * .16, 1.095, 0, { sy: .95, seg: 11 }); k.loft([[curta ? .985 : .84, .04, .043], [1.03, .044, .049], [1.11, .043, .047]], peca, s * .176, 0, 0, 9); if (curta) k.loft([[.84, .034, .036], [.93, .037, .04], [.99, .038, .041]], pele, s * .18, 0, 0, 8);
-    osso(an); k.loft([[.685, .029, .031], [.72, manga === pele ? .028 : .036, .032], [.81, .037, .04], [.875, .038, .042]], manga, s * .186, 0, 0, 8); gripPatches.push(handMesh(k,pele,s));
+    osso(an); k.loft([[.685, .029, .031], [.72, manga === pele ? .028 : .036, .032], [.81, .037, .04], [.875, .038, .042]], manga, s * .186, 0, 0, 8); const hand=handMesh(k,pele,s,acc.ring?.side===s?acc.ring:null);gripPatches.push(...hand.patches);details.push(hand.palm,...hand.patches.map(({name,start,count,side,finger})=>({name,start,count,side,finger})));
     if(!curta)k.loft([[.687,.032,.033],[.706,.034,.035]],{...peca,k:.82},s*.186,0,0,8);
     k.esf(.024,{...manga,k:.97},s*.184,.858,0,{sx:1.05,sy:.94,sz:1.1,seg:8});
-    if (s > 0 && look[1] % 2) k.loft([[.695, .035, .037], [.715, .035, .037]], P.preto, s * .186, 0, 0, 10);
+    if(acc.watch&&s===acc.watchSide)details.push(wristWatch(k,s,tipo==='social'||tipo==='blazer',acc.gold));
   }
   // cabeça
   osso(O.cabeca);
@@ -67,7 +69,7 @@ function geometria(cor, look, papel, x) {
     blinkPatches.push(...eyePatch(k,pele,cab,{c:[0x2a1a10,0x274a66,0x35502c][look[1]%3],r:.15},sign*.046));
   }
   const mouthPatches=mouthPatch(k,pele,look);
-  if(v%5===2)for(const sign of [-1,1])k.esf(.008,P.latao,sign*.126,1.287,.002,{seg:6});
+  if(acc.ear)details.push(earrings(k,acc.ear,acc.earSide,acc.gold));
   const estilo = x.capacete ? 0 : (look[1] * 2 + look[2] + look[0] + v) % 12 % (x.frio || v === 7 && !ROUPA[papel] ? 1 : 12);
   const calota = (t, r = .142, o = {}) => k.esf(r, cab, 0, 1.334, -.008, { sx: .95, sy: 1.06, sz: 1, t1: t, rx: -.36, seg: 18, pil: 8, ruido: .025, ...o });
   if (estilo === 0) calota(.46); else if (estilo === 1) { calota(.47, .146); k.esf(.075, cab, .035, 1.455, .058, { sx: 1.35, sy: .5, sz: .9, ruido: .1 }); } else if (estilo === 2) { calota(.53, .145); k.esf(.055, cab, 0, 1.455, -.085, { ruido: .06 }); } else if (estilo === 3) { calota(.55, .148); k.loft([[1.18,.085,.035,0,-.10],[1.23,.118,.055,0,-.08],[1.32,.134,.085,0,-.055],[1.4,.11,.09,0,-.04]], cab, 0, 0, 0, 12); } else if (estilo === 4) k.esf(.165, cab, 0, 1.424, -.052, { sx: 1.02, sy: .91, sz: .92, seg: 16, ruido: .07 }); else if (estilo === 5) { calota(.47, .144); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) k.esf(.026 - i * .003, cab, s * .112, 1.32-i*.035,-.055, { seg: 7 }); } else if (estilo === 7) { calota(.5, .146); k.esf(.07, cab, 0, 1.5, -.05, { ruido: .05 }); k.toro(.045, .01, top, 0, 1.465, -.045, { rx: 1.3, s1: 5, s2: 12 }); } // coque alto
@@ -76,36 +78,37 @@ function geometria(cor, look, papel, x) {
   else if (estilo === 10) { calota(.5, .146); for (let i = 0; i < 16; i++) { const a = i / 16 * 5 + 2.2; k.tubo([[Math.cos(a) * .12, 1.38, Math.sin(a) * .12 - .01], [Math.cos(a) * .15, 1.27, Math.sin(a) * .14 - .01], [Math.cos(a) * .145, 1.21-(i%3)*.015, Math.sin(a) * .13 - .02]], .014, cab, { n: 5, seg: 5 }); } } // tranças
   else if (estilo === 11) { calota(.47, .1455); for (let i = 0; i < 9; i++) k.esf(.045, cab, Math.sin(i * 2.4) * .075, 1.455 + (i % 3) * .012, .03 - (i / 9) * .11 + Math.cos(i * 2.4) * .03, { ruido: .12, seg: 8 }); } // cacheado curto
   else calota(.4, .1375, { ruido: 0 });
-  if(!x.capacete&&!x.frio&&[0,1,2,11].includes(estilo)){
+  if(!x.capacete&&!x.frio&&!(acc.cap&&!ROUPA[papel])&&[0,1,2,11].includes(estilo)){
     for(let i=0;i<3;i++){const ux=-.052+i*.045;k.loft([[1.406,.008,.011,ux,.105],[1.426,.025,.019,ux+.004,.101],[1.447,.020,.022,ux+.012,.081],[1.456,.011,.012,ux+.019,.057]],cab,0,0,0,10);}
   }
   if (x.frio && !x.capacete) { const go = { c: [0x2f4a6a, 0x8a2f2a, 0xe0d8c4, 0x3f5f4a][(v + 1) % 4], r: 1, l: 'npcKnit' }; k.esf(.153, go, 0, 1.352, -.012, { sx: .96, sy: 1.02, t1:.47,rx:0,seg:16 }); k.loft([[1.36,.15,.156,0,-.012],[1.407,.151,.157,0,-.012]], { ...go, k: .8 }, 0, 0, 0, 16, { tampa: false }); k.esf(.036, { c: 0xf0ece2, r: 1, l: 'npcKnit' }, 0, 1.52, -.05, { ruido: .15, seg: 8 }); }
-  else if (v === 7 && !x.capacete && !ROUPA[papel]) { k.esf(.15, top, 0, 1.35, -.008, { sx: .97, sy: .98, t1: .46, seg: 16 }); k.caixa(.17, .014, .13, { ...top, k: .8 }, 0, 1.402, .154, { b: .005, rx: .12 }); } // boné
+  else if (acc.cap&&!ROUPA[papel]) details.push(capDetails(k,top));
   if(look[0]%3===1&&[0,6,1,11].includes(estilo)){
     if(v%3===2)for(const sign of [-1,1]){const points=[];for(let i=0;i<4;i++){const x=sign*(.007+i*.009),y=1.272-i*.0014;points.push([x,y,faceSurface(x,y)+.0015]);}k.tubo(points,.005,cab,{n:5,seg:6});}
     else for(const sign of [-1,1])for(let i=0;i<5;i++){const x=sign*(.015+i*.011),y=1.224+i*.009;const z=faceSurface(x,y);if(Number.isFinite(z))k.esf(.011,cab,x,y,z-.002,{sx:1.2,sy:1.5,sz:.42,seg:7});}
   }
-  if ((look[0] + look[1]) % 3 === 0 || papel === 'professor') { for (const s of [-1, 1]) { k.toro(.029, .0038, {...P.preto,l:'npcPlastic'}, s*.046,1.336,.136, { s1: 5, s2: 14 }); k.caixa(.004, .005, .136,P.preto,s*.110,1.338,.069, { ry: s * .22, b: 0 }); } k.caixa(.03, .005, .004, P.preto, 0,1.339,.138, { b: 0 }); }
+  if(acc.glasses)details.push(eyeFrames(k,acc.frame,acc.gold));
+  if(acc.necklace){osso(O.tronco);details.push(necklace(k,acc.gold));osso(O.cabeca);}
   if (tipo === 'fone') { k.toro(.148, .0085, {...P.preto,l:'npcPlastic'}, 0, 1.335, -.005, { arco: Math.PI, s1: 6, s2: 16 }); for (const s of [-1, 1]) k.cil(.036, .036, .03, {...P.escuro,l:'npcLeather'}, s * .138, 1.31, -.005, 12, { rz: Math.PI / 2 }); k.tubo([[.142, 1.3, .01], [.125, 1.25, .1], [.05, 1.245, .135]], .005, P.preto); }
   if (x.capacete) { const m = { c: 0xf2f2ee, r: .3,l:'npcPlastic' }; k.esf(.16, m, 0, 1.372, -.005, { t1: .5, sy: .92, sz: 1.06, seg: 18 }); k.cil(.172, .175, .013, m, 0,1.398,.012,20); k.caixa(.03, .02, .3, m, 0, 1.5, -.005, { b: .008 }); k.quad(.05, .03, top, 0, 1.43, .162, { rx: -.35 }); }
   if (x.cartaz) { osso(O.antD); k.caixa(.02, .95, .02, P.madeira, -.187, .1, .03, { b: .003 }); k.caixa(.56, .36, .016, { c: 0xf4eeda, r: .9 }, -.187, -.14, .045, { b: .004 }); for (let i = 0; i < 3; i++) for (const [z, ry] of [[.055, 0], [.035, Math.PI]]) k.quad(.4 - i * .06, .04, { c: [0xb3342b, 0x2b3350, 0x2b3350][i], r: .9 }, -.187, .14 - i * .1, z, { ry }); }
   const g=k.geometria('op');applyJointWeights(g);
   g.morphAttributes.position=[morphDeltas(g.attributes.position.count,mouthPatches),morphDeltas(g.attributes.position.count,blinkPatches),morphDeltas(g.attributes.position.count,gripPatches)];
   g.morphAttributes.normal=[morphNormals(g.attributes.position.count,mouthPatches),morphNormals(g.attributes.position.count,blinkPatches),morphNormals(g.attributes.position.count,gripPatches)];
-  g.morphTargetsRelative=true;g.userData.keep=1;geos.set(ch,g);return g;
+  g.morphTargetsRelative=true;g.userData.keep=1;g.userData.accessories=details;g.userData.glasses=k.geometria('vd');if(g.userData.glasses){g.userData.glasses.translate(0,-1.17,0);g.userData.glasses.userData.keep=1;}geos.set(ch,g);return g;
 }
 
 /** Cria uma pessoa. look = [pele, cabelo, estilo] */
 export function pessoa(R, cor, look = [0, 0, 0], papel = '', x = {}) {
   const g = new THREE.Group(), geo = geometria(cor, look, papel, x), ossos = OSSOS.map(() => new THREE.Bone()); OSSOS.forEach(([p, a, b, c], i) => { const q = p < 0 ? [0, 0, 0] : OSSOS[p].slice(1); ossos[i].position.set(a - q[0], b - q[1], c - q[2]); if (p >= 0) ossos[p].add(ossos[i]); });
-  const m = new THREE.SkinnedMesh(geo, R.op); m.add(ossos[0]); m.updateMatrixWorld(true); m.bind(new THREE.Skeleton(ossos)); m.frustumCulled = false; m.receiveShadow = true; m.raycast = () => {}; m.scale.setScalar([1, .955, 1.035, .975, 1.055][(x.v || 0) % 5]); g.add(m);
+  const m = new THREE.SkinnedMesh(geo, R.op); m.add(ossos[0]); m.updateMatrixWorld(true); m.bind(new THREE.Skeleton(ossos)); m.frustumCulled = false; m.receiveShadow = true; m.raycast = () => {}; m.scale.setScalar([1, .955, 1.035, .975, 1.055][(x.v || 0) % 5]); g.add(m);if(geo.userData.glasses){const lens=new THREE.Mesh(geo.userData.glasses,R.vd||R.op);lens.name='lentes';lens.renderOrder=3;lens.raycast=()=>{};ossos[2].add(lens);}
   const alvo = new THREE.Mesh(CAIXA_PICK, INVIS); alvo.position.y = .75; alvo.visible = false; g.add(alvo);
   const props={};
   if(x.workProps){
     const make=(name,bone,draw,pos)=>{const l=new Lote(),q=new THREE.Group();draw(l);l.malhas(R,q,0,2);q.position.set(...pos);bone.add(q);q.visible=false;props[name]=q;};
-    make('book',ossos[4],l=>{l.caixa(.21,.025,.16,P.nogueira,0,-.012,0,{b:.004});l.caixa(.19,.012,.15,P.papel,0,.014,0,{b:.002});l.caixa(.009,.008,.145,P.grafite,0,.024,0,{b:0});},[0,-.19,.065]);
+    make('book',ossos[4],l=>{l.caixa(.21,.008,.16,P.nogueira,0,-.006,0,{b:.002});l.caixa(.19,.012,.15,P.papel,0,.002,0,{b:.002});l.caixa(.008,.008,.145,P.grafite,0,.006,0,{b:0});},[-.078,-.219,.101]);
     make('notes',ossos[4],l=>{l.caixa(.14,.015,.20,P.carvalho,0,0,0,{b:.004});l.caixa(.12,.004,.17,P.papel,0,.016,0,{b:0});l.caixa(.055,.01,.025,P.aco,0,.022,-.073,{b:.002});},[0,-.19,.065]);
-    make('cup',ossos[6],l=>{l.loft([[-.01,.026,.026],[.05,.032,.032],[.06,.032,.032]],{...P.ceramica,l:'ceramic'},0,0,0,12,{tampa:false});l.loft([[.06,.028,.028],[.05,.028,.028],[-.006,.022,.022]],{...P.ceramica,l:'ceramic',k:.8},0,0,0,12,{tampa:false});l.cil(.025,.025,.005,P.ceramica,0,-.01,0,12,{b:0});l.cil(.027,.027,.002,P.nogueira,0,.048,0,12,{b:0});l.toro(.02,.005,P.ceramica,.035,.025,0,{s1:5,s2:10});},[0,-.17,.045]);
+    make('cup',ossos[6],l=>{l.loft([[-.01,.026,.026],[.05,.032,.032],[.06,.032,.032]],{...P.ceramica,l:'ceramic'},0,0,0,12,{tampa:false});l.loft([[.06,.028,.028],[.05,.028,.028],[-.006,.022,.022]],{...P.ceramica,l:'ceramic',k:.8},0,0,0,12,{tampa:false});l.cil(.025,.025,.005,P.ceramica,0,-.01,0,12,{b:0});l.cil(.027,.027,.002,P.nogueira,0,.048,0,12,{b:0});l.tubo([[.030,.043,0],[.056,.043,0],[.092,.043,0],[.098,.025,0],[.095,.003,0],[.057,-.002,0],[.027,.003,0]],.004,{...P.ceramica,l:'ceramic'},{n:13,seg:6,tensao:0});},[-.065,-.262,.021]);
   }
   g.userData = { props,ossos, malha:m, j: new Float32Array(20), a: new Float32Array(20), fase: 0, h: look[0] * 1.7 + look[1] * .9 + look[2] * 2.3 }; g.userData.a[0] = g.userData.j[0] = .7; return g;
 }
@@ -171,23 +174,25 @@ export function animar(g, estado, t, dt, v = {}) {
     const blend=1-Math.exp(-dt*16);u.malha.morphTargetInfluences[0]+=(open-u.malha.morphTargetInfluences[0])*blend;
     const blink=v.reduce?0:blinkEnvelope(t*(.9+(u.h%5)*.07),u.h*1.37);
     u.malha.morphTargetInfluences[1]=blink;
-    const grip=v.guarda?.96:['bebe','leitura','pesquisa','telefone','compra','sorvete','pedala','rema','motorista'].includes(estado)?.72:estado==='digita'?.32:estado==='acena'?.05:estado==='andar'?.25:.15;
+    const grip=gripAmount(estado,f,v);
     u.malha.morphTargetInfluences[2]+=(grip-u.malha.morphTargetInfluences[2])*blend;
   }
   if(u.props){u.props.book&&(u.props.book.visible=estado==='leitura');u.props.notes&&(u.props.notes.visible=estado==='pesquisa');u.props.cup&&(u.props.cup.visible=estado==='bebe');}
   B[0].position.y = j[0]; B[0].rotation.set(j[1], 0, j[16]); B[1].rotation.set(j[2], j[3], 0); B[2].rotation.set(j[4], j[5], j[17]); B[3].rotation.set(j[6], 0, j[7]); B[4].rotation.set(j[8], 0, -j[18]); B[5].rotation.set(j[9], 0, j[10]); B[6].rotation.set(j[11], 0, -j[19]); B[7].rotation.x = j[12]; B[8].rotation.x = j[13]; B[9].rotation.x = j[14]; B[10].rotation.x = j[15];
-  if(u.umbrella?.visible){g.updateMatrixWorld(true);const p=B[6].localToWorld(new THREE.Vector3(0,-.205,.022));u.umbrella.position.copy(g.worldToLocal(p));}
+  if(u.umbrella?.visible){g.updateMatrixWorld(true);const shoulder=B[5].getWorldPosition(new THREE.Vector3()),scale=B[5].getWorldScale(new THREE.Vector3()).x,forward=new THREE.Vector3(0,0,1).transformDirection(g.matrixWorld),right=new THREE.Vector3(-1,0,0).transformDirection(g.matrixWorld),target=shoulder.addScaledVector(forward,.29*scale).addScaledVector(right,.085*scale).add(new THREE.Vector3(0,-.15*scale,0));contactHand(g,-1,target,new THREE.Vector3(0,1,0));const p=B[6].localToWorld(new THREE.Vector3(0,-.205,.022)),grip=gripWorld(g,-1);u.umbrella.position.copy(g.worldToLocal(p));u.umbrella.updateMatrixWorld(true);if(u.umbrella.userData.content)u.umbrella.userData.content.position.copy(u.umbrella.worldToLocal(grip));}
+  if(estado==='leitura'&&u.props?.book){const book=u.props.book;book.updateMatrixWorld(true);const target=book.localToWorld(new THREE.Vector3(-.088,0,-.08)),axis=new THREE.Vector3(1,0,0).transformDirection(book.matrixWorld);contactHand(g,-1,target,axis);}
+
 }
 
 /** Guarda-chuva preso à mão direita de quem anda na rua */
 export function guardaChuva(R,cor){
   const k=new Lote(),g=new THREE.Group(),b={c:cor,r:.55,l:'roupa'};
-  k.cil(.008,.008,.78,P.cromo,0,-.035,0,8);
-  k.tubo([[0,.04,0],[0,-.05,0],[0,-.085,.026],[0,-.045,.05]],.013,P.borracha,{n:8,seg:6});
+  k.cil(.004,.004,.78,P.cromo,0,-.035,0,8);
+  k.tubo([[0,.04,0],[0,-.05,0],[0,-.085,.026],[0,-.045,.05]],.004,P.borracha,{n:8,seg:6});
   k.loft([[.64,.49,.49],[.72,.43,.43],[.81,.27,.27],[.87,.1,.1],[.885,.012,.012]],b,0,0,0,12,{tampa:false});
   k.loft([[.638,.487,.487],[.718,.427,.427],[.808,.267,.267],[.883,.01,.01]].reverse(),{...b,k:.65},0,0,0,12,{tampa:false});
   for(let i=0;i<8;i++){const a=i*Math.PI/4;k.tubo([[0,.87,0],[Math.cos(a)*.25,.81,Math.sin(a)*.25],[Math.cos(a)*.48,.642,Math.sin(a)*.48]],.004,P.aco,{n:7,seg:4});}
-  k.malhas(R,g,0,2);g.visible=false;return g;
+  const content=new THREE.Group();k.malhas(R,content,0,2);g.add(content);g.userData.content=content;g.visible=false;return g;
 }
 
 // ---------- agentes digitais: pequeno robô flutuante, com visor, antenas e anel holográfico

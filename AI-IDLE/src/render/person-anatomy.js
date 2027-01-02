@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {handDetail} from './hand-details.js';
 const smooth=(a,b,x)=>{const u=Math.max(0,Math.min(1,(x-a)/(b-a)));return u*u*(3-2*u);};
 const FACE=[{y:1.325,z:0,a:.132*.92,b:.132*1.06,c:.132*.97},{y:1.245,z:.036,a:.075*1.02,b:.075*.66,c:.075*.92}];
 export function faceSurface(x,y){
@@ -70,21 +71,7 @@ export function mouthPatch(k,skin,look){
  const patches=[patch(k,cavity,inner(0),inner(1),10,2),patch(k,lip,lipMap(true,0),lipMap(true,1),10,2),patch(k,lip,lipMap(false,0),lipMap(false,1),10,2)];
  return patches;
 }
-export function handMesh(k,skin,side){
- const x=side*.186,start=k.buf.op.p.length/3;
- k.loft([[.644,.019,.017],[.658,.024,.019],[.681,.023,.022],[.694,.022,.023]],skin,x,0,.003,8);
- const lengths=[.033,.038,.035,.028];
- for(let i=0;i<4;i++){
-  const dx=(i-1.5)*.0108,xx=x+dx,y=.65,L=lengths[side>0?i:3-i],r=.0060;
-  k.tubo([[xx,y,.005],[xx,y-L*.48,.009],[xx+side*.001,y-L*.93,.014]],r,skin,{n:4,seg:5,pil:3});
-  k.esf(r,skin,xx+side*.001,y-L*.93,.014,{sx:.95,sy:1.1,sz:.93,seg:5,pil:3});
- }
- k.tubo([[x-side*.019,.675,.010],[x-side*.027,.658,.022],[x-side*.025,.645,.027]],.0084,skin,{n:4,seg:5});
- k.esf(.008,skin,x-side*.025,.645,.027,{seg:6,pil:4});
- const end=k.buf.op.p.length/3,delta=[];
- for(let i=start;i<end;i++){const y=k.buf.op.p[i*3+1],u=smooth(.602,.65,y),bend=1-u;delta.push(0,.010*bend,.019*bend);}
- return {start,delta};
-}
+export const handMesh=handDetail;
 export function applyJointWeights(g){
  const p=g.attributes.position,idx=g.attributes.skinIndex,w=g.attributes.skinWeight;
  for(let i=0;i<p.count;i++){

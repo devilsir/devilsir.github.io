@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {Lote} from './lote.js';
 import {P,tinta,luz} from './models3d.js';
 import {animar} from './pessoas.js';
+import {contactHand} from './hand-contact.js';
 
 export function bikeLane(l){return {x0:-l.lim+3,x1:l.dogX1-2.1,z:l.far+1.80};}
 export function drawBikeLane(k,l){
@@ -16,7 +17,7 @@ export function bikeModel(R,person,point){
  const a=[0,.255,-.42],b=[0,.255,.42],c=[0,.33,-.05],d=[0,.66,-.16],e=[0,.63,.30];
  for(const [p,q] of [[a,d],[a,c],[c,d],[c,e],[d,e],[e,b]])tube(p,q,.025);
  tube([0,.47,-.16],[0,.70,-.16],.023,P.aco);k.caixa(.18,.045,.23,P.grafite,0,.68,-.17,{b:.014});
- tube(e,[0,.77,.27],.023,P.aco);tube([-.23,.77,.27],[.23,.77,.27],.023,P.grafite);
+ tube(e,[0,.77,.27],.023,P.aco);tube([-.16,.735,.27],[.16,.735,.27],.012,P.grafite);for(const s of [-1,1])tube([s*.16,.735,.27],[s*.25,.735,.27],.004,P.borracha);
  k.caixa(.06,.05,.09,luz(0xffe4b4,2),0,.66,.35,{b:.004});
  k.caixa(.055,.045,.07,luz(0xec3636,1.4),0,.69,-.30,{b:.004});
  mesh(R,g,k);const wheels=[];
@@ -28,7 +29,7 @@ export function bikeModel(R,person,point){
  const crank=new THREE.Group(),ck=new Lote();
  for(const side of [-1,1]){ck.caixa(.025,.14,.025,P.aco,side*.12,side>0?0:-.14,0,{b:0});ck.caixa(.09,.025,.075,P.grafite,side*.15,side*.14-.012,0,{b:0});}
  mesh(R,crank,ck);crank.position.set(0,.33,-.05);g.add(crank);
- const rider=person.g;g.add(rider);rider.position.set(0,0,-.13);if(person.gc)person.gc.visible=false;
+ const rider=person.g;g.add(rider);rider.position.set(0,0,-.13);animar(rider,'pedala',0,1,{pedal:0});if(person.gc)person.gc.visible=false;
  g.position.set(point.x0,-.055,point.z);
  return {g,wheels,crank,rider,lane:point,x:point.x0,dir:1,travel:0,turn:0};
 }
@@ -40,7 +41,7 @@ export function tickBike(b,dt,t,weather,day,reduce=false){
  if(distance<=1e-6){b.turn+=dt;if(b.turn>.65){b.dir*=-1;b.turn=0;}}else{b.x+=b.dir*distance;b.travel+=distance;}
  b.g.position.x=b.x;b.g.rotation.y=b.dir*Math.PI/2;
  for(const w of b.wheels)w.rotation.x=b.travel/.257;b.crank.rotation.x=b.travel*3.7;
- animar(b.rider,'pedala',t,dt,{pedal:b.crank.rotation.x,reduce});
+ animar(b.rider,'pedala',t,dt,{pedal:b.crank.rotation.x,reduce});b.g.updateMatrixWorld(true);for(const side of [-1,1])contactHand(b.rider,side,b.g.localToWorld(new THREE.Vector3(side*.208,.735,.27)),new THREE.Vector3(1,0,0).transformDirection(b.g.matrixWorld));
 }
 export function rowerModel(R,boat,person){
  const rider=person.g;boat.add(rider);rider.position.set(.10,.08,0);rider.rotation.y=-Math.PI/2;

@@ -1,4 +1,6 @@
 import {animar} from './pessoas.js';
+import * as THREE from 'three';
+import {contactHand} from './hand-contact.js';
 
 const HALF=Math.PI/2;
 const sat=(x,y,z,scale,driver=false)=>({x,y,z,scale,driver});
@@ -10,6 +12,7 @@ export const VEHICLE_SEATS={
 };
 const scaleFor=(p,s)=>s/(p.g.userData.malha?.scale.x||1);
 function size(p,s){p.g.scale.setScalar(scaleFor(p,s));}
+export const STEERING={car:[.139,.486,-.20,.049],van:[.189,.580,-.20,.073],truck:[1.153,.751,-.20,.084],bus:[1.230,.919,.24,.075]};
 const seatRoot=s=>[s.x-.027,s.y+.05-.57*s.scale,s.z];
 function hideUmbrella(p){if(p.gc)p.gc.visible=false;}
 function pose(p,state,t,dt,reduce){animar(p.g,state,t,dt,{reduce,vel:1.2});}
@@ -19,6 +22,7 @@ export function seatPassenger(p,vehicle,seat,t=0,dt=.05,reduce=false){
  size(p,seat.scale);p.g.position.set(...seatRoot(seat));p.g.rotation.set(0,HALF,0);
  p.seat=seat;hideUmbrella(p);p.g.visible=true;
  pose(p,seat.driver?'motorista':'passageiro',t,first?1:dt,reduce);
+ if(seat.driver&&(dt>0||first)){const type=Object.keys(VEHICLE_SEATS).find(k=>VEHICLE_SEATS[k][0]===seat),q=STEERING[type];if(q){vehicle.updateMatrixWorld(true);for(const side of [-1,1]){const target=vehicle.localToWorld(new THREE.Vector3(q[0],q[1],q[2]-side*q[3])),axis=new THREE.Vector3(0,1,0).transformDirection(vehicle.matrixWorld);contactHand(p.g,side,target,axis);}}}
 }
 export function createVehicleCrew(gente,vehicle,type,id,count=1){
  const list=VEHICLE_SEATS[type].slice(0,count).map((s,i)=>{const p=gente(id+i,0,0,{vehicle:true});seatPassenger(p,vehicle,s);return p;});

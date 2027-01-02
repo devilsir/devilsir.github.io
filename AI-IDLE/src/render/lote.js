@@ -12,7 +12,7 @@ const eixos = [[1, 2], [2, 0], [0, 1]];
 
 export class Lote {
   constructor() { this.buf = { op: novo(), vd: novo(), fo: novo(), tl: novo(), fl: novo() }; this.M = new THREE.Matrix4(); this.pilha = []; this.L = new THREE.Matrix4(); this.T = new THREE.Matrix4(); this.NM = new THREE.Matrix3(); this.osso = -1; this.reset(); }
-  reset() { this.min = new THREE.Vector3(1e9, 1e9, 1e9); this.max = new THREE.Vector3(-1e9, -1e9, -1e9); }
+  reset() { this.keyContacts=[];this.min = new THREE.Vector3(1e9, 1e9, 1e9); this.max = new THREE.Vector3(-1e9, -1e9, -1e9); }
   /** Empilha uma transformação: posição e rotação em Y (ou Euler completo) */
   em(x, y, z, ry = 0, rx = 0, rz = 0, f, esc = 1) { this.pilha.push(this.M.clone()); this.M.multiply(this.T.compose(V.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), UM.clone().multiplyScalar(esc))); f(this); this.M.copy(this.pilha.pop()); return this; }
   _pre(x, y, z, o) { this.L.compose(V.set(x, y, z), Q.setFromEuler(E.set(o.rx || 0, o.ry || 0, o.rz || 0, 'YXZ')), UM).premultiply(this.M); this.NM.getNormalMatrix(this.L); }

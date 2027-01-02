@@ -16,6 +16,7 @@ import { Lote } from './lote.js';
 import { recursos, ambiente, modoLeve, U, CAMADA } from './materiais.js';
 import { montarCenario, assarLuz, letreiro, carro } from './cenario.js';
 import { pessoa, animar, guardaChuva, agente, animarAgente } from './pessoas.js';
+import {contactKeyboard} from './hand-contact.js';
 import { criarPos, criarReflexo } from './pos.js';
 import { MODULES } from '../data/hardware.js';
 import { fenceRotation, fencePlan, fenceLocalPlan, isFence } from '../data/fence-shapes.js';
@@ -123,7 +124,7 @@ export function createWorld(el, getS, opts) {
       d.slots.forEach((s, i) => ledInfo.push({ m, s, i, M: g.matrixWorld })); for (const [x, y, z, r, vert] of d.ventos) ventos.push({ m, key:m.id+':fan:'+x+':'+z, r, M: new THREE.Matrix4().multiplyMatrices(g.matrixWorld, fanBaseMatrix(x,y,z,vert)) });
       for (const b of d.brilhos || (d.brilho ? [d.brilho] : [])) brilhoInfo.push({ m, p: loc(...b) }); if (d.nivel) { const [x, y, z, w, h, e] = d.nivel, q = new THREE.Mesh(CUBO, TANQUE); q.position.copy(loc(x, y, z)); q.rotation.y = ry; const baseY=q.position.y,f=Math.max(.012,L.tank?(st.live.tank||0)/L.tank:0);q.scale.set(w,h*f,e);q.position.y=baseY+q.scale.y/2;q.raycast = () => {}; root.add(q); tanques.push({ q, h, y:baseY }); } if (d.holo) { const h = holograma(); h.g.position.copy(loc(...d.holo)); root.add(h.g); h.grupo = postos[0]; holos.push(h); }
       if (d.gira) { const q = new THREE.Mesh(new THREE.TorusKnotGeometry(.24, .068, 120, 14), OURO); q.position.copy(loc(...d.gira)); q.castShadow = true; q.raycast = () => {}; root.add(q); spins.push(q); }
-      const tipo = M.desk || M.lab || M.data || M.noc || M.secmon ? 'desk' : M.rest ? 'rest' : M.meet ? 'meet' : null; if (tipo) for (const [i, [x, z, r, q, pose]] of d.assentos.entries()) { const p = loc(x, 0, z), posto = postos[i + 1], grupo = postos[0]; assentos[tipo].push({ key:m.id+':'+i,posto, grupo, p, ry: ry + r, h: q, pose, m, g, pr: M.desk ? 0 : 1 }); if (M.holo) assentos.meet.push({ posto, grupo, p, ry: ry + r, h: q, pose, m, g }); }
+      const tipo = M.desk || M.lab || M.data || M.noc || M.secmon ? 'desk' : M.rest ? 'rest' : M.meet ? 'meet' : null; if (tipo) for (const [i, [x, z, r, q, pose]] of d.assentos.entries()) { const p = loc(x, 0, z), posto = postos[i + 1], grupo = postos[0],keys=k.keyContacts.slice().sort((a,b)=>a.center.distanceToSquared(p)-b.center.distanceToSquared(p))[0]; assentos[tipo].push({ key:m.id+':'+i,posto, grupo, p,keys, ry: ry + r, h: q, pose, m, g, pr: M.desk ? 0 : 1 }); if (M.holo) assentos.meet.push({ posto, grupo, p, ry: ry + r, h: q, pose, m, g }); }
     }
     const initPosto=U.tPosto.value.image.data;initPosto.fill(0);for(let i=1;i<Math.min(1024,nPosto);i++)initPosto[i*4]=.20;U.tPosto.value.needsUpdate=true;
     assentos.desk.sort((a, b) => a.pr - b.pr); lote.malhas(R, root); for (const k of ['op', 'fo', 'vd']) { const g = espera.geometria(k); if (g) { const m = new THREE.Mesh(g, PROJETO); m.raycast = () => {}; root.add(m); } }
@@ -393,7 +394,7 @@ export function createWorld(el, getS, opts) {
         w.g.position.set(r.pos[0],0,r.pos[1]);vira(w.g,r.angle,dt,8);w.sentado=seated;w.lugar=seated?a:null;w.path=moving?r.path:[];w.trans=r.phase==='sit'||r.phase==='rise'?r:null;w.st=seated?r.pose:moving?'andar':w.trans?'inclina':r.pose==='conserta'?'conserta':'parado';
         if(w.aceno>0){w.aceno-=dt;w.st='acena';}
         const inf=a&&stageByScreen.get(a.posto||a.grupo),action=seated&&w.st==='digita'&&inf?.stage&&!opts.reduce?desktopFrame(inf.stage,desktopGroup(hash(a.m.id)),R.desktop.elapsed):null;
-        animar(w.g,w.st,t,dt,{vel:moving?1.15*(opts.reduce ? .8 : desktopAnimationRate(opts.simulationSpeed)):0,quadril:a?.h||undefined,sentado:seated,desktopAction:action,reduce:opts.reduce});sombra(w.g.position,seated?.8:.66);continue;
+        animar(w.g,w.st,t,dt,{vel:moving?1.15*(opts.reduce ? .8 : desktopAnimationRate(opts.simulationSpeed)):0,quadril:a?.h||undefined,sentado:seated,desktopAction:action,reduce:opts.reduce});if(dt>0&&seated&&w.st==='digita'&&a?.keys)contactKeyboard(w.g,a.keys,t,action);sombra(w.g.position,seated?.8:.66);continue;
       }
 
     }

@@ -2,6 +2,7 @@
 // posicionado no centro do módulo (frente = +z), e anota em "d" o que a cena anima ou consulta:
 //   assentos [x, z, rotY, alturaQuadril, pose] · slots [x, y, z, w, h, d, camada] (frentes com LED)
 //   ventos (hélices) · luzes [x, z, raio, cor, força] · brilho, nevoa, fumaca, holo, gira
+import {Vector3} from 'three';
 import {sculptedSolid,moldedSlab,upholsteredCushion} from './furniture-solid.js';
 import {hollowVessel,cabinetShell,basin} from './furniture-shapes.js';
 import {fanHousing,fanBlades} from './fan-geometry.js';
@@ -50,6 +51,7 @@ const monitor=(k,x,y,z,tipo,w=.5,h=.29,ry=0)=>k.em(x,y,z,ry,0,0,k=>{
   k.quad(.016,.006,luz(0x7eb4e7,1.3),w*.41,.12,-.001);
 });
 const teclado=(k,x,y,z)=>{
+ k.keyContacts.push({center:new Vector3(x,y+.024,z).applyMatrix4(k.M),mouse:new Vector3(x+.25,y+.048,z).applyMatrix4(k.M),axis:new Vector3(-1,0,0).transformDirection(k.M),front:new Vector3(0,0,-1).transformDirection(k.M)});
  moldedSlab(k,.34,.012,.12,P.escuro,x,y,z,{radius:.014,steps:1});
  k.quad(.320,.103,{c:0x979ca6,r:.72,l:'furnitureKeyboard'},x,y+.014,z,{rx:-Math.PI/2,uv:[1,1]});
  k.caixa(.109,.004,.012,P.grafite,x-.018,y+.017,z+.037,{b:0});
@@ -266,7 +268,7 @@ export const BUILD = {
   storage(k, d) { k.caixa(.86, .07, .9, P.preto); for (const s of [-1, 1]) k.caixa(.04,1.8,.88,{...P.claro,l:'furnitureSteel'},s*.41,.07,0); k.caixa(.74,1.78,.018,P.preto,0,.08,-.404,{b:0}); k.caixa(.86, .05, .9, P.claro, 0, 1.87, 0); for (let i = 0; i < 3; i++) d.slots.push([0, .16 + i * .56, .18, .74, .5, .46, 'discos']); k.caixa(.78,1.76,.02,{...P.malha,l:'furniturePunched'},0,.09,-.43);equipTrim(k,.86,.9,1.92); k.quad(.4, .02, luz(0xa99bf5, 2.4), 0, 1.895, .452); d.luzes.push([0, .7, .8, 0x9a8cff, .25]); },
   fibra(k, d) { sculptedSolid(k,[[0,.36,.24,.034],[.04,.40,.28,.042],[1.01,.40,.28,.042],[1.05,.36,.24,.034]],P.claro,0,.1,0,{steps:2}); k.caixa(.34, .1, .22, P.concreto, 0, 0, 0); k.caixa(.34,.9,.012,P.branco,0,.18,.142);for(const x of [-.145,.145])k.caixa(.018,.64,.012,P.grafite,x,.25,.15,{b:.002});k.quad(.21,.10,P.malha,0,.32,.149); k.cil(.012, .012, .02, P.cromo, .12, .6, .15, 8, { rx: Math.PI / 2 }); etiqueta(k, 0, .95, .151); for (let i = 0; i < 4; i++) k.quad(.018, .018, luz(i ? 0x59d39a : 0xf2b35d, 3.4), -.06 + i * .04, .8, .151); for (let i = 0; i < 3; i++) k.tubo([[-.1 + i * .1, 1.14, 0], [-.1 + i * .1, 1.35, 0], [-.16 + i * .09, 1.55, -.1], [-.3, 1.7, -.32]], .014, i === 1 ? P.amarelo : P.borracha); },
   noc(k, d) {
-    for (let i = -1; i <= 1; i++) { k.em(i * .92, 0, .12 - Math.abs(i) * .02, -i * .16, 0, 0, k => { moldedSlab(k,.96,.035,.56,{c:0x2a303b,r:.4,l:'furniturePolymer'},0,.61,0,{radius:.045}); k.caixa(.9, .56, .03, P.grafite, 0, .05, -.22); k.caixa(.9, .01, .01, luz(0x4ab4ff, 2.4), 0, .59, .26, { b: 0 }); monitor(k, -.22, .645, -.1, ['rede', 'terminal', 'graficos'][i + 1], .4, .24, .12); monitor(k, .22, .645, -.1, ['graficos', 'rede', 'perda'][i + 1], .4, .24, -.12); teclado(k, 0, .645, .16); }); }
+    for (let i = -1; i <= 1; i++) { k.em(i * .92, 0, .12 - Math.abs(i) * .02, -i * .16, 0, 0, k => { moldedSlab(k,.96,.035,.56,{c:0x2a303b,r:.4,l:'furniturePolymer'},0,.61,0,{radius:.045}); k.caixa(.9, .56, .03, P.grafite, 0, .05, -.22); k.caixa(.9, .01, .01, luz(0x4ab4ff, 2.4), 0, .59, .26, { b: 0 }); monitor(k, -.22, .645, -.1, ['rede', 'terminal', 'graficos'][i + 1], .4, .24, .12); monitor(k, .22, .645, -.1, ['graficos', 'rede', 'perda'][i + 1], .4, .24, -.12); teclado(k, i<0?.19:i>0?-.25:0, .645, .20); }); }
     k.caixa(2.8, .08, .12, P.grafite, 0, 1.05, -.88); for (const s of [-1.3, 1.3]) k.caixa(.08, 2.3, .1, P.grafite, s, 0, -.9); [['mapa', 0, 1.22], ['perda', -.98, .68], ['rede', .98, .68]].forEach(([t, x, w]) => k.tela(w, .84, t, x, 1.62, -.82)); k.caixa(2.75, .03, .05, luz(0x4ab4ff, 2), 0, 2.1, -.86);
     cadeira(k, -.5, .68, Math.PI, 0x2f3b52); cadeira(k, .5, .68, Math.PI, 0x2f3b52); d.assentos.push([-.5, .68, Math.PI, .47, 'digita'], [.5, .68, Math.PI, .47, 'digita']); d.luzes.push([0, -.1, 2, 0x5aa8ff, .8]);
   },
@@ -318,7 +320,7 @@ export const BUILD = {
     for(const x of [-1.16,1.16]){k.caixa(.22,.7,.75,P.claro,x,0,-.42,{b:.025});k.caixa(.25,.035,.73,P.grafite,x,.02,-.42,{b:.007});}edge(k,2.68,.8,0,.685,-.42,P.aco);
     d.experimentScreens=true;
     for(const x of [-.9,0,.9])monitor(k,x,.79,-.61,'perda',.75,.42,x*.13);
-    teclado(k,-.88,.79,-.15);teclado(k,.88,.79,-.15);
+    teclado(k,-.88,.79,-.09);teclado(k,.88,.79,-.09);
     for(const x of [-.88,.88]){cadeira(k,x,.43,Math.PI,0x57518a);d.assentos.push([x,.43,Math.PI,.47,'digita']);}
     k.cil(.16,.2,.07,P.aco,0,.79,-.16,18);k.esf(.12,{c:0x356888,r:.28},0,1.02,-.16,{seg:12});d.motion.push({kind:'experiment',x:0,y:1.02,z:-.16,r:.121});d.luzes.push([0,-.2,1.4,0x9b86ff,.45]);
   },
@@ -326,7 +328,7 @@ export const BUILD = {
     moldedSlab(k,2.72,.10,.82,P.escuro,0,.72,-.42,{radius:.12});
     for(const x of [-1.19,1.19]){k.caixa(.2,.72,.72,P.grafite,x,0,-.42,{b:.02});k.caixa(.23,.035,.70,P.aco,x,.02,-.42,{b:.007});}edge(k,2.72,.82,0,.705,-.42);
     for(const x of [-.91,0,.91]){monitor(k,x,.82,-.61,'graficos',.78,.41,x*.12); k.quad(.09,.025,luz(0x57e6aa,2),x, .88,-.12);}
-    for(const x of [-.84,.84]){teclado(k,x,.82,-.18);cadeira(k,x,.47,Math.PI,0x294b54);d.assentos.push([x,.47,Math.PI,.47,'digita']);}
+    for(const x of [-.84,.84]){teclado(k,x,.82,-.078);cadeira(k,x,.47,Math.PI,0x294b54);d.assentos.push([x,.47,Math.PI,.47,'digita']);}
     d.luzes.push([0,-.1,1.5,0x43e0ba,.4]);
   },
   firewall(k,d) {
