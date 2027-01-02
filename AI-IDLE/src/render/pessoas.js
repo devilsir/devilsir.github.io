@@ -127,6 +127,11 @@ export function animar(g, estado, t, dt, v = {}) {
       a[8]=-1.05;a[9]=-.38+y*.068;a[10]=-.20-x*.08;a[11]=-.94+click;a[19]=-.18+x*.14;
       a[5]=x*.10;a[4]=y*.06;
     }
+  } else if(estado==='pedala'){
+    const q=v.pedal||0, leg=phase=>{const dy=.69-(.33+.14*Math.cos(phase)+.065),dz=.08+.14*Math.sin(phase),l1=.31,l2=.30,dist=Math.min(l1+l2-.005,Math.hypot(dy,dz)),clamp=n=>Math.max(-1,Math.min(1,n));return [Math.atan2(-dz,dy)-Math.acos(clamp((l1*l1+dist*dist-l2*l2)/(2*l1*dist))),Math.PI-Math.acos(clamp((l1*l1+l2*l2-dist*dist)/(2*l1*l2)))];},left=leg(q),right=leg(q+Math.PI);
+    poe(a,.70,0,.39,0,-.10,0,-.76,.1,-.42,-.76,-.1,-.42,left[0],left[1],right[0],right[1],0,0,.07,-.07);
+  } else if(estado==='rema'){
+    const q=s(v.stroke||0);poe(a,.28,.05,.15+q*.16,0,-.02,0,-.83-q*.36,.32,-.75,-.83-q*.36,-.32,-.75,-1.25,1.40,-1.25,1.40,0,0,.3,-.3);
   } else if(estado==='pesquisa'){
     const q=Math.sin(f*.72)*(v.reduce ? .35 : 1),exam=q>.22;
     poe(a,H,0,.10+resp,.09*q,.30+q*.06,.18*q,-.62,.12,exam?-1.35:-1.05,-.62+.18*q,-.12,-1.0+Math.sin(f*5)*.13,-1.48,1.42,-1.48,1.42,0,0,.16,-.2);
@@ -156,7 +161,7 @@ export function animar(g, estado, t, dt, v = {}) {
     const blend=1-Math.exp(-dt*16);u.malha.morphTargetInfluences[0]+=(open-u.malha.morphTargetInfluences[0])*blend;
     const blink=v.reduce?0:blinkEnvelope(t*(.9+(u.h%5)*.07),u.h*1.37);
     u.malha.morphTargetInfluences[1]=blink;
-    const grip=v.guarda?.96:['bebe','leitura','pesquisa','telefone','compra','sorvete'].includes(estado)?.72:estado==='digita'?.32:estado==='acena'?.05:estado==='andar'?.25:.15;
+    const grip=v.guarda?.96:['bebe','leitura','pesquisa','telefone','compra','sorvete','pedala','rema'].includes(estado)?.72:estado==='digita'?.32:estado==='acena'?.05:estado==='andar'?.25:.15;
     u.malha.morphTargetInfluences[2]+=(grip-u.malha.morphTargetInfluences[2])*blend;
   }
   if(u.props){u.props.book&&(u.props.book.visible=estado==='leitura');u.props.notes&&(u.props.notes.visible=estado==='pesquisa');u.props.cup&&(u.props.cup.visible=estado==='bebe');}

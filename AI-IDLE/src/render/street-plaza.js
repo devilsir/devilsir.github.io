@@ -1,3 +1,4 @@
+import {drawBikeLane} from './urban-activity.js';
 import {P,tinta,luz} from './models3d.js';
 import {districtReserved,crossAccess} from './street-layout.js';
 export function cityAccess(w,h,ext,l,lake){
@@ -16,6 +17,7 @@ export function curbPieces(lo,hi,gaps){
 }
 export function drawCityAccess(k,l,A,calc,asf,biome){
  const d=l.district;
+ drawBikeLane(k,l);
  k.chao(d.x0,d.plaza0,d.x1,d.z1,-.059,calc);
  const border=tinta(l.style.trim,.86);
  k.chao(d.x0,d.plaza0+.04,d.x1,d.plaza0+.14,-.057,border);

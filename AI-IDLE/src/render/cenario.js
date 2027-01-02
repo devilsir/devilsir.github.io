@@ -24,6 +24,10 @@ export const MARGEM = 16;
 export function carro(k, x, z, ry, cor, van) {
   const c = { c: cor, m: .35, r: .22 }, v = { c: 0x0c1118, m: .3, r: .06 }; k.em(x, -.09, z, ry, 0, 0, k => {
     k.caixa(1.92, .3, .86, c, 0, .17, 0, { b: .07 }); if (van) { k.caixa(1.5, .5, .82, c, -.16, .42, 0, { b: .07 }); k.caixa(1.3, .22, .835, v, -.1, .6, 0, { b: .02 }); k.caixa(.03, .24, .68, v, .59, .58, 0, { b: .01 }); } else { k.caixa(1.02, .27, .76, v, -.1, .43, 0, { b: .1 }); k.caixa(.72, .035, .7, c, -.12, .69, 0, { b: .015 }); }
+    const chrome=tinta(0xb4bec7,.23,.6),trim=tinta(0x35444b,.42,.2);
+    for(const side of [-1,1]){k.caixa(1.45,.018,.024,chrome,-.03,.39,side*.433,{b:0});k.caixa(.13,.024,.027,chrome,-.09,.44,side*.43,{b:.004});k.caixa(.036,.17,.016,trim,-.24,.47,side*.382,{b:0});}
+    k.caixa(.028,.11,.50,trim,.958,.18,0,{b:0});for(let i=0;i<5;i++)k.caixa(.033,.012,.44,chrome,.976,.19+i*.017,0,{b:0});
+    k.caixa(.023,.07,.20,P.branco,-.977,.25,0,{b:0});
     k.caixa(1.96, .07, .84, P.preto, 0, .13, 0, { b: .02 }); for (const a of [-.6, .6]) for (const s of [-1, 1]) { k.cil(.16, .16, .1, P.borracha, a, .11, s * .39, 16, { rx: Math.PI / 2 }); k.cil(.09, .09, .11, P.cromo, a, .105, s * .395, 10, { rx: Math.PI / 2 }); }
     for (const s of [-1, 1]) { k.caixa(.03, .07, .17, luz(0xfff0d0, 3.5), .955, .29, s * .29, { b: .008 }); k.caixa(.03, .06, .17, luz(0xff2a20, 2.2), -.955, .32, s * .3, { b: .008 }); k.caixa(.06, .05, .08, c, .32, .47, s * .46, { b: .015 }); }
   });
@@ -83,6 +87,7 @@ export function montarCenario(R, S, st) {
  for(const shop of street.shop)luzes.push([shop.x,shop.z-.7,2.8,0xffd4aa,.8]);
  base.chao(street.cross-1.42,rz- .18,street.cross+1.42,rz+.16,-.075,calc);
  base.chao(street.cross-1.42,street.far-.16,street.cross+1.42,street.far+.12,-.075,calc);
+  for(const z of [rz-.25,street.far+.27])for(let i=0;i<8;i++)for(let j=0;j<2;j++)base.cil(.025,.025,.008,{c:0xd5b349,r:.96},street.cross-.7+i*.2,-.048,z+j*.10,6,{b:0});
   if (ext) patio(base, a, b, st.patio, cor, luzes);
   for(let x=-street.lim;x<street.lim;x+=2.4)if(Math.abs(x+.55-street.cross)>2.0)base.chao(x,rz+1.04,x+1.1,rz+1.075,-.098,{c:0xb6bfca,r:.8});
   for(let x=-street.lim;x<street.lim;x+=2.4)if(Math.abs(x+.6-street.cross)>1.9)base.chao(x, rz + rl / 2 - .05, x + 1.2, rz + rl / 2 + .05, -.098, { c: 0xe9e2c8, r: .8, e: .06 }); for(let i=0;i<6;i++)base.chao(street.cross-1.3+i*.43,rz+.23,street.cross-1.3+i*.43+.25,rz+rl-.23,-.097,{c:0xe8e8e4,r:.8});

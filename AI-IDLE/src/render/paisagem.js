@@ -21,7 +21,7 @@ export function bacia(k, d, L, B) {
   const gx = cx + rx * .18, gz = cz - rz * .1; for (let i = 0; i < 9; i++) k.caixa(.12, .2, .05, i % 2 ? P.branco : P.vermelho, gx, -1.72 + i * .2, gz, { b: 0 }); k.caixa(.3, .22, .04, P.branco, gx, .12, gz, { b: .01 });
   const px = L.x0 + 1.5, pz = cz + rz * .25; k.caixa(3.4, .06, .8, { c: 0x9a7a55, r: .9, l: 'madeira' }, px + .7, -.06, pz); for (const a of [-.8, .6, 2.1]) for (const s of [-.34, .34]) k.cil(.05, .05, 1.8, P.nogueira, px + .7 + a * .75, -1.72, pz + s, 6, { b: 0 });
   if (!B.areia) for (let i = 0; i < (B.neve ? 26 : 90); i++) { const a = d.r() * 6.283, q = .9 + d.r() * .13, x = cx + Math.cos(a) * rx * q, z = cz + Math.sin(a) * rz * q, h = alt(x, z); if (h > .22 || (Math.abs(z - pz) < .7 && x < px + 2.4)) continue; tufo(k, d, CEL.capim, x, -.14 - h, z, .34 + d.r() * .36, .3 + d.r() * .2, B.neve ? 0xa8a890 : 0x8fa650, 1); }
-  return { cx, cz, rx, rz, barco: [px + 3.6, pz + .9] };
+  return { cx, cz, rx, rz, depthAt:alt, barco: [px + 3.6, pz + .9] };
 }
 /** Superfície da água: ondas, reflexo do céu pelo ângulo e brilho do sol */
 export const materialAgua = () => new THREE.ShaderMaterial({ transparent: true, fog: true, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { raso: { value: new THREE.Color(0x3f8f93) }, fundo: { value: new THREE.Color(0x0d3346) }, ceu: { value: new THREE.Color(0xa9bbd6) }, sol: { value: new THREE.Vector3(.7, .62, .12).normalize() }, t: { value: 0 }, turva: { value: 0 } }]),

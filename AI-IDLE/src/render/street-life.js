@@ -4,6 +4,7 @@ import { P,luz,tinta } from './models3d.js';
 import { streetLayout,shopRoute,lightPhase,vehicleStep,clearCrosswalk,movePoint } from './street-layout.js';
 import { streetShop,streetBus,streetDog,streetProp } from './street-models.js';
 import { animar } from './pessoas.js';
+import {bikeLane,bikeModel,tickBike} from './urban-activity.js';
 
 function sign(text,color,w=2.3,h=.32){
  const c=document.createElement('canvas');c.width=512;c.height=96;
@@ -24,7 +25,7 @@ function signal(R,group,x,z,ry){
  return lamps;
 }
 function actor(g,point){
- g.g.position.set(point[0],-.055,point[1]);return {...g,pos:[...point],angle:0,clock:0};
+ g.g.position.set(point[0],-.055,point[1]);if(g.gc)g.gc.visible=false;return {...g,pos:[...point],angle:0,clock:0};
 }
 function face(g,angle,dt){
  const d=angle-g.rotation.y;g.rotation.y+=Math.atan2(Math.sin(d),Math.cos(d))*Math.min(1,dt*9);
@@ -33,7 +34,7 @@ function act(p,target,pose,t,dt,speed=1.05){
  const m=target?movePoint(p.pos,target,speed,dt):{moving:false,arrived:true,angle:p.angle};
  if(m.moving){p.angle=m.angle;face(p.g,p.angle,dt);}
  else face(p.g,p.angle,dt);
- p.g.position.set(p.pos[0],-.055,p.pos[1]);animar(p.g,m.moving?'andar':pose,t,dt,{vel:speed});
+ p.g.position.set(p.pos[0],-.055,p.pos[1]);animar(p.g,m.moving?'andar':pose,t,dt,{vel:speed,guarda:!!p.gc?.visible});
  return m.arrived;
 }
 function shopActor(R,shop,gente,id,l,lane=0){
@@ -43,12 +44,17 @@ function shopActor(R,shop,gente,id,l,lane=0){
 }
 export function createStreetLife(R,cen,st,gente){
  const l=cen.street||streetLayout(st.w,st.h,cen.rua,st.region),root=new THREE.Group();cen.fora.add(root);
- const signs=[],openSigns=[],people=[],shoppers=[];
+ const signs=[],openSigns=[],people=[],shoppers=[],shopDoors=[];
  for(const [i,shop] of l.shop.entries()){
   const k=new Lote(),g=new THREE.Group();streetShop(k,shop.type,shop);k.malhas(R,g,0,2);g.position.set(shop.x,-.05,shop.z);root.add(g);
   const label=sign(shop.name,'#'+shop.color.toString(16).padStart(6,'0'));label.rotation.y=Math.PI;label.position.set(0,2.1,-1.09);g.add(label);signs.push(label);
   const opened=sign('ABERTO','#387b62',.58,.15),closed=sign('FECHADO','#975655',.58,.15);
   for(const status of [opened,closed]){status.rotation.y=Math.PI;status.position.set(-.83,1.49,-1.105);g.add(status);}closed.visible=false;openSigns.push({opened,closed});
+  if(shop.type==='market'){
+   const doors=[];
+   for(const side of [-1,1]){const d=new THREE.Group(),f=new Lote();f.caixa(.43,1.78,.025,P.vidro,0,0,0,{b:0});for(const x of [-.21,.21])f.caixa(.028,1.81,.039, P.aco,x,0,0,{b:0});f.caixa(.42,.035,.038,P.aco,0,.02,0,{b:0});f.caixa(.42,.035,.038,P.aco,0,1.75,0,{b:0});f.caixa(.035,.14,.04,P.aco,-side*.12,.82,-.04,{b:.005});f.malhas(R,d,0,2);d.position.set(.78+side*.22,.04,-1.125);g.add(d);doors.push({g:d,side});}
+   shopDoors.push({shop,doors,amount:0});
+  }
   const seller=actor(gente(13+i,...shop.seller,{}),shop.seller);seller.angle=Math.PI;people.push(seller);
   shoppers.push(shopActor(R,shop,gente,15+i,l,0));
  }
@@ -68,13 +74,21 @@ export function createStreetLife(R,cen,st,gente){
  const x=l.busX-14,bus={g:busG,x,dir:1,half:1.79,vel:4.4,v:3,stop:l.busX,phase:'approach',dwell:0,doors};busG.position.set(x,-.065,l.busZ);
  const waiting=actor(gente(21,l.stop-.03,l.z-.24,{}),[l.stop-.03,l.z-.24]);waiting.angle=0;
  const alight=actor(gente(22,l.stop+.63,l.z-.25,{}),[l.stop+.63,l.z-.25]);alight.g.visible=false;
- return {l,root,people,shoppers,openSigns,shopOwner:new Map(),entries:0,exits:0,queueVisits:0,purchaseByShop:[0,0],chats,walker,dog,leash,lamps,indicator,pedestrianLight,cross,crossing:false,crossDir:1,bus,waiting,alight,dogDir:1,dogWait:0,clock:0,chatCycle:0,boarded:0,crossings:0,purchases:0};
+ const lane=bikeLane(l),bike=bikeModel(R,gente(28,lane.x0,lane.z,{}),lane);root.add(bike.g);
+ return {l,root,people,shoppers,openSigns,shopDoors,bike,shopOwner:new Map(),entries:0,exits:0,queueVisits:0,purchaseByShop:[0,0],chats,walker,dog,leash,lamps,indicator,pedestrianLight,cross,crossing:false,crossDir:1,bus,waiting,alight,dogDir:1,dogWait:0,clock:0,chatCycle:0,boarded:0,crossings:0,purchases:0};
 }
 
-export function tickStreetLife(life,cars,dt,t,weather,daylight,sombra,quality=1,deliveryActive=false){
+export function tickStreetLife(life,cars,dt,t,weather,daylight,sombra,quality=1,deliveryActive=false,reduce=false){
  if(!life||dt<=0)return;
  const L=life,l=L.l,wet=Math.max(weather.chuva||0,weather.neve||0,weather.areia||0,weather.cheia||0),day=daylight==null||daylight>.22,open=day&&wet<.7;
- L.clock+=dt;for(const v of L.openSigns){v.opened.visible=open;v.closed.visible=!open;}
+ L.clock+=dt;
+ tickBike(L.bike,dt,t,weather,day,reduce);
+ const umbrella=weather.chuva>.22&&(weather.vento||0)<.75;
+ for(const p of [...L.chats,L.walker,L.cross,L.waiting,L.alight])if(p.gc)p.gc.visible=umbrella;
+ for(const s of L.shoppers)if(s.p.gc)s.p.gc.visible=umbrella&&!['enter','pay','leave'].includes(s.phase);
+ for(const p of L.people)if(p.gc)p.gc.visible=false;
+ for(const d of L.shopDoors){const current=L.shopOwner.get(d.shop.index),target=open&&current&&['enter','leave','pay'].includes(current.phase)?1:0;d.amount+=Math.sign(target-d.amount)*Math.min(Math.abs(target-d.amount),dt*4);for(const o of d.doors)o.g.position.x=.78+o.side*(.22+.40*d.amount);}
+for(const v of L.openSigns){v.opened.visible=open;v.closed.visible=!open;}
  let light=lightPhase(L.clock);
  if(L.crossing)light={...light,color:'red'};
  for(const ls of L.lamps)for(const [key,item] of Object.entries(ls))item.m.material.color.set(key===light.color?item.c:0x292d34);
@@ -124,7 +138,7 @@ export function tickStreetLife(life,cars,dt,t,weather,daylight,sombra,quality=1,
   else if(s.phase==='queue'){
    if(!L.shopOwner.has(i)){L.shopOwner.set(i,s);phase(s,'enter');}
    else {s.p.angle=0;act(s.p,null,'parado',t,dt);}
-  }else if(s.phase==='enter'){if(walkRoute(s,s.route.enter,.92)){phase(s,'pay');s.p.angle=0;if(s.shop.type==='market')L.entries++;}}
+  }else if(s.phase==='enter'){if(s.shop.type==='market'&&L.shopDoors.find(d=>d.shop===s.shop)?.amount<.92){act(s.p,null,'parado',t,dt);continue;}if(walkRoute(s,s.route.enter,.92)){phase(s,'pay');s.p.angle=0;if(s.shop.type==='market')L.entries++;}}
   else if(s.phase==='pay'){s.timer+=dt;act(s.p,null,'compra',t,dt);if(s.shop.type==='market')s.p.g.position.y=-.015;act(L.people[i],null,'compra',t,dt);if(s.timer>=2.8){phase(s,'leave');L.purchases++;L.purchaseByShop[i]++;s.visits++;}}
   else if(s.phase==='leave'){if(walkRoute(s,s.route.leave,1.08)){phase(s,'enjoy');L.shopOwner.delete(i);if(s.shop.type==='market')L.exits++;s.p.angle=Math.PI/2;}}
   else if(s.phase==='enjoy'){s.timer+=dt;act(s.p,null,s.shop.type==='ice'?'sorvete':'conversa',t,dt);if(s.timer>5){phase(s,'return');}}

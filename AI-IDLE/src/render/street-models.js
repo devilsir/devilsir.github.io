@@ -28,8 +28,17 @@ export function streetShop(k,type,style={}){
   k.caixa(.19,.06,.03,luz(0x9be2bf,1.8),-.25,.90,-.14,{b:.003});
   for(let i=0;i<4;i++)k.caixa(.15,.10,.12,tinta([0xbcd49a,0xe1aa6e,0xc97164,0x7eb4d2][i],.73),-.95+i*.18,.81,.02,{b:.006});
  }
- k.caixa(2.76,.035,.64,trim,0,2.17,.81,{b:.01});
- k.caixa(2.7,.018,.45,{...P.vidro,c:0xbdd9e4},0,2.20,.19,{b:0});
+ const roof=style.roof==='gable'?tinta(style.trim||0xb98461,.82):tinta(style.trim||0xbdc9c8,.75);
+
+ k.caixa(2.74,.025,1.40,{...P.vidro,c:0xbdd9e4},0,2.18,-.09,{b:0});
+ // Roof cutaway remains visually legible from the isometric camera: tinted skylight and opaque perimeter.
+ for(const x of [-1.38,1.38])k.caixa(.065,.055,2.16,accent,x,2.23,0,{b:0});
+ k.caixa(2.82,.055,.36,roof,0,2.23,.91,{b:0});
+ k.caixa(2.82,.055,.24,roof,0,2.23,-.98,{b:0});
+ for(const x of [-.86,0,.86])k.caixa(.035,.035,1.66,trim,x,2.18,0,{b:0});
+ for(const x of [-1.02,1.02]){k.caixa(.38,.024,.095,luz(0xffe9c8,1.2),x,2.09,.17,{b:0});}
+ k.caixa(2.76,.035,.27,trim,0,2.17,.91,{b:.01});
+
  for(const x of [-1.30,1.30])k.caixa(.07,.035,1.63,accent,x,2.17,.08,{b:.004});
  for(const x of [-1.24,1.24])k.caixa(.06,1.18,.06,accent,x,.87,-.95);
  k.caixa(2.9,.21,.11,accent,0,1.79,-1.07);
@@ -43,11 +52,16 @@ export function streetShop(k,type,style={}){
   k.caixa(1.5,.11,.43,P.branco,-.45,.9,-.26,{b:.025});
   for(let i=0;i<5;i++){const x=-1.02+i*.26;k.caixa(.22,.09,.21,tinta([0xefb266,0xf1ced6,0x91c996,0xe6d7a6,0xa77858][i],.75),x,1.01,-.25,{b:.016});}
   k.caixa(1.55,.23,.03,P.vidro,-.45,1.02,-.47,{b:.004});
+  for(const x of [-1.16,-.64,-.12,.4])k.caixa(.025,.23,.025,trim,x,1.02,-.49,{b:0});
+  k.caixa(.38,.07,.24,P.grafite,.65,.80,-.78,{b:.01});k.caixa(.26,.15,.025,P.vidro,.65,.87,-.83,{b:.006});
+  for(const x of [-.82,-.48,-.14])k.cil(.075,.063,.12,P.branco,x,.85,-.83,9,{b:0});
   k.cil(.09,.025,.22,P.madeira,.9,1.4,-.92,12);k.esf(.115,tinta(0xffd6e1,.6),.9,1.66,-.92,{seg:12});
  }else{
   for(const y of [.65,1.05,1.45]){k.caixa(2.1,.055,.33,P.madeira,0,y,.79);for(let i=0;i<7;i++){const x=-.9+i*.3;k.caixa(.19,.19,.18,tinta([0xf0b34d,0x81ad69,0xcc6053,0x75a8c8][(i+Math.round(y*10))%4],.7),x,y+.055,.76,{b:.008});}}
-  
+  for(const x of [-1.05,-.55,-.05,.45,.95])k.caixa(.26,.035,.035,trim,x,.89,.59,{b:0});
+  k.caixa(.18,.24,.025,P.grafite,-1.18,.96,-.12,{b:.008});
  }
+ for(const x of [-1.16,1.16])k.caixa(.19,.20,.19,P.concreto,x,.04,-1.24,{b:.01});
 }
 export function streetBus(k){
  const body=tinta(0x3484a3,.37,.25),white=P.branco,glass={c:0x182d42,r:.12,m:.15};
@@ -67,6 +81,12 @@ export function streetBus(k){
  for(const x of [-1.05,1.08])for(const s of [-1,1]){k.cil(.195,.195,.13,P.borracha,x,.105,s*.43,16,{rx:Math.PI/2});k.cil(.106,.106,.135,P.cromo,x,.11,s*.445,12,{rx:Math.PI/2});}
  for(const s of [-1,1]){k.caixa(.03,.075,.17,luz(0xffefd0,3),1.78,.42,s*.32);k.caixa(.03,.085,.15,luz(0xe63b32,2),-1.78,.42,s*.32);}
  k.caixa(.65,.13,.035,P.grafite,.64,1.12,-.48,{b:.008});
+ for(const x of [-1.22,-.57,.05])for(const side of [-1,1]){k.caixa(.52,.035,.025,body,x,.79,side*.47,{b:0});k.caixa(.025,.36,.025,body,x-.28,.85,side*.477,{b:0});}
+ k.caixa(1.10,.07,.65,P.claro,-.45,1.37,0,{b:.015});
+ for(let i=0;i<5;i++)k.caixa(.11,.015,.50,P.grafite,-.89+i*.20,1.44,0,{b:0});
+ k.caixa(.022,.12,.30,P.grafite,1.79,.22,0,{b:0});k.caixa(.022,.065,.20,P.branco,-1.79,.27,0,{b:0});
+ for(const side of [-1,1]){k.caixa(.04,.06,.08,P.grafite,1.43,.91,side*.54,{b:.006});k.caixa(.25,.025,.025,P.aco,1.41,.74,side*.46,{b:0});}
+
 }
 export function streetDog(R){
  const group=new THREE.Group(),fur=tinta(0xc48c55,.92),dark=tinta(0x82512c,.93),white=tinta(0xf2e5cc,.9),body=new Lote();

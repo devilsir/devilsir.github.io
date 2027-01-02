@@ -291,3 +291,11 @@ A copa e os sofás existentes, inclusive sofás no pátio, podem ser usados. For
 ### Ocupação urbana e afastamento das ruas
 
 `src/render/city-clearance.js` organiza as superfícies realmente pavimentadas (rua principal, vias laterais, estacionamento e calçadas) e calcula a projeção horizontal de toda a malha gerada antes de inserir um prédio. A proteção não depende da coordenada central: inclui beirais, sacadas, telhados e anexos e funciona após a transformação de cada lateral. Prédios ou galpões incompatíveis não são inseridos; os restantes têm passeio privado pela fachada e percurso ortogonal até uma calçada pública, sem atravessar pistas, lago ou outra construção. Elementos regionais também passam pela validação, e árvores/capim são posicionados depois dos acessos para não obstruí-los. Os módulos, tráfego, lojas, entregas e geometria das vias permanecem inalterados. `tests/city-clearance.mjs` percorre as nove regiões, todos os tamanhos laterais permitidos, pátios/andares alternados e fontes de água; verifica a geometria final, entradas e amostra de rotas na grade de navegação real. A comparação visual antes/depois é gerada opcionalmente com `CITY_PREVIEW_DIR` e uma cópia da versão anterior.
+
+### Vida urbana detalhada
+
+- `src/render/urban-activity.js`: ciclo do ciclista na faixa pavimentada separada da rua, pedais e rodas coordenados, remador em manancial profundo apenas nas instalações não industriais e em condições favoráveis; usa o mesmo passo visual do jogo, respeitando pausa, clima e movimento reduzido.
+- `src/render/street-models.js` e `street-life.js`: cobertura com claraboia, produtos/caixa/vitrine, porta deslizante ligada ao fluxo real de clientes, guarda-chuvas ligados à chuva, acabamento de ônibus. A rota de acesso original continua válida; o cliente aguarda a abertura da porta.
+- `src/render/paisagem.js`: profundidade da bacia usada antes de permitir passeio de barco, sem alterar a simulação da água.
+- `src/render/cenario.js` e `street-plaza.js`: acabamento da carroceria, sinalização tátil e faixa de bicicleta separada da travessia, dos clientes e do passeio com cachorro.
+- `tests/urban-detail.mjs`: percursos, interação, guarda-chuva, pose do ciclista, redução/pausa e restrição do passeio aquático.
