@@ -400,3 +400,8 @@ A copa e os sofás existentes, inclusive sofás no pátio, podem ser usados. For
 - `src/render/furniture-materials.js`: madeira com nós e desvios do veio; circuitos impressos com trilhas, áreas de solda e integrados.
 - `src/render/hair-details.js` e `src/render/npc-materials.js`: fechamento de polos e pontas de mechas, eliminação de faces sem área, brilho e relevo em feixes de fios.
 - `tests/continuous-refinement-r2.mjs`: 52 ativos em 624 variantes, triangulação, cavidade, UV e 12 penteados com/sem cobertura. Execute `node tests/continuous-refinement-r2.mjs`.
+
+### Rodada contínua 3
+- `src/render/models3d.js`: folhas decorativas contínuas com nervura e bordas afiladas, puxadores tubulares curvos com apoios, lente CCTV convexa recuada em um alojamento físico torneado.
+- `src/render/hair-details.js`: contorno frontal específico por penteado, entradas temporais, pico frontal e divisão assimétrica de volume em penteados longos, presos ou penteados de lado.
+- `tests/continuous-refinement-r3.mjs`: validação das quatro rotações de folhas e lente recuada, doze linhas capilares e contato da estação de trabalho.

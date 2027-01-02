@@ -17,11 +17,13 @@ function addMesh(k,material,verts,uv,indices,flip=false){
 }
 function thetaLimit(phi,s,under){
  const a=Math.cos(phi),side=Math.abs(Math.sin(phi));
- const front=under?1.08:s.id==='swept'?1.16:1.10;
+ const front=under?1.08:({swept:1.16,taper:1.04,buzz:1.00,bun:1.04,ponytail:1.065,bob:1.15,'long-straight':1.08,'short-waves':1.13,curly:1.14,coily:1.11,braids:1.06}[s.id]??1.10);
  const base=a>=0?front+(1.48-front)*Math.pow(1-a,.75):1.48+.48*Math.pow(-a,.83)+(s.id==='coily'?.07:0);
  if(under)return base;
  const fringe=a>=0?(.026*Math.sin(phi*7)+.018*Math.sin(phi*13))*a+.022*Math.sin(phi*3)*(1-a):.017*Math.sin(phi*9);
- return base+fringe;
+ const widow=({crop:.026,taper:.028,buzz:.035,bun:.026,ponytail:.026,braids:.018}[s.id]??0)*Math.exp(-((wrap(phi)/.22)**2));
+ const temple=({taper:.09,buzz:.06,crop:.04}[s.id]??.018)*Math.exp(-(((Math.abs(wrap(phi))-.78)/.30)**2));
+ return base+fringe+widow-temple;
 }
 function volume(theta,phi,s,under){
  const f=Math.sin(theta),ca=Math.cos(phi),base=under?.0036:s.thick;
@@ -32,6 +34,12 @@ function volume(theta,phi,s,under){
  if(!under&&s.id==='short-waves')height+=.004*Math.sin(theta*12+phi*4);
  if(!under&&['long-straight','bob','ponytail','bun'].includes(s.id))height+=.0024*Math.cos(phi*9+Math.sin(theta*3)*1.5)*Math.sin(theta)**1.3;
  if(!under&&s.id==='curly')height+=.005*Math.sin(theta*15-phi*9);
+ if(!under&&['swept','long-straight','bob','bun','ponytail'].includes(s.id)){
+  const part=s.id==='swept'?-.52:s.id==='bob'?.12:s.id==='long-straight'?-.24:.06;
+  const p=wrap(phi-part-.10*Math.sin(theta*3)),amount=s.id==='swept'?.009:.0055;
+  height-=amount*Math.exp(-((p/.105)**2))*smooth((theta-.05)/.3)*smooth((1.32-theta)/.45);
+  height+=amount*.63*Math.exp(-(((Math.abs(p)-.24)/.17)**2))*Math.sin(theta);
+ }
  if(!under&&s.id==='taper')height*=.35+.65*(1-smooth((theta-.65)/.85));
  return Math.max(.0025,height);
 }

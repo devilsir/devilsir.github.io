@@ -3,7 +3,7 @@ import {rectangularShell,bookBinding,framedOpening,planarTube} from './surface-a
 // posicionado no centro do módulo (frente = +z), e anota em "d" o que a cena anima ou consulta:
 //   assentos [x, z, rotY, alturaQuadril, pose] · slots [x, y, z, w, h, d, camada] (frentes com LED)
 //   ventos (hélices) · luzes [x, z, raio, cor, força] · brilho, nevoa, fumaca, holo, gira
-import {Vector3} from 'three';
+import {Vector3,BufferGeometry,Float32BufferAttribute} from 'three';
 import {sculptedSolid,moldedSlab,upholsteredCushion} from './furniture-solid.js';
 import {hollowVessel,cabinetShell,basin} from './furniture-shapes.js';
 import {fanHousing,fanBlades} from './fan-geometry.js';
@@ -60,7 +60,10 @@ const teclado=(k,x,y,z)=>{
  sculptedSolid(k,[[0,.048,.066,.023],[.009,.055,.076,.026],[.022,.050,.069,.024],[.032,.026,.046,.012,0,.006]],P.grafite,x+.25,y+.008,z,{steps:2});
  k.caixa(.004,.010,.024,P.cinza,x+.25,y+.030,z-.016,{b:.002});
 };
-const puxador=(k,x,y,z,w=.14)=>{for(const sign of [-1,1])k.caixa(.018,.023,.025,P.aco,x+sign*w*.38,y,z-.01,{b:.004});k.caixa(w,.021,.018,P.aco,x,y+.002,z+.009,{b:.004});};
+const puxador=(k,x,y,z,w=.14)=>{
+ for(const sign of [-1,1])k.caixa(.023,.027,.012,P.aco,x+sign*w*.38,y,z-.013,{b:0});
+ const a=w*.38;k.em(x,y+.013,z,0,0,0,k=>k.tubo([[-a,0,-.008],[-a,0,.008],[-a*.80,0,.018],[a*.80,0,.018],[a,0,.008],[a,0,-.008]],.009,P.aco,{n:7,seg:6,tensao:.12}));
+};
 const pesAjuste=(k,x,z)=>k.cil(.035,.036,.025,P.borracha,x,0,z,8,{b:.003});
 const edge=(k,w,e,x,y,z,m=P.grafite)=>{k.caixa(w-.035,.025,.014,m,x,y,z+e/2-.015,{b:.003});};
 const painelTorre=(k,x,y,z,w,h)=>{
@@ -83,9 +86,20 @@ export function vaso(k, d, x, z, tam = 1, tipo = 0) {
   }, tam);
 }
 /** Folha larga e curva, com nervura dobrada (dupla face) */
-export function folhao(k, x, y, z, ang, comp, larg, abre, m) {
-  const B = { ...m, q: 'fo' }, n = 5, pts = []; let px = 0, py = 0, inc = Math.PI / 2 - abre * .5; for (let i = 0; i <= n; i++) { pts.push([px, py, larg * Math.sin(Math.PI * Math.min(.97, i / n * .85 + .12))]); px += Math.cos(inc) * comp / n; py += Math.sin(inc) * comp / n; inc -= abre * .62; }
-  k.em(x, y, z, -ang, 0, 0, k => { for (let i = 0; i < n; i++) { const [a, b, w] = pts[i], [c, e, v] = pts[i + 1], dx = c - a, dy = e - b, L = Math.hypot(dx, dy); for (const s of [-1, 1]) k.quad(L * 1.04, (w + v) / 2, B, (a + c) / 2, (b + e) / 2 + .02, s * (w + v) / 4, { rz: Math.atan2(dy, dx), rx: -Math.PI / 2 + s * .4 }); } });
+export function folhao(k,x,y,z,ang,comp,larg,abre,m){
+ const rows=6,positions=[],uv=[],indices=[],g=new BufferGeometry();
+ let px=0,py=0,inc=Math.PI/2-abre*.5;const spine=[[0,0]];for(let j=0;j<5;j++){px+=Math.cos(inc)*comp/5;py+=Math.sin(inc)*comp/5;spine.push([px,py]);inc-=abre*.62;}
+ for(let j=0;j<=rows;j++){
+  const t=j/rows,w=larg*.5*Math.pow(Math.sin(Math.PI*t),.78),a=Math.min(4,Math.floor(t*5)),f=t*5-a;px=spine[a][0]+(spine[a+1][0]-spine[a][0])*f;py=spine[a][1]+(spine[a+1][1]-spine[a][1])*f;
+  for(const side of [-1,-.48,0,.48,1]){
+   const edge=Math.abs(side),fold=w*(.20*edge+.045*Math.sin(t*Math.PI*6)*edge);
+   positions.push(px,py-fold,side*w);uv.push(side*.5+.5,t);
+  }
+ }
+ for(let j=0;j<rows;j++)for(let i=0;i<4;i++){const a=j*5+i;indices.push(a,a+5,a+1,a+1,a+5,a+6);}
+ g.setAttribute('position',new Float32BufferAttribute(positions,3));g.setAttribute('uv',new Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();
+ const normals=g.attributes.normal;for(let i=0;i<normals.count;i++)if(Math.hypot(normals.getX(i),normals.getY(i),normals.getZ(i))<.01)normals.setXYZ(i,0,1,0);
+ k.em(x,y,z,-ang,0,0,k=>k.geo(g,{...m,q:'fo'},0,0,0,{uv:.35,prune:true}));
 }
 const statusMarker=(k,d,kind,x,y,z,w,h,base=0x59d39a,index=0)=>{
   d.motion.push({kind,x,y,z,w,h,index,base});
@@ -93,9 +107,12 @@ const statusMarker=(k,d,kind,x,y,z,w,h,base=0x59d39a,index=0)=>{
 };
 export function cameraHead(k){
   moldedSlab(k,.18,.14,.3,P.branco,0,-.06,0,{radius:.045,steps:2});
-  k.cil(.061,.061,.035,P.preto,0,.012,.161,16,{rx:Math.PI/2});
-  k.cil(.045,.045,.012,P.grafite,0,.012,.186,14,{rx:Math.PI/2});
-  k.cil(.031,.031,.011,{c:0x2f7c96,m:.35,r:.12},0,.012,.194,14,{rx:Math.PI/2});k.toro(.034,.005,P.grafite,0,.012,.204,{s1:5,s2:14});
+  k.em(0,.012,.153,0,Math.PI/2,0,k=>{
+   hollowVessel(k,0,0,0,[[.054,0],[.061,.010],[.061,.034],[.057,.046]],P.preto,{wall:.018,floor:.006,seg:16});
+   k.cil(.038,.038,.004,P.grafite,0,.025,0,14,{b:0});
+   k.esf(.036,{c:0x2f7c96,m:.35,r:.12},0,.030,0,{sx:1,sy:.29,sz:1,t0:0,t1:.5,seg:16,pil:5});
+   k.toro(.043,.004,P.grafite,0,.043,0,{rx:Math.PI/2,s1:5,s2:16});
+  });
   moldedSlab(k,.22,.025,.33,P.grafite,0,.08,0,{radius:.032,steps:1});
   k.caixa(.045,.015,.06,P.aco,0,-.075,0,{b:.004});
 }
