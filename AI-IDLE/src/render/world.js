@@ -1,4 +1,5 @@
 import {sandboxFlag} from '../sim/sandbox.js';
+import {createHardwareVisuals} from './hardware-visuals.js';
 import {architectureAtlasSize} from './environment-materials.js';
 import {NOMES as ATLAS_LAYERS} from './texturas.js';
 import {experimentSnapshot,EXPERIMENT_ACTIVE,EXPERIMENT_IDLE} from './experiment-screen.js';
@@ -73,7 +74,7 @@ export function createWorld(el, getS, opts) {
 
   // ---------- estado da cena
   let nivel = 0, bloco = null, blocoCh = '', siteId = null, root = null, cen = null, cenCh = '', placa = null, W = 0, H = 0, modG = new Map(), leds = null, ledInfo = [], helices = null, ventos = [], links = [], tubos = {}, packets = null, mist = null, smoke = null, holos = [], brilhos = null, brilhoInfo = [], spins = [], tanques = [], gates = [], mapa = null, overlay = 'normal', walkers = new Map(), crowd = [], crowdCh = '', manchas = null, nav = null, nPosto = 1, ghost = null, build = null, labels = [], pickables = [], obra = null, assentos = { desk: [], rest: [], meet: [] };
-  const equipmentPhases=new Map(),gateStates=new Map();let equipment=null,experimentPosts=[];
+  const equipmentPhases=new Map(),gateStates=new Map();let equipment=null,experimentPosts=[],slotVisuals=null;
   const deliveryQueue = new Map(); let deliveryLabel = null;
   const labelsEl = document.getElementById('labels'), ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
   const lbl = (txt, cls) => { const d = document.createElement('div'); d.className = 'lbl ' + (cls || ''); d.textContent = txt; labelsEl.appendChild(d); return d; };
@@ -133,7 +134,7 @@ export function createWorld(el, getS, opts) {
     brilhos = new THREE.InstancedMesh(PLANO, BRILHO, Math.max(1, brilhoInfo.length)); brilhos.count = brilhoInfo.length; brilhos.raycast = () => {}; brilhos.frustumCulled = false; brilhos.renderOrder = 4; brilhoInfo.forEach((b, i) => { o.position.copy(b.p); o.rotation.set(-Math.PI / 2, 0, 0); o.scale.setScalar(1.7); o.updateMatrix(); brilhos.setMatrixAt(i, o.matrix); brilhos.setColorAt(i, col.set(0)); }); root.add(brilhos);
     equipment=createEquipmentBatch(equipmentRecords,root,R,equipmentPhases);
     const byMod=new Map();for(const v of st.servers){const l=byMod.get(v.mod)||[];l.push(v);byMod.set(v.mod,l);}
-    const eq=equipmentContext(S,st,L,byMod,gates);equipment.update(eq,0);updateFans(eq,0);
+    slotVisuals=createHardwareVisuals(ledInfo,leds,R,root);slotVisuals.sync(byMod);const eq=equipmentContext(S,st,L,byMod,gates);equipment.update(eq,0);updateFans(eq,0);
     ligar(L); packets = new THREE.InstancedMesh(ESFERA, PACOTE, 240); packets.count = 0; packets.raycast = () => {}; packets.frustumCulled = false; root.add(packets);
     manchas = new THREE.InstancedMesh(PLANO, MANCHA, 96); manchas.count = 0; manchas.raycast = () => {}; manchas.frustumCulled = false; manchas.renderOrder = 1; root.add(manchas);
     mist = particles(0xdcebfa, 260, 1.1, .16); smoke = particles(0x6b7078, 90, .8, .3); root.add(mist.pts, smoke.pts);
@@ -437,7 +438,7 @@ export function createWorld(el, getS, opts) {
   function updateFans(ctx,dt){ventos.forEach((f,i)=>{const a=motorFrame(equipmentPhases,f.key,dt,fanRate(ctx,f.m,f.r));fanRotorMatrix(tmpM,f.M,f.r,a);helices.setMatrixAt(i,tmpM);});if(ventos.length)helices.instanceMatrix.needsUpdate=true;}
   function animate(t, dt) {
     const S = getS(), st = S.sites.find(s => s.id === siteId); if (!st || !root) return; const L = layout(S, st), q = st.live, fx = Q.fx * (opts.reduce ? .3 : 1), porMod = new Map(); for (const s of st.servers) { const l = porMod.get(s.mod); l ? l.push(s) : porMod.set(s.mod, [s]); }
-    const eq=equipmentContext(S,st,L,porMod,gates),cl=eq.cool,md=motionDelta(dt,opts.simulationSpeed??1,false,opts.reduce);
+    slotVisuals?.sync(porMod);const eq=equipmentContext(S,st,L,porMod,gates),cl=eq.cool,md=motionDelta(dt,opts.simulationSpeed??1,false,opts.reduce);
     U.uTempo.value += dt * (opts.reduce ? .3 : 1); if ((syncT -= dt) <= 0) { syncT = .8; syncActors(); } animarAmbiente(S, st, dt);
     // LEDs: atividade, calor, falha, desligado (o piscar de cada LED é feito no shader)
     ledInfo.forEach((li, i) => { const M = MODULES[li.m.t];
@@ -447,7 +448,7 @@ export function createWorld(el, getS, opts) {
     // calor sobre os racks
     brilhoInfo.forEach((g, i) => { let temp = 0; for (const s of porMod.get(g.m.id) || []) if (s.state === 'ok' && !s.off) temp = Math.max(temp, s.temp); const k = Math.max(0, Math.min(.8, ((temp || q.room) - 48) / 45)) * (opts.reduce?1:.85+Math.sin(t*3+i)*.15); brilhos.setColorAt(i, col.set(temp > 80 ? 0xff2a0c : 0xff7a26).multiplyScalar(k * .36)); }); if (brilhos.instanceColor) brilhos.instanceColor.needsUpdate = true;
     // ventoinhas: velocidade conforme o uso de refrigeração
-    updateFans(eq,md);equipment?.update(eq,md);
+    updateFans(eq,md);equipment?.update(eq,md);slotVisuals?.tick(porMod,md,q.powered!==false);
     // água e dados circulando, conforme calor removido e uso dos servidores
     for (const n of links) { let u = 0; if (n.agua) u = q.powered?(cl.get(n.a)??0)*2.5:0; else { const sv = porMod.get(n.b); if (sv&&q.powered) { for (const s of sv) if(s.on&&!s.off&&s.state==='ok')u += s.util; u /= sv.length; } if (Math.random() < u * dt * 3 * fx && packets.count < 240) pacote({ curve: n.curve, v: 1.9 / Math.max(1, n.len), t: 0, c: new THREE.Color(0xffd27a) }); u *= 2.4; } n.fase = (n.fase + dt * u) % 1; FLUXO[n.agua ? 'agua' : 'net'].uniforms.f.value[n.id] = n.fase; }
     // pacotes
