@@ -430,3 +430,8 @@ A copa e os sofás existentes, inclusive sofás no pátio, podem ser usados. For
 - `src/render/models3d.js`: saída do ar-condicionado com moldura contínua, cavidades reais recuadas e aletas montadas; isoladores de porcelana dos transformadores e subestações com saias contínuas em torno do núcleo, sem discos sobrepostos. Âncoras de ventiladores intactas.
 - `src/render/hair-details.js`: distribuição e diâmetros variados dos cachos e crespos, preservando a resolução e a continuidade da base.
 - `tests/continuous-refinement-r8.mjs`: quatro rotações, raycast das cavidades, saias, limites e geometria capilar.
+
+### Rodada contínua 9
+- `src/render/models3d.js`: frente ventilada do nobreak com abertura real, aletas inclinadas e fundo recuado; mesa de lazer com tabuleiro de xadrez de 64 casas e peças diferenciadas por forma e altura, preservando assentos.
+- `src/render/hair-details.js`: cabelo bob com assimetria no corte, nuca mais curta e pontas curvadas para dentro.
+- `tests/continuous-refinement-r9.mjs`: verifica as quatro rotações, profundidade das aberturas, peças e âncoras.
