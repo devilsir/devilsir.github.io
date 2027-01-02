@@ -63,7 +63,7 @@ function curtain(k,mat,s){
  const n=20,rows=6,verts=[],uv=[],ix=[],stride=n+1;
  // Front edges are tucked behind the pinna and glasses, leaving the face unobstructed.
  for(let inner=0;inner<2;inner++)for(let j=0;j<=rows;j++)for(let i=0;i<=n;i++){
-  const t=j/rows,phi=1.29+i/n*(TAU-2*1.29),side=Math.abs(Math.sin(phi)),back=Math.max(0,-Math.cos(phi)),bottom=s.curtain+.026*side+.008*Math.sin(phi*5),y=lerp(1.386,bottom,t),root=.127+Math.sin(Math.PI*t)*.010,amp=s.id==='bob'?.019:.013,rad=root+amp*Math.sin(Math.PI*t*.8)+s.wave*1.1*Math.sin(phi*8+t*5)-inner*.008;
+  const t=j/rows,phi=1.29+i/n*(TAU-2*1.29),side=Math.abs(Math.sin(phi)),back=Math.max(0,-Math.cos(phi)),bottom=s.curtain+.026*side+.008*Math.sin(phi*5)+.008*Math.sin(phi*13+.3)+.004*Math.sin(phi*19),y=lerp(1.386,bottom,t),root=.127+Math.sin(Math.PI*t)*.010,amp=s.id==='bob'?.019:.013,rad=root+amp*Math.sin(Math.PI*t*.8)+s.wave*1.1*Math.sin(phi*8+t*5)+.0018*Math.cos(phi*17+Math.sin(t*4))*smooth(t*3)-inner*.008;
   const x=rad*Math.sin(phi),z=(rad+.006)*Math.cos(phi)-(.025+.017*t)*smooth(t*3)-.011*back*t;
   verts.push(x,y,z);uv.push(phi*.14,t*Math.abs(1.386-bottom));
  }
@@ -78,7 +78,7 @@ function lock(k,mat,points,radius,{steps=9,segments=7,twist=0,elliptic=.76,braid
  const curve=new THREE.CatmullRomCurve3(points.map(p=>V(...p)),false,'catmullrom',.25),frames=curve.computeFrenetFrames(steps,false),verts=[],uv=[],ix=[],stride=segments+1,length=curve.getLength();
  for(let j=0;j<=steps;j++){
   const t=j/steps,center=curve.getPointAt(t),r=radius*(.86+.18*Math.sin(t*Math.PI))*Math.pow(Math.max(0,1-t),.31);
-  for(let i=0;i<=segments;i++){const a=i/segments*TAU+twist*t,bump=braid?1+.17*Math.cos(a*3+t*18):1+.08*Math.cos(a*3+t*5);const q=center.clone().addScaledVector(frames.normals[j],r*Math.cos(a)*bump).addScaledVector(frames.binormals[j],r*Math.sin(a)*elliptic*bump);verts.push(...q.toArray());uv.push(i/segments*.125*Math.max(1,Math.round(TAU*radius/.125)),t*length);}
+  for(let i=0;i<=segments;i++){const a=i/segments*TAU+twist*t,bump=braid?1+.23*Math.cos(a*3+t*20)+.045*Math.cos(a*6-t*40):1+.08*Math.cos(a*3+t*5);const q=center.clone().addScaledVector(frames.normals[j],r*Math.cos(a)*bump).addScaledVector(frames.binormals[j],r*Math.sin(a)*elliptic*bump);verts.push(...q.toArray());uv.push(i/segments*.125*Math.max(1,Math.round(TAU*radius/.125)),t*length);}
  }
  for(let j=0;j<steps;j++)for(let i=0;i<segments;i++){const a=j*stride+i;ix.push(a,a+stride,a+1,a+1,a+stride,a+stride+1);}
  const v=i=>V(...verts.slice(i*3,i*3+3)),a=2*stride+1,normal=v(a+stride).sub(v(a)).cross(v(a+1).sub(v(a))),center=v(a).sub(curve.getPointAt(2/steps));
@@ -105,7 +105,7 @@ export function buildHair(k,mat,index,under=false,accent={c:0x445b70,r:.8,l:'npc
   }
   if(s.id==='bun'){knot(k,mat,0,1.466,-.095,.067);k.toro(.037,.005,accent,0,1.434,-.091,{rx:Math.PI/2,s1:5,s2:14});}
   if(s.id==='ponytail'){lock(k,mat,[[0,1.405,-.12],[.004,1.397,-.16],[.014,1.32,-.185],[.018,1.20,-.18],[.010,1.105,-.15]],.046,{steps:12,segments:9,twist:.5,elliptic:.81});k.toro(.033,.005,accent,0,1.401,-.144,{ry:.08,s1:5,s2:14});}
-  if(s.id==='braids'){for(let i=0;i<6;i++){const a=1.39+i*(TAU-2*1.39)/5,x=.124*Math.sin(a),z=.126*Math.cos(a)-.025;lock(k,mat,[[x*.93,1.392,z*.90],[x,1.33,z-.008],[x*.99,1.22,z-.014],[x*.90,1.115+(i%2)*.015,z-.025]],.0128,{steps:9,segments:6,twist:3.9,elliptic:.83,braid:true});}}
+  if(s.id==='braids'){for(let i=0;i<6;i++){const a=1.39+i*(TAU-2*1.39)/5,x=.124*Math.sin(a),z=.126*Math.cos(a)-.025;lock(k,mat,[[x*.93,1.392,z*.90],[x,1.33,z-.008],[x*.99,1.22,z-.014],[x*.90,1.115+(i%2)*.015,z-.025]],.0128,{steps:8,segments:7,twist:3.9,elliptic:.83,braid:true});}}
   if(s.id==='bob'){for(const sign of [-1,1])lock(k,mat,[[sign*.105,1.407,-.025],[sign*.14,1.332,-.04],[sign*.137,1.245,-.051],[sign*.108,1.197,-.058]],.024,{steps:8,segments:7,elliptic:.68});}
  }
  return {name:'hair',style:under?'under-headwear':style.id,index,start,count:k.buf.op.p.length/3-start,under};

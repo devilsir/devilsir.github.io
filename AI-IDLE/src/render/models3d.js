@@ -3,7 +3,7 @@ import {rectangularShell,bookBinding,framedOpening,planarTube} from './surface-a
 // posicionado no centro do módulo (frente = +z), e anota em "d" o que a cena anima ou consulta:
 //   assentos [x, z, rotY, alturaQuadril, pose] · slots [x, y, z, w, h, d, camada] (frentes com LED)
 //   ventos (hélices) · luzes [x, z, raio, cor, força] · brilho, nevoa, fumaca, holo, gira
-import {Vector3,BufferGeometry,Float32BufferAttribute} from 'three';
+import {Vector3,Vector2,LatheGeometry,BufferGeometry,Float32BufferAttribute} from 'three';
 import {sculptedSolid,moldedSlab,upholsteredCushion} from './furniture-solid.js';
 import {hollowVessel,cabinetShell,basin} from './furniture-shapes.js';
 import {fanHousing,fanBlades} from './fan-geometry.js';
@@ -43,6 +43,11 @@ export function cadeira(k,x,z,ry=0,cor=0x33425f){
  });
 }
 
+export function lampShade(k,x,y,z,low,high,height,mat,wall=.004){
+ const profile=[[low,0],[low,height*.035],[low*.97+(high-low)*.20,height*.20],[high,height],[high-wall,height],[low*.97+(high-low)*.20-wall,height*.20],[low-wall,height*.035],[low-wall,0],[low,0]];
+ const geo=new LatheGeometry(profile.map(([r,h])=>new Vector2(r,h)),18);
+ k.geo(geo,mat,x,y,z,{uv:.32,prune:true});
+}
 const monitor=(k,x,y,z,tipo,w=.5,h=.29,ry=0)=>k.em(x,y,z,ry,0,0,k=>{
   k.tela(w,h,tipo,0,.13+h/2,0);
   k.caixa(w*.54,h*.52,.012,P.grafite,0,.13+h*.24,-.035,{b:.006});
@@ -175,7 +180,7 @@ export const BUILD = {
     hollowVessel(k,.05,.885,-.16,[[.10,0],[.115,.02],[.16,.055],[.165,.07]],P.ceramica,{wall:.012,floor:.012,seg:20}); [0xc0392b, 0xe0a030, 0x8cb84a, 0xc0392b].forEach((c, i) => k.esf(.045, tinta(c, .35), .05 + Math.cos(i * 1.6) * .06, .96, -.16 + Math.sin(i * 1.6) * .06, { seg: 8 }));
     hollowVessel(k,.26,.885,-.32,[[.05,0],[.054,.025],[.054,.18],[.05,.2]],{c:0x9fd2e8,r:.15,q:'vd'},{wall:.004,floor:.006,seg:14});k.cil(.048,.048,.09,{c:0x82bdd0,r:.18,l:'furnitureWater'},.26,.892,-.32,12,{b:0});
     for (const x of [-.45, .1, .65]) { k.cil(.15, .14, .045, tec(0xc56f35), x, .6, .36, 16, { b: .02 }); k.cil(.018, .018, .58, P.cromo, x, .02, .36, 8); k.cil(.13, .14, .02, P.cromo, x, 0, .36, 16); k.toro(.1, .008, P.cromo, x, .24, .36, { rx: Math.PI / 2, s1: 5, s2: 14 }); d.assentos.push([x, .37, Math.PI, .7, 'bebe']); }
-    for (const x of [-.5, .3]) { k.cil(.004, .004, .7, P.preto, x, 1.9, -.1, 5, { b: 0 }); k.cil(.03, .14, .13, P.latao, x, 1.77, -.1, 16); k.esf(.045, luz(0xffd08a, 7), x, 1.78, -.1, { seg: 8 }); } k.caixa(1.3, .02, .03, P.latao, -.1, 2.6, -.1); d.luzes.push([-.1, .1, 1.9, 0xffb968, 1]);
+    for (const x of [-.5, .3]) { k.cil(.004, .004, .7, P.preto, x, 1.9, -.1, 5, { b: 0 }); lampShade(k,x,1.77,-.1,.14,.03,.13,P.latao,.006); k.esf(.045, luz(0xffd08a,7),x,1.81,-.1,{seg:8}); } k.caixa(1.3, .02, .03, P.latao, -.1, 2.6, -.1); d.luzes.push([-.1, .1, 1.9, 0xffb968, 1]);
   },
   sofa(k, d) {
     const f=tec(0x8c5f4d,'furnitureQuilt'),g=tec(0x9a6b57,'furnitureQuilt'); k.chao(-.96, -.96, .96, .96, .008, { c: 0x5e6b86, r: 1, l: 'tapete' }); k.chao(-.86, -.86, .86, .86, .011, { c: 0xcabfa8, r: 1, l: 'tapete' });
@@ -186,7 +191,7 @@ export const BUILD = {
     k.caixa(.15,.045,.68,g,.86,.49,-.56,{b:.018}); [[-.55, -.72, 0xd9a441, .25], [.55, -.7, 0x3f7a7a, -.2], [.25, -.72, 0xe3ded2, .1], [-.74, .5, 0x3f7a7a, 1.4]].forEach(([x, z, c, r]) => k.caixa(.32, .3, .11, tec(c), x, .38, z, { ry: r, rx: -.28, b: .05 }));
     for (const [x, z] of [[-.85, -.88], [.85, -.88], [.85, -.25], [-.85, .78], [-.25, .78]]) k.cil(.022, .016, .09, P.nogueira, x, 0, z, 7);
     k.cil(.36, .36, .035, P.nogueira, .42, .33, .36, 24); for (let i = 0; i < 3; i++) { const a = i * 2.09; k.cil(.014, .012, .35, P.grafite, .42 + Math.cos(a) * .2, 0, .36 + Math.sin(a) * .2, 6, { rz: Math.cos(a) * .2, rx: -Math.sin(a) * .2 }); } k.caixa(.2, .02, .27, tinta(0x3f6fa8, .5), .36, .365, .4, { ry: .5 }); caneca(k, .56, .365, .28, 0xe3ded2);
-    k.cil(.13, .15, .02, P.latao, .82, 0, .02, 16); k.cil(.01, .01, 1.35, P.latao, .82, .02, .02, 7); k.loft([[0, .17, .17], [.22, .12, .12]], { c: 0xffdca8, r: .8, e: .85 }, .82, 1.3, .02, 18, { tampa: false }); k.esf(.05, luz(0xffd9a0, 7), .82, 1.38, .02, { seg: 8 }); d.luzes.push([.6, 0, 2, 0xffb464, 1.1]);
+    k.cil(.13, .15, .02, P.latao, .82, 0, .02, 16); k.cil(.01, .01, 1.35, P.latao, .82, .02, .02, 7); lampShade(k,.82,1.3,.02,.17,.12,.22,{c:0xffdca8,r:.8,e:.85,l:'furnitureUpholstery'},.006); k.esf(.05, luz(0xffd9a0, 7), .82, 1.38, .02, { seg: 8 }); d.luzes.push([.6, 0, 2, 0xffb464, 1.1]);
     d.assentos.push([-.3, -.42, 0, .47, 'relaxa'], [.38, -.42, 0, .47, 'relaxa'], [-.45, .5, Math.PI / 2, .47, 'relaxa']);
   },
   leitura(k,d){
@@ -360,7 +365,7 @@ export const BUILD = {
     for(let i=0;i<4;i++){k.caixa(.54,.15,.035,P.aco,0,.27+i*.22,.435);statusMarker(k,d,'backup',.2,.32+i*.22,.456,.035,.035,0x72d6ff,i);}
     k.toro(.09,.016,P.cromo,-.18,1.26,.439,{s1:8,s2:18});k.caixa(.17,.027,.027,P.cromo,-.18,1.245,.451);
   },
-  incendio(k, d) { k.caixa(.5, .04, .34, P.grafite); for (const x of [-.12, .12]) { k.loft([[0,.067,.067],[.045,.095,.095],[.72,.095,.095],[.78,.086,.086],[.82,.063,.063],[.85,.035,.035]],P.vermelho,x,.04,0,18); k.cil(.025, .035, .1, P.latao, x, .89, 0, 10); k.toro(.05, .008, P.vermelho, x, 1.01, 0, { rx: Math.PI / 2, s1: 5, s2: 12 }); etiqueta(k, x, .5, .097, .1); } k.tubo([[-.12, .96, 0], [0, 1.08, .02], [.12, .96, 0]], .014, P.cromo); k.caixa(.46, .03, .02, P.aco, 0, .55, -.1); k.caixa(.03, 1.46, .03, P.vermelho, -.225, .04, -.12); k.quad(.26, .26, P.vermelho, -.12, 1.42, -.1); k.quad(.08, .16, P.branco, -.12, 1.42, -.098); },
+  incendio(k, d) { k.caixa(.5, .04, .34, P.grafite); for (const x of [-.12, .12]) { k.loft([[0,.067,.067],[.045,.095,.095],[.72,.095,.095],[.78,.086,.086],[.82,.063,.063],[.85,.035,.035]],P.vermelho,x,.04,0,18); k.cil(.025, .035, .1, P.latao, x, .89, 0, 10); k.toro(.05,.008,P.vermelho,x,1.01,0,{rx:Math.PI/2,s1:5,s2:12}); k.caixa(.10,.016,.035,P.grafite,x,1.004,0,{b:.004}); k.caixa(.074,.012,.024,P.vermelho,x+.012,1.026,.003,{b:.003,rz:.13}); k.tubo([[x+.029,.95,.009],[x+.068,.88,.071],[x+.068,.70,.087],[x+.066,.62,.091]],.010,P.borracha,{n:6,seg:6}); k.cil(.013,.009,.038,P.grafite,x+.066,.588,.091,7,{b:.001}); etiqueta(k, x, .5, .097, .1); } k.tubo([[-.12, .96, 0], [0, 1.08, .02], [.12, .96, 0]], .014, P.cromo); k.caixa(.46, .03, .02, P.aco, 0, .55, -.1); k.caixa(.03, 1.46, .03, P.vermelho, -.225, .04, -.12); k.quad(.26, .26, P.vermelho, -.12, 1.42, -.1); k.quad(.08, .16, P.branco, -.12, 1.42, -.098); },
   seguranca(k,d) {
     for(const x of [-.43,.43]){
       sculptedSolid(k,[[0,.126,.68,.06],[.045,.139,.74,.06],[.70,.139,.74,.06],[.77,.132,.70,.055]],P.aco,x,0,0,{steps:2});

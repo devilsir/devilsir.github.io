@@ -405,3 +405,8 @@ A copa e os sofás existentes, inclusive sofás no pátio, podem ser usados. For
 - `src/render/models3d.js`: folhas decorativas contínuas com nervura e bordas afiladas, puxadores tubulares curvos com apoios, lente CCTV convexa recuada em um alojamento físico torneado.
 - `src/render/hair-details.js`: contorno frontal específico por penteado, entradas temporais, pico frontal e divisão assimétrica de volume em penteados longos, presos ou penteados de lado.
 - `tests/continuous-refinement-r3.mjs`: validação das quatro rotações de folhas e lente recuada, doze linhas capilares e contato da estação de trabalho.
+
+### Rodada contínua 4
+- `src/render/models3d.js`: cúpulas espessas e abertas, com passagem axial real para a iluminação; detalhes de alavanca, mangueira e bocal dos extintores. Mantém os limites físicos existentes.
+- `src/render/hair-details.js`: mechas de cabelo comprido com pontas variadas e relevo longitudinal, tranças com sulcos helicoidais distintos.
+- `tests/continuous-refinement-r4.mjs`: quatro orientações, abertura/casca das luminárias e validação dos cabelos longos e trançados.
