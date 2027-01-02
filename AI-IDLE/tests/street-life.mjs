@@ -13,7 +13,7 @@ for(const w of [10,20,40,70]){
  const l=streetLayout(w,10,{z:10.6,larg:4.4});
  assert.ok(l.shop[0].x+1.45<l.shop[1].x-1.45);
  assert.ok(l.shop.every(v=>v.z-1.17>l.far+1.8));
- assert.ok(l.busX+.63===l.stop);
+ assert.ok(Math.abs(l.busX+1.26-l.stop)<1e-9);
  for(const dir of [-1,1]){
   const c={x:l.cross-dir*6,dir,half:.98,vel:5,v:5};
   for(let i=0;i<80;i++)vehicleStep(c,[c],l,{color:'red'},.05);

@@ -17,7 +17,7 @@ let routes=0,total=0;
 for(const region of regions)for(const [w,h,ext] of [[8,8,0],[20,12,0],[38,25,13],[70,45,40]]){
  const l=streetLayout(w,h,{z:h/2+5.6,larg:4.4},region),lake=areaLago(w/2+ext,h/2),A=cityAccess(w,h,ext,l,lake),d=l.district;
  assert.ok(A.lanes[0].x+2.35<-w/2-1.5);assert.ok(A.lanes[1].x-2.35>lake.x1);
- assert.ok(A.lanes.every(q=>q.end===l.z+.06));assert.equal(l.serviceZ,l.z+.58);
+ assert.ok(A.lanes.every(q=>q.end===l.z+.06));assert.equal(l.serviceZ,l.z+1.05);
  assert.ok(districtReserved(l,l.shop[0].x,l.shop[0].z,0));assert.ok(crossAccess(l,l.cross,l.far+.4));
  const gaps=curbPieces(-95,95,[[l.cross-1.42,l.cross+1.42],...A.lanes.map(q=>[q.x-1.3,q.x+1.3])]);assert.ok(gaps.every(([a,b])=>b>a));
  const k=new Lote();drawCityAccess(k,l,A,P.concreto,P.grafite,{folha:0x68965f});

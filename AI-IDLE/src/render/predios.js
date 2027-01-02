@@ -78,10 +78,41 @@ function telhado(k, d, o, x, y, z, w, e, m, B, reg, nA) {
 const lona = (k, w, e, x, y, z, c1, c2, n = 8, rx = .2) => { for (let i = 0; i < n; i++) k.caixa(w / n + .004, .025, e, { c: i % 2 ? c2 : c1, r: .9, l: 'roupa' }, x - w / 2 + (i + .5) * w / n, y, z, { rx, b: 0 }); };
 const moto = (k, x, z, ry, cor) => k.em(x, -.1, z, ry, 0, 0, k => { for (const s of [-.42, .42]) { k.toro(.19, .045, P.borracha, s, .22, 0, { s1: 6, s2: 16 }); k.cil(.07, .07, .05, P.cromo, s, .195, 0, 8, { rx: Math.PI / 2 }); } k.caixa(.42, .2, .16, P.grafite, 0, .2, 0); k.esf(.16, tinta(cor, .3), .12, .5, 0, { sx: 1.25, sy: .65, sz: .7, seg: 10 }); k.caixa(.44, .07, .17, P.preto, -.26, .5, 0, { b: .02 }); k.tubo([[.42, .22, 0], [.3, .6, 0], [.26, .7, 0]], .02, P.cromo); k.cil(.014, .014, .42, P.preto, .25, .5, 0, 6, { rx: Math.PI / 2 }); k.esf(.06, luz(0xfff0d0, 1.5), .38, .58, 0, { seg: 8 }); });
 /** Marcos da região. e = esquina esquerda da frente, d = esquina direita, r = beira da rua do outro lado: [x, z] */
+export function footballGoal(k){
+ const post={...P.branco,l:'vehiclePaint',r:.45},net={c:0xe4e3db,r:.95,l:'npcNylon'},w=1.1,base=-.09,top=1.48,depth=.82,roof=.30;
+ const cord=(a,b,r=.006)=>k.tubo([a,b],r,net,{n:2,seg:4,tensao:0});
+ for(const x of [-w,w]){
+  k.tubo([[x,base,0],[x,top,0]],.046,post,{n:3,seg:12,tensao:0});
+  k.tubo([[x,top,0],[x,top,-roof]],.024,post,{n:2,seg:8,tensao:0});
+  k.tubo([[x,top,-roof],[x,base,-depth],[x,base,0]],.024,post,{n:6,seg:8,tensao:0});
+  k.caixa(.15,.055,.15,P.aco,x,base,0,{b:.012});
+  for(let j=1;j<11;j++){const t=j/11,y=base+(top-base)*t,z=-depth+(depth-roof)*t;cord([x,y,0],[x,y,z]);}
+  for(let i=1;i<6;i++){const t=i/6;cord([x,base,-depth*t],[x,top,-roof*t]);}
+ }
+ k.tubo([[-w,top,0],[w,top,0]],.046,post,{n:3,seg:12,tensao:0});
+ k.tubo([[-w,base,-depth],[w,base,-depth]],.025,post,{n:2,seg:8,tensao:0});
+ k.tubo([[-w,top,-roof],[w,top,-roof]],.021,post,{n:2,seg:8,tensao:0});
+ for(let i=0;i<=16;i++){const x=-w+2*w*i/16;cord([x,top,0],[x,top,-roof]);cord([x,top,-roof],[x,base,-depth]);}
+ for(let j=1;j<11;j++){const t=j/11;cord([-w,base+(top-base)*t,-depth+(depth-roof)*t],[w,base+(top-base)*t,-depth+(depth-roof)*t]);}
+ for(let j=1;j<3;j++)cord([-w,top,-roof*j/3],[w,top,-roof*j/3]);
+ k.esf(.14,{c:0xf0eee6,r:.62,l:'npcLeather'},.5,.05,1.05,{seg:18});
+ const center=new THREE.Vector3(.5,.05,1.05),r=.142,black={...P.preto,l:'npcLeather',r:.55};
+ for(const [a,b] of [[Math.PI/2,0],[-Math.PI/2,0],[.38,0],[.38,2*Math.PI/3],[.38,4*Math.PI/3],[-.38,Math.PI/3],[-.38,Math.PI],[-.38,5*Math.PI/3]]){
+  const n=new THREE.Vector3(Math.cos(a)*Math.sin(b),Math.sin(a),Math.cos(a)*Math.cos(b)),u=new THREE.Vector3(0,1,0);
+  if(Math.abs(n.y)>.95)u.set(1,0,0);
+  u.cross(n).normalize();const v=n.clone().cross(u),buf=k.buf.op;
+  k._pre(0,0,0,{});
+  const vert=q=>k._v(buf,black,...q.clone().multiplyScalar(r).add(center).toArray(),...q.toArray(),0,0);
+  const middle=vert(n),rings=[];
+  for(const j of [1,2])rings.push(Array.from({length:5},(_,i)=>{const q=i*2*Math.PI/5;return vert(n.clone().addScaledVector(u,Math.cos(q)*j*.17).addScaledVector(v,Math.sin(q)*j*.17).normalize());}));
+  for(let i=0;i<5;i++){const a=rings[0][i],b=rings[0][(i+1)%5],c=rings[1][(i+1)%5],d=rings[1][i];buf.i.push(middle,a,b,a,d,c,a,c,b);}
+ }
+}
+
 const M = {
   br: { // quiosque de praia e trave de futebol
     e: k => { k.cil(1, 1.05, .85, { c: 0xe6d2a0, r: .8, l: 'madeira', gira: 1 }, 0, -.1, 0, 20); k.cil(1.15, 1.15, .06, P.madeira, 0, .75, 0, 22); k.cil(.07, .09, 2, P.nogueira, 0, 0, 0, 8); k.loft([[1.72, 1.85, 1.85], [2.1, 1.2, 1.2], [2.55, .5, .5], [2.8, .06, .06]], { c: 0xb99355, r: 1, l: 'folha' }, 0, 0, 0, 20, { tampa: false }); k.loft([[1.7, 1.83, 1.83], [2.05, 1.18, 1.18]].reverse(), { c: 0x8a6a38, r: 1 }, 0, 0, 0, 20, { tampa: false }); for (let i = 0; i < 5; i++) { const a = i * 1.1 - .4; k.cil(.16, .14, .05, tinta(0xe8b03a), Math.cos(a) * 1.55, .45, Math.sin(a) * 1.55, 12); k.cil(.03, .05, .55, P.aco, Math.cos(a) * 1.55, -.1, Math.sin(a) * 1.55, 6); } for (let i = 0; i < 4; i++) k.esf(.12, { c: 0x6f9a3a, r: .6 }, .5 + i * .16 - .25, .9, .7 - i * .12, { seg: 8 }); },
-    d: k => { for (const s of [-1.1, 1.1]) { k.cil(.045, .045, 1.5, P.branco, s, -.1, 0, 8); k.cil(.02, .02, 1.7, P.branco, s, -.1, -.4, 5, { rx: -.5 }); } k.cil(.045, .045, 2.25, P.branco, 0, 1.38 - 1.125, 0, 8, { rz: Math.PI / 2 }); for (let i = 0; i < 9; i++) k.caixa(.012, 1.55, .012, P.papel, -1 + i * .25, -.1, -.35, { rx: .46, b: 0 }); for (let i = 0; i < 5; i++) k.caixa(2.2, .012, .012, P.papel, 0, .1 + i * .28, -.62 + i * .14, { b: 0 }); k.esf(.14, { c: 0xf2f2ee, r: .5 }, .5, .04, 1.1, { seg: 12 }); k.esf(.05, P.preto, .5, .14, 1.16, { seg: 6 }); },
+    d: k => footballGoal(k),
     r: k => { k.cil(.17, .17, .55, { c: 0xe8b02a, r: .4 }, 0, -.08, 0, 14); k.esf(.17, { c: 0x2f6fb0, r: .4 }, 0, .47, 0, { sy: .6, seg: 12 }); } },
   us: { // carrinho de comida, cesta de basquete, hidrante e caixa de correio
     e: k => { k.caixa(2.9, 1.5, 1.35, tinta(0xd8493a, .35), 0, .2, 0, { b: .08 }); k.caixa(.9, 1, 1.3, tinta(0xd8493a, .35), 1.8, .2, 0, { b: .1 }); k.caixa(.1, .5, 1.1, { c: 0x10161e, r: .1 }, 2.2, .68, 0, { b: .02 }); k.caixa(1.6, .7, .04, { c: 0xffd08a, e: 1 }, -.2, .85, .68, { b: 0 }); lona(k, 1.8, .7, -.2, 1.58, .98, 0xf2eee4, 0xd8493a, 9, .3); k.caixa(1.8, .05, .3, P.aco, -.2, .8, .8); for (const s of [-.95, 1.5]) for (const q of [-.62, .62]) { k.cil(.26, .26, .16, P.borracha, s, .08, q, 16, { rx: Math.PI / 2 }); k.cil(.13, .13, .17, P.cromo, s, .075, q, 10, { rx: Math.PI / 2 }); } k.caixa(1.4, .3, .06, { c: 0xf2c84a, e: .7 }, -.2, 1.75, .3); k.caixa(.5, .14, .4, P.cinza, -.9, 1.7, -.2); },

@@ -28,6 +28,15 @@ for(const [r,region] of regions.entries()){
   const seed=[17,42,9173,88881][(i+r)%4],S=newGame({mode:'sandbox',seed,cash:1e8,allTech:true}),st=S.sites[0];
   Object.assign(st,spec,{id:'fixture-'+seed,region,agua:{fonte:sources[(r+i)%4]}});const max=limites(st);st.patio=[0,Math.min(5,max.patio),max.patio][(i+r)%3];st.up=i%2?max.up:0;st.sub=i%2?max.sub:0;
   const cen=montarCenario(R,S,st),cl=cen.clearance,road=cl.surfaces.road,tag=region+' '+spec.porte+' '+spec.w+'×'+spec.h+' patio '+st.patio;
+  assert.ok(cen.mountedPoles.length>=3,tag+' retained street lighting');
+  for(const {x,z} of cen.mountedPoles){
+   const box=[x-.1,z-.1,x+.1,z+.1],L=cen.lago;
+   assert.ok(!overlaps(box,[L.x0,L.z0,L.x1,L.z1],.5),tag+' pole in lake or pier');
+   assert.ok(!cl.records.some(q=>overlaps(box,q.box,.25)),tag+' pole in structure');
+   assert.ok(!cl.paths.some(q=>overlaps(box,q,.15)),tag+' pole in footpath');
+   assert.ok(!road.some(q=>overlaps(box,q,.05)),tag+' pole in road');
+  }
+
   const buildings=cl.records.filter(r=>r.kind==='prédio'||r.kind==='galpão');
   assert.ok(buildings.length>=1,'No safe buildings: '+tag);
   for(const entry of cl.records){

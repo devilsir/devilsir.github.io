@@ -4,7 +4,7 @@ import { P,luz,tinta } from './models3d.js';
 import { streetLayout,shopRoute,lightPhase,vehicleStep,clearCrosswalk,movePoint } from './street-layout.js';
 import { streetShop,streetBus,streetDog,streetProp } from './street-models.js';
 import { animar } from './pessoas.js';
-import {vehicleWheels,rotateVehicleWheels,busDoors,setBusDoor} from './vehicle-models.js';
+import {vehicleWheels,rotateVehicleWheels,busDoors,setBusDoor,TRAFFIC_SCALE} from './vehicle-models.js';
 import {bikeLane,bikeModel,tickBike} from './urban-activity.js';
 import {createBusTransit,tickBusTransit,tickVehicleCrew,snapshotBusTransit,restoreBusTransit} from './vehicle-passengers.js';
 
@@ -73,7 +73,7 @@ export function createStreetLife(R,cen,st,gente){
  const busK=new Lote(),busG=new THREE.Group();streetBus(busK,{dynamic:true});busK.malhas(R,busG,0,2);const wheels=vehicleWheels(R,busG,'bus');root.add(busG);
  const busSign=sign('ÔNIBUS 01','#29475a',.68,.14);busSign.position.set(-.45,1.11,-.48);busSign.rotation.y=Math.PI;busG.add(busSign);const bs2=sign('ÔNIBUS 01','#29475a',.68,.14);bs2.position.set(-.45,1.11,.48);busG.add(bs2);
  const doors=busDoors(R,busG);
- const x=l.busX-14,bus={g:busG,x,dir:1,half:1.79,vel:4.4,v:3,stop:l.busX,phase:'approach',dwell:0,doors,wheels};busG.position.set(x,-.065,l.busZ);
+ busG.scale.setScalar(TRAFFIC_SCALE);wheels.radius*=TRAFFIC_SCALE;const x=l.busX-14,bus={g:busG,x,dir:1,half:1.79*TRAFFIC_SCALE,vel:4.4,v:3,stop:l.busX,phase:'approach',dwell:0,doors,wheels};busG.position.set(x,-.065,l.busZ);
  const transit=createBusTransit(gente,bus,root,l);
  const lane=bikeLane(l),bike=bikeModel(R,gente(28,lane.x0,lane.z,{}),lane);root.add(bike.g);
  return {l,root,people,shoppers,openSigns,shopDoors,bike,shopOwner:new Map(),entries:0,exits:0,queueVisits:0,purchaseByShop:[0,0],chats,walker,dog,leash,lamps,indicator,pedestrianLight,cross,crossing:false,crossDir:1,bus,transit,dogDir:1,dogWait:0,clock:0,chatCycle:0,boarded:0,crossings:0,purchases:0};
@@ -95,7 +95,7 @@ for(const v of L.openSigns){v.opened.visible=open;v.closed.visible=!open;}
  for(const ls of L.lamps)for(const [key,item] of Object.entries(ls))item.m.material.color.set(key===light.color?item.c:0x292d34);
  L.pedestrianLight.material.color.set(light.walk||L.crossing?0x4add7c:0xdd4947);
  const traffic=[...cars,L.bus];
- for(const c of cars){c.x=c.g.position.x;c.half=.98;if(c.headlight)c.headlight.visible=!day||wet>.45;}
+ for(const c of cars){c.x=c.g.position.x;c.half??=.98;if(c.headlight)c.headlight.visible=!day||wet>.45;}
  const bus=L.bus;
  if(bus.phase==='boarding'){bus.stop=l.busX;if(!deliveryActive)bus.dwell+=dt;}
  const weatherSlow=Math.max(weather.cheia||0,(weather.neve||0)*.6,(weather.areia||0)*.5);
@@ -103,12 +103,12 @@ for(const v of L.openSigns){v.opened.visible=open;v.closed.visible=!open;}
   if(c.fora)continue;
   const xBefore=c.x,wrapped=vehicleStep(c,traffic,l,light,dt,weatherSlow);
   if(wrapped){
-   const neighbors=traffic.filter(o=>o!==c&&o.dir===c.dir&&Math.abs(o.x-c.x)<4);
+   const neighbors=traffic.filter(o=>o!==c&&o.dir===c.dir&&Math.abs(o.x-c.x)<(o.half||.98)+c.half+.48);
    if(neighbors.length)c.x=Math.min(c.x*c.dir,...neighbors.map(o=>o.x*c.dir-(o.half||.98)-c.half-.5))*c.dir;
    if(c===bus){bus.phase='approach';bus.stop=l.busX;bus.dwell=0;}
   }
   if(c===bus&&bus.phase==='approach'&&Math.abs(bus.x-l.busX)<.055){bus.x=l.busX;bus.v=0;bus.phase='boarding';bus.dwell=0;}
-  rotateVehicleWheels(c.wheels,wrapped?Math.abs(c.v*dt):Math.abs(c.x-xBefore));c.g.position.x=c.x;if(c!==bus)c.g.position.y=Math.sin(t*11+c.vel)*.003;
+  rotateVehicleWheels(c.wheels,wrapped?Math.abs(c.v*dt):Math.abs(c.x-xBefore));c.g.position.x=c.x;if(c!==bus)c.g.position.y=.075+Math.sin(t*11+c.vel)*.003;
  }
  tickBusTransit(L.transit,dt,t,deliveryActive,reduce);setBusDoor(bus.doors,L.transit.door);L.boarded=L.transit.boarded;
  for(const c of cars)tickVehicleCrew(c.crew,t,dt,reduce);
@@ -173,7 +173,7 @@ export function restoreStreetTraffic(life,cars,s){
  const dx=life.l.stop-s.transit.stop,lim=life.l.lim,placed=[life.bus];
  for(let i=0;i<cars.length;i++){
   const c=cars[i],old=s.cars[i],wrap=x=>x>=-lim&&x<=lim?x:((x+lim)%(2*lim)+2*lim)%(2*lim)-lim;
-  c.half=.98;c.x=wrap(old?.dir===c.dir?old.x+dx:c.g.position.x);
+  c.half??=.98;c.x=wrap(old?.dir===c.dir?old.x+dx:c.g.position.x);
   for(let j=0;j<12&&placed.some(o=>o.dir===c.dir&&Math.abs(o.x-c.x)<(o.half||.98)+c.half+.48);j++)c.x=wrap(c.x-c.dir*4.2);
   c.v=old?.v??c.v;c.g.position.x=c.x;placed.push(c);if(c.wheels&&old){c.wheels.angle=old.angle;for(const g of c.wheels.groups)g.rotation.z=old.angle;}
  }

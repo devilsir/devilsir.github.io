@@ -38,7 +38,7 @@ import { createStreetLife,tickStreetLife,snapshotStreetTraffic,restoreStreetTraf
 import {rowerModel,tickRower} from './urban-activity.js';
 import { corpo, subsolo, elevador, moveElevatorDoor, laje, ALT } from './blocos.js';
 import { andares, niveisVisiveis, desloca, nivelDe, nomeNivel } from '../sim/niveis.js';
-import {vehicleWheels,rotateVehicleWheels,truckRollup,setTruckDoor} from './vehicle-models.js';
+import {TRAFFIC_SCALE,vehicleWheels,rotateVehicleWheels,truckRollup,setTruckDoor} from './vehicle-models.js';
 import {createVehicleCrew,tickVehicleCrew} from './vehicle-passengers.js';
 import { materialAgua, criarClima, caminhao, NIVEL } from './paisagem.js';
 import { dayLight, weatherAt } from '../sim/daylight.js';
@@ -222,7 +222,7 @@ export function createWorld(el, getS, opts) {
     const { z, larg } = cen.rua, cheio = Q.fx > .7, cores = [0xc8553a, 0x4d9a62, 0x4470c8, 0xd2a93f, 0x8a6ab8, 0xe3ded2], gente = (i, x, zz, extra) => { const g = pessoa(R, cores[i % 6], [i * 5 % 6, i * 2 % 6, i * 3 % 5], ['', 'professor', 'dev', '', 'comercial', 'designer'][i % 6], { v: (i * 5 + st.region.charCodeAt(0) + st.region.charCodeAt(1) * 3) % 12, roupa: ['listrada', '', '', 'camiseta', '', 'jaqueta'][i % 6], frio: st.region === 'no' || (st.region === 'eu' && i % 2) ? 1 : 0, shorts: ['br', 'sg', 'ke', 'in'].includes(st.region) && i % 3 === 0 ? 1 : 0, mochila: !extra?.vehicle && i % 3 === 2 ? 1 : 0 }); g.position.set(x, -.06, zz); cen.fora.add(g); const gc = extra?.vehicle?null:guardaChuva(R, cores[(i * 2 + 1) % 6]); if(gc){g.add(gc);g.userData.umbrella=gc;} return { g, gc, ...extra }; };
     const fx = [cen.calcada.faixa(z + larg + .42), cen.calcada.faixa(z + larg + 1.08)];
     cen.peds = Array.from({ length: cheio ? 5 : 3 }, (_, i) => gente(i, (i - 2) * 8 + (i % 2) * 3, z + larg + (i % 2 ? .42 : 1.08), { fx: fx[i % 2 ? 0 : 1], dir: i % 2 ? 1 : -1, vel: 1.05 + (i % 3) * .16 })); for (const p of cen.peds) { p.g.rotation.y = p.dir * Math.PI / 2; p.g.position.z = p.fx(p.g.position.x); } cen.quietos = [gente(3, W * .5 * .62 - .4, z - .93, { pose: 'relaxa', q: .44 })]; if (st.type !== 'datacenter') { const p = gente(4, -W * .26 + Math.cos(.5) * .58, H / 2 + 2.1 + Math.sin(.5) * .58, { pose: 'bebe', q: .42, mesa: 1 }); p.g.rotation.y = Math.atan2(-Math.cos(.5), -Math.sin(.5));const at=new THREE.Vector3(-W*.26+Math.cos(.5)*.23,.54,H/2+2.1+Math.sin(.5)*.23);p.drinkMug=createDrinkMug(R,cen.fora,at,p.g.rotation.y+Math.PI,0xe8e5d9);p.drinkClock=0;cen.quietos.push(p); }
-    cen.carros = Array.from({ length: cheio ? 3 : 2 }, (_, i) => { const k = new Lote(), g = new THREE.Group(), dir = i % 2 ? -1 : 1; carro(k,0,0,0,[0x2f8f8a,0xe8e4da,0x7a3f8f][i],i===1,{dynamic:true});k.malhas(R,g,0,2);const wheels=vehicleWheels(R,g,i===1?'van':'car'); const f = new THREE.Mesh(PLANO, FAROL); f.rotation.x = -Math.PI / 2; f.scale.set(3.6, 1.5, 1); f.position.set(2.5, -.085, 0); f.raycast = () => {}; f.renderOrder = 3; g.add(f); g.rotation.y = dir > 0 ? 0 : Math.PI; g.position.set(-30 + i * 23, 0, z + larg / 2 + dir * -.52); cen.fora.add(g); return { g, dir, vel: 4.2 + i * .7, v: 4, headlight:f,wheels,crew:createVehicleCrew(gente,g,i===1?'van':'car',50+i*5,i===1?3:i===2?1:2) }; });
+    cen.carros = Array.from({ length: cheio ? 3 : 2 }, (_, i) => { const k = new Lote(), g = new THREE.Group(), dir = i % 2 ? -1 : 1; carro(k,0,0,0,[0x2f8f8a,0xe8e4da,0x7a3f8f][i],i===1,{dynamic:true});k.malhas(R,g,0,2);const wheels=vehicleWheels(R,g,i===1?'van':'car'); const f = new THREE.Mesh(PLANO, FAROL); f.rotation.x = -Math.PI / 2; f.scale.set(3.6, 1.5, 1); f.position.set(2.5, -.085, 0); f.raycast = () => {}; f.renderOrder = 3; g.add(f); g.scale.setScalar(TRAFFIC_SCALE);wheels.radius*=TRAFFIC_SCALE;g.rotation.y = dir > 0 ? 0 : Math.PI; g.position.set(-30 + i * 23, .075, z + larg / 2 - dir * larg / 4); cen.fora.add(g); return { g, dir, half:.99*TRAFFIC_SCALE, vel: 4.2 + i * .7, v: 4, headlight:f,wheels,crew:createVehicleCrew(gente,g,i===1?'van':'car',50+i*5,i===1?3:i===2?1:2) }; });
     cen.streetLife=createStreetLife(R,cen,st,gente);cen.makeStreetPerson=gente;
   }
   /** Água do manancial regional: o nível visto é o da simulação */
@@ -230,7 +230,7 @@ export function createWorld(el, getS, opts) {
     const L = cen.lago, m = new THREE.Mesh(new THREE.PlaneGeometry(L.x1 - L.x0 - .2, L.z1 - L.z0 - .2), solto(materialAgua())); m.rotation.x = -Math.PI / 2; m.position.set(L.cx, NIVEL(nivelAgua(S, st.region)), L.cz); m.raycast = () => {}; m.renderOrder = 2; cen.fora.add(m); cen.agua = m;
     const k = new Lote(), b = { c: 0xb5532f, r: .5 }; k.loft([[0, .5, .16], [.12, .72, .26], [.2, .78, .29], [.2, .7, .22], [.07, .6, .18]], b, 0, 0, 0, 14); k.caixa(.1, .03, .46, P.madeira, .1, .14, 0); k.caixa(.1, .03, .4, P.madeira, -.35, .14, 0); cen.barco = new THREE.Group(); k.malhas(R, cen.barco, 0, 2); cen.barco.position.set(L.barco[0], 0, L.barco[1]); cen.fora.add(cen.barco);if(st.type!=='datacenter'&&['br','us','eu','sg','ke'].includes(st.region)){cen.rower=rowerModel(R,cen.barco,cen.makeStreetPerson(29,L.cx,L.cz,{}));cen.rower.rider.visible=false;for(const o of cen.rower.oars)o.g.visible=false;}
     const ch = new THREE.Mesh(new THREE.PlaneGeometry(W + 90, H + 90), solto(materialAgua())); ch.rotation.x = -Math.PI / 2; ch.raycast = () => {}; ch.renderOrder = 2; ch.visible = false; { const u = ch.material.uniforms; u.turva.value = .12; u.raso.value.set(0x7a6240); u.fundo.value.set(0x42341f); u.ceu.value.set(0x8795a6); u.sol.value.set(0, -1, 0); } cen.fora.add(ch); cen.cheia = ch;
-    const c = new Lote(), g = new THREE.Group(); caminhao(c,S.company.color,{dynamic:true});c.malhas(R,g,0,2);const wheels=vehicleWheels(R,g,'truck'),rearDoor=truckRollup(R,g); g.visible = false; g.rotation.y = 0; cen.fora.add(g); cen.caminhao = { g, dir: 1, vel: 4.4, v: 0, parar: null, espera:0,fora:true,wheels,rearDoor,crew:createVehicleCrew(cen.makeStreetPerson,g,'truck',70) }; 
+    const c = new Lote(), g = new THREE.Group(); caminhao(c,S.company.color,{dynamic:true});c.malhas(R,g,0,2);const wheels=vehicleWheels(R,g,'truck'),rearDoor=truckRollup(R,g); g.scale.setScalar(TRAFFIC_SCALE);wheels.radius*=TRAFFIC_SCALE;g.visible = false; g.rotation.y = 0; cen.fora.add(g); cen.caminhao = { g, dir: 1, vel: 4.4, v: 0, parar: null, espera:0,fora:true,wheels,rearDoor,crew:createVehicleCrew(cen.makeStreetPerson,g,'truck',70) }; 
   }
   const canWatchDelivery=()=>view==='site'&&!noMenu&&[0,'f','p'].includes(nivel);
   on('delivery', ({site,ids,instant})=>{ if(!instant&&site===siteId&&canWatchDelivery()&&!opts.reduce)deliveryQueue.set(site,[...(deliveryQueue.get(site)||[]),...ids]); });
@@ -253,12 +253,12 @@ export function createWorld(el, getS, opts) {
     const queued=(deliveryQueue.get(st.id)||[]).filter(id=>mailbox(st).some(o=>o.id===id));
     if(c.fora&&queued.length&&dt>0&&canWatchDelivery()&&!opts.reduce&&!cen.streetLife?.crossing&&cen.streetLife?.bus.phase!=='boarding'){
       d.inFlight=queued.length;deliveryQueue.delete(st.id);
-      c.fora=false;c.g.visible=true;c.activeIds=queued;c.elapsed=0;c.startX=d.x-Math.max(9,Math.min(W*.75,20));c.stopX=d.x+1.5;c.endX=d.x+Math.max(13,Math.min(W*.75,24));c.g.position.set(c.startX,0,cen.street?.serviceZ??cen.rua.z+.58);
+      c.fora=false;c.g.visible=true;c.activeIds=queued;c.elapsed=0;c.startX=d.x-Math.max(9,Math.min(W*.75,20));c.stopX=d.x+1.5;c.endX=d.x+Math.max(13,Math.min(W*.75,24));c.g.position.set(c.startX,.045,cen.street?.serviceZ??cen.rua.z+.58);
     }
     if(!c.fora){
       tickVehicleCrew(c.crew,tempo,dt,opts.reduce);
       c.elapsed+=dt;const frame=deliveryFrame(c.elapsed,c.startX,c.stopX,c.endX);c.deliveryPhase=frame.phase;c.unloadProgress=frame.unloading;c.parar=frame.phase==='unload'?c.stopX:null;
-      rotateVehicleWheels(c.wheels,Math.abs(frame.x-c.g.position.x));c.g.position.x=frame.x;c.g.position.y=0;setTruckDoor(c.rearDoor,frame.phase==='unload'?Math.min(1,frame.unloading/.28,Math.max(0,(4.6-frame.unloading)/.40)):0);
+      rotateVehicleWheels(c.wheels,Math.abs(frame.x-c.g.position.x));c.g.position.x=frame.x;c.g.position.y=.045;setTruckDoor(c.rearDoor,frame.phase==='unload'?Math.min(1,frame.unloading/.28,Math.max(0,(4.6-frame.unloading)/.40)):0);
       if(frame.drop){c.activeIds=[];d.inFlight=0;}
       if(frame.finished){c.fora=true;c.g.visible=false;c.deliveryPhase=null;c.parar=null;c.activeIds=[];d.inFlight=0;}
     }

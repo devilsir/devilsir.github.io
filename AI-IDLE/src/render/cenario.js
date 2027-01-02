@@ -1,5 +1,5 @@
 import {rectangularShell,framedOpening} from './surface-assembly.js';
-import {carModel} from './vehicle-models.js';
+import {carModel,TRAFFIC_SCALE} from './vehicle-models.js';
 import { frameOpening,wallLight } from './architecture.js';
 import {createUrbanClearance,appendLote} from './city-clearance.js';
 import {BRAND_SYMBOLS,cleanBrand,brandAccent} from '../data/branding.js';
@@ -95,12 +95,12 @@ export function montarCenario(R, S, st) {
  base.chao(street.cross-1.42,street.far-.16,street.cross+1.42,street.far+.12,-.075,calc);
   for(const z of [rz-.25,street.far+.27])for(let i=0;i<8;i++)for(let j=0;j<2;j++)base.cil(.025,.025,.008,{c:0xd5b349,r:.96},street.cross-.7+i*.2,-.048,z+j*.10,6,{b:0});
   if (ext) patio(base, a, b, st.patio, cor, luzes);
-  for(let x=-street.lim;x<street.lim;x+=2.4)if(Math.abs(x+.55-street.cross)>2.0)base.chao(x,rz+1.04,x+1.1,rz+1.075,-.098,{c:0xb6bfca,r:.8});
   for(let x=-street.lim;x<street.lim;x+=2.4)if(Math.abs(x+.6-street.cross)>1.9)base.chao(x, rz + rl / 2 - .05, x + 1.2, rz + rl / 2 + .05, -.098, { c: 0xe9e2c8, r: .8, e: .06 }); for(let i=0;i<6;i++)base.chao(street.cross-1.3+i*.43,rz+.23,street.cross-1.3+i*.43+.25,rz+rl-.23,-.097,{c:0xe8e8e4,r:.8});
   // postes e carros (neve e areia devolvem muita luz: postes mais fracos)
   const fp = mudo ? .42 : st.region === 'ke' ? .7 : 1;
-  for (const x of [-a - 5, -a * .35, a * .45, aD + 5]) { poste(base, x, rz - .35, 0, 1); luzes.push([x, rz + .5, 4.4, 0xffc27a, 1.5 * Math.max(.7, fp)]); } for (const z of [-b - 3.4]) for (const x of [-a * .55, a * .55]) { poste(base, x, z, 0, 1); luzes.push([x, z + .8, 3.6, 0xffc27a, fp]); } for (const z of [-b * .3, b * .6]) { poste(base, aD + 3.2, z, -1, 0); luzes.push([aD + 2.4, z, 3.6, 0xffc27a, fp]); poste(base, -a - 3.2, z, 1, 0); luzes.push([-a - 2.4, z, 3.6, 0xffc27a, fp]); }
-  [[access.parking.x,access.parking.z-1.85,0,I.car[1]],[access.parking.x,access.parking.z+1.85,Math.PI,I.car[3]]].forEach(q => { carro(carros, ...q); sombras.push([q[0] - .85, q[1] - .32, q[0] + .85, q[1] + .32]); });
+ const poles=[];const requestPole=(x,z,dx,dz,power)=>poles.push({x,z,dx,dz,power});
+  for (const x of [-a - 5, -a * .35, a * .45, aD + 5]) { requestPole(x,rz-.35,0,1,1.5*Math.max(.7,fp)); } for (const z of [-b - 3.4]) for (const x of [-a * .55, a * .55]) { requestPole(x,z,0,1,fp); } for (const z of [-b * .3, b * .6]) { requestPole(aD+3.2,z,-1,0,fp);requestPole(-a-3.2,z,1,0,fp); }
+  [[access.parking.x,access.parking.z-1.85,0,I.car[1]],[access.parking.x,access.parking.z+1.85,Math.PI,I.car[3]]].forEach(q => { const lot=new Lote();carro(lot,0,0,q[2],q[3]);const t=new THREE.Matrix4().makeScale(TRAFFIC_SCALE,TRAFFIC_SCALE,TRAFFIC_SCALE).setPosition(q[0],.10,q[1]);appendLote(carros,lot,t);sombras.push([q[0]-1.9,q[1]-.9,q[0]+1.9,q[1]+.9]); });
   // jardim: cerca viva junto às paredes, canteiros, bancos, tufos de capim e flores
   const nz = { neve: B.neve }; for (let x = -a - .5; x < a + .6; x += .62) moita(base, d, x, -.06, -b - .78, .33 + d.r() * .07, B.folha, { ...nz, k: .9 }); for (let z = -b - .3; z < b - .4; z += .62) for (const q of ext ? [-1] : [-1, 1]) if (Math.abs(z - b * .35) > .9) moita(base, d, q * (a + .78), -.06, z, .31 + d.r() * .07, B.folha, { ...nz, k: .9 });
   for (const x of [-a - 3.4, aD + 3.4]) { base.caixa(1.3, .05, .4, P.madeira, x, .3, rz - 1.9); base.caixa(1.3, .3, .04, P.madeira, x, .42, rz - 1.72, { rx: -.18 }); for (const q of [-.5, .5]) base.caixa(.05, .4, .36, P.grafite, x + q, -.08, rz - 1.9); lixeira(base, x + 1, rz - 1.9); }
@@ -170,11 +170,21 @@ export function montarCenario(R, S, st) {
   }
   for(const [group,lot] of groupedTrees)lot.malhas(R,group,0,3,true);
   const livre = (x, z) => !(x > -a - c - .25 && x < aD + c + .25 && z > -b - c - .25) && !(z > rz - 1.45 && z < rz + rl + 2.25)&&!access.reserved(x,z,.45), cap = mudo ? 0xb8b48a : new THREE.Color(B.chao).lerp(new THREE.Color(B.folha), .45).getHex(); for (let i = 0, q = B.neve ? 70 : B.areia ? 110 : 620; i < q; i++) { const x = (d.r() - .5) * (W + 24) + d.r() * ext, z = -b - 11 + d.r() * (H + 30); if (!livre(x, z) ||clearance.reserved(x,z,.65)|| noLago(x, z, .3) || (dc && x > aD + 1.5 && z < -b - 1)) continue; const f = !mudo && i % 6 === 0; for (let j = 0; j < 3; j++) tufo(base, d, f ? CEL.flores : CEL.capim, x + (d.r() - .5) * .6, -.12, z + (d.r() - .5) * .6, (f ? .24 : .17) + d.r() * .14, .28 + d.r() * .2, f ? 0xffffff : cap); }
+  const mountedPoles=[];
+  for(const p of poles){
+   for(const [ox,oz] of [[0,0],[-.9,0],[.9,0],[0,-.9],[0,.9],[-1.8,0],[1.8,0],[0,-1.8],[0,1.8],[-2.7,0],[2.7,0],[0,-2.7],[0,2.7]]){
+    const x=p.x+ox,z=p.z+oz;
+    if(noLago(x,z,1)||crossAccess(street,x,z,.5)||access.reserved(x,z,.22)||clearance.records.some(r=>x>r.box[0]-.48&&x<r.box[2]+.48&&z>r.box[1]-.48&&z<r.box[3]+.48)||clearance.paths.some(r=>x>r[0]-.3&&x<r[2]+.3&&z>r[1]-.3&&z<r[3]+.3)||mountedPoles.some(q=>Math.hypot(q.x-x,q.z-z)<1.1))continue;
+    if(x>-a-1.25&&x<aD+1.25&&z>-b-1.25&&z<b+1.25||z>=rz-.15&&z<=street.far+.15)continue;
+    if(Math.abs(x-(a*.62))<1.3&&Math.abs(z-(rz-.75))<.8||Math.abs(z-(rz-1.9))<.6&&[-a-3.4,aD+3.4].some(v=>Math.abs(x-v)<1.1))continue;
+    poste(base,x,z,p.dx,p.dz);luzes.push([x+p.dx*.85,z+p.dz*.85,3.27,0xffc27a,p.power]);mountedPoles.push({x,z});break;
+   }
+  }
   // praça em frente: onde dá para ficar de pé sem atravessar mesas, canteiros, árvores e bancos
   const praca = new Nav(W + 7, frente - .9, 0, b + .35 + (frente - .9) / 2); const calcada = new Nav(W + 80, 2.25, 0, rz + rl + 1.1); for (const k of ['op', 'vd', 'fo']) for (const l of [base, carros]) { if (!l.buf[k]) continue; if (k !== 'fo') praca.rasterizar(l.buf[k]); calcada.rasterizar(l.buf[k]); } praca.folga(); calcada.folga();
   base.malhas(R, fora, 0, 3, true); carros.malhas(R, fora, 0, 2); borda.malhas(R, dentro, 0, 2); entrada.malhas(R, gEnt, 0, 2); rodape.malhas(R, gRod, 0, 2); malhaPiso.renderOrder = 1;
   if (!dc) for (let x = 2; x < W; x += 4) for (let z = 2; z < H; z += 4) luzes.push([x - a, z - b, 3, 0xffe0b4, .34]); else for (let x = 2; x < W; x += 4) for (let z = 2; z < H; z += 4) luzes.push([x - a, z - b, 3, 0xe2ecff, .22]);
-  return { clearance,raiz, dentro, fora, entrada: gEnt, rodape: gRod, bioma: B, lados, luzes, sombras, longas, piso: malhaPiso, rua: { z: rz, larg: rl }, street,access, lago: { ...lago, ...infoLago }, praca, calcada };
+  return { mountedPoles,clearance,raiz, dentro, fora, entrada: gEnt, rodape: gRod, bioma: B, lados, luzes, sombras, longas, piso: malhaPiso, rua: { z: rz, larg: rl }, street,access, lago: { ...lago, ...infoLago }, praca, calcada };
 }
 
 /** Luminoso com o nome da empresa, preso à parede do fundo */

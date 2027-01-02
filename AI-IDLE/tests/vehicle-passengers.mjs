@@ -6,7 +6,7 @@ globalThis.document={createElement:()=>({width:0,height:0,getContext:()=>({fillR
 const mat=new T.MeshBasicMaterial(),R={op:mat,vd:mat,fo:mat,tl:mat,ext:mat,extFolha:mat,folha:mat,copa:mat};
 const buildGente=root=>(i,x,z,ext)=>{const g=pessoa(R,0x3e7593,[i%6,i%6,i%5],'',{v:i%12});g.position.set(x,-.055,z);root.add(g);return {g,...ext};};
 function bounds(g){g.updateMatrixWorld(true);const m=g.userData.malha;m.skeleton.update();const b=new T.Box3(),v=new T.Vector3();for(let i=0;i<m.geometry.attributes.position.count;i++)b.expandByPoint(m.getVertexPosition(i,v).applyMatrix4(m.matrixWorld));return b;}
-const limits={car:[.33,.614,.327],van:[.37,.809,.355],truck:[.50,1.18,.36],bus:[.73,1.305,.408]},wheels={car:[.139,.486,-.20,.049],van:[.189,.580,-.20,.073],truck:[1.153,.751,-.20,.084],bus:[1.23,.919,.24,.075]};
+const limits={car:[.33,.752,.327],van:[.37,.95,.355],truck:[.50,1.35,.36],bus:[.73,1.60,.408]},wheels={car:[.139,.486,-.20,.049],van:[.189,.580,-.20,.073],truck:[1.153,.751,-.20,.084],bus:[1.23,.919,.24,.075]};
 let occupied=0;
 for(const [type,seats] of Object.entries(VEHICLE_SEATS))for(const v of [0,1,2,3,4,5,6,7,8,9,10,11]){
  const root=new T.Group(),crew=createVehicleCrew(buildGente(root),root,type,50+v,seats.length),lim=limits[type],volumes=[];
@@ -28,8 +28,9 @@ for(const reg of ['br','us','no','eu','in','gc','sg','cn','ke'])for(const w of [
   const dt=.05,t=i*dt;tickStreetLife(life,[],dt,t,weather,1,()=>{},1,false,false);
   assert.deepEqual(q.passengers.map(p=>p.g.uuid),ids);
   const slots=q.passengers.filter(p=>p.slot!==null).map(p=>p.slot);assert.equal(new Set(slots).size,slots.length);assert.ok(slots.length<=BUS_CAPACITY);
-  if(q.door>0){assert.equal(life.bus.phase,'boarding');assert.ok(life.bus.v<.001&&Math.abs(life.bus.g.position.z-(q.l.z+.48))<.001);sawDoor=true;}
+  if(q.door>0){assert.equal(life.bus.phase,'boarding');assert.ok(life.bus.v<.001&&Math.abs(life.bus.g.position.z-(q.l.z+.96))<.001);sawDoor=true;}
   if(q.active){assert.equal(q.door,1);assert.ok(q.active.g.parent===q.root||q.active.state==='standing');assert.ok(q.active.g.position.toArray().every(Number.isFinite));if(q.active.state==='boarding')sawBoard=true;if(q.active.state==='alighting')sawExit=true;}
+  for(const p of q.passengers){p.g.updateMatrixWorld(true);const size=p.g.userData.malha.getWorldScale(new T.Vector3()).x;assert.ok(Math.abs(size-.86)<.0001,'same adult scale from sidewalk to cabin');}
   const n=q.passengers.filter(p=>p.state==='seated'||p.state==='standing'||p.state==='alighting').length;
   assert.equal(n,3+q.boarded-q.alighted,reg+' seat accounting');
   for(const p of q.passengers){if(p.state==='seated'){assert.equal(p.g.parent,life.bus.g);assert.ok(p.g.visible);}else if(p.state==='waiting'||p.state==='departed'){assert.ok(p.g.position.z<q.l.z-.08,'pedestrian left safe curb');}}
@@ -44,5 +45,5 @@ for(const reg of ['br','us','no','eu','in','gc','sg','cn','ke'])for(const w of [
 console.log(occupied+' representative skinned seat poses across vehicle/appearance variants; '+layouts+' transit layouts: '+boards+' boardings / '+alights+' exits; unique occupancy, curb paths, grip, doors, pause and scene restoration verified.');
 
 const l=streetLayout(18,12,{z:11.6,larg:4.4},'br'),cen={street:l,rua:{z:l.z,larg:l.larg},fora:new T.Group()},make=()=>createStreetLife(R,cen,{w:18,h:12},buildGente(cen.fora)),life=make(),cars=[{g:new T.Group(),dir:1,v:2,half:.98},{g:new T.Group(),dir:-1,v:3,half:.98}];
-cars[0].g.position.x=life.bus.x-4;cars[1].g.position.x=life.bus.x;const snapshot=snapshotStreetTraffic(life,cars),newLife=make(),newCars=cars.map(c=>({...c,g:new T.Group()}));restoreStreetTraffic(newLife,newCars,snapshot);assert.equal(newCars[0].g.position.x,cars[0].g.position.x);assert.equal(newCars[1].g.position.x,cars[1].g.position.x);
-const crowded={...snapshot,cars:[{x:life.bus.x,dir:1,v:0},snapshot.cars[1]]};restoreStreetTraffic(newLife,newCars,crowded);assert.ok(Math.abs(newCars[0].g.position.x-newLife.bus.x)>=1.79+.98+.48);assert.equal(newLife.transit.passengers.filter(p=>p.state==='seated').length,3);
+cars[0].g.position.x=life.bus.x-6;cars[1].g.position.x=life.bus.x;const snapshot=snapshotStreetTraffic(life,cars),newLife=make(),newCars=cars.map(c=>({...c,g:new T.Group()}));restoreStreetTraffic(newLife,newCars,snapshot);assert.equal(newCars[0].g.position.x,cars[0].g.position.x);assert.equal(newCars[1].g.position.x,cars[1].g.position.x);
+const crowded={...snapshot,cars:[{x:life.bus.x,dir:1,v:0},snapshot.cars[1]]};restoreStreetTraffic(newLife,newCars,crowded);assert.ok(Math.abs(newCars[0].g.position.x-newLife.bus.x)>=3.58+.98+.48);assert.equal(newLife.transit.passengers.filter(p=>p.state==='seated').length,3);

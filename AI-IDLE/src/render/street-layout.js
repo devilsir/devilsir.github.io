@@ -1,3 +1,4 @@
+import {TRAFFIC_SCALE} from './vehicle-models.js';
 const REGION_STREET={
  br:{names:['SORVETES','MINIMERCADO'],colors:[0xc46d82,0x33836f],trim:0xd9a447,roof:'awning'},
  us:{names:['ICE CREAM','MARKET'],colors:[0x447ca7,0x9a504a],trim:0xead4b5,roof:'flat'},
@@ -14,7 +15,7 @@ export function streetLayout(w,h,street,region='br'){
  const {z,larg}=street,far=z+larg,cross=-w*.1+1.17,stop=w*.31,first=Math.max(4,w*.24)+1.8,style=streetStyle(region);
  const shop=[{x:first,z:far+4.05,type:'ice'},{x:first+4.5,z:far+4.05,type:'market'}].map((s,i)=>({...s,index:i,name:style.names[i],color:style.colors[i],roof:style.roof,trim:style.trim,entry:s.type==='ice'?0:.78}));
  const district={x0:Math.min(cross-2,first-5),x1:shop[1].x+4.4,z0:far+.07,z1:far+6.1,plaza0:far+2.2,walk:far+1.55};
- const l={z,larg,far,cross,stop,shop,district,style,busX:stop-.63,busZ:z+larg/2-.52,dogX1:Math.min(cross-11,-w*.15-10),dogX2:Math.min(cross-3,-w*.15-4),serviceZ:z+.58,walkZ:far+1.71,lim:w/2+44};
+ const l={z,larg,far,cross,stop,shop,district,style,busX:stop-.63*TRAFFIC_SCALE,busZ:z+larg/4,dogX1:Math.min(cross-11,-w*.15-10),dogX2:Math.min(cross-3,-w*.15-4),serviceZ:z+1.05,walkZ:far+1.71,lim:w/2+44};
  for(const s of shop){
   s.apron=[s.x-1.65,far+2.2,s.x+1.65,s.z+1.32];
   s.queue=[s.x+s.entry,far+2.35];

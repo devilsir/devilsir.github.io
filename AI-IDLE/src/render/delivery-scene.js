@@ -68,7 +68,7 @@ export function updateDeliveryProps(props, count, incomingCount, truck, reduced,
   if (props.cart) props.cart.visible=delivering;
   if(delivering) {
     const p=truck.g.position,sec=(props.unloading-.28)*3.8/(3.8-.28);
-    const from=[p.x-1.43,.68,p.z],rear=[p.x-1.96,.68,p.z],cartStart=[rear[0],.44,rear[2]-.62],end=[props.x+.48,.34,props.z];
+    const scale=truck.g.scale?.x||1,from=[p.x-1.43*scale,p.y+.68*scale,p.z],rear=[p.x-1.96*scale,p.y+.68*scale,p.z],cartStart=[rear[0],.44,rear[2]-.62*scale],end=[props.x+.48,.34,props.z];
     let cargo, trolley;
     if(sec<.31){cargo=parcelPose(sec/.31,from,rear);trolley=cartStart;}else if(sec<.65){cargo=parcelPose((sec-.31)/.34,rear,cartStart);trolley=cartStart;}
     else if(sec<3.25) { trolley=parcelPose((sec-.65)/2.6,[cartStart[0],.44,cartStart[2]],[end[0],.44,end[2]+.44]); trolley[1]=.44; cargo=trolley; }

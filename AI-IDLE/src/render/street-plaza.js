@@ -4,7 +4,7 @@ import {districtReserved,crossAccess} from './street-layout.js';
 export function cityAccess(w,h,ext,l,lake){
  const a=w/2,b=h/2,right=a+ext,west=-a-7.2,east=right+21.5;
  const lanes=[{x:west,start:-b-15,end:l.z+.06},{x:east,start:-b-15,end:l.z+.06}];
- const parking={x:west-3.4,z:l.z-3.9,w:3.4,h:5.8};
+ const parking={x:west-3.8,z:l.z-3.9,w:4.4,h:5.8};
  const reserved=(x,z,pad=0)=>z>l.z-1.2-pad&&z<l.far+2.25+pad||districtReserved(l,x,z,pad)||crossAccess(l,x,z,pad)||lanes.some(r=>Math.abs(r.x-x)<2.45+pad&&z>r.start-pad&&z<r.end+pad)||Math.abs(x-parking.x)<parking.w/2+pad&&Math.abs(z-parking.z)<parking.h/2+pad;
  return {lanes,parking,reserved};
 }

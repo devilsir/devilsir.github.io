@@ -1,14 +1,15 @@
 import {animar} from './pessoas.js';
 import * as THREE from 'three';
 import {contactHand} from './hand-contact.js';
+import {TRAFFIC_SCALE} from './vehicle-models.js';
 
 const HALF=Math.PI/2;
 const sat=(x,y,z,scale,driver=false)=>({x,y,z,scale,driver});
 export const VEHICLE_SEATS={
- car:[sat(.08,.342,-.20,.215,true),sat(.08,.342,.20,.215),sat(-.32,.342,-.20,.215),sat(-.32,.342,.20,.215)],
- van:[sat(.08,.381,-.20,.34,true),sat(.08,.381,.20,.34),sat(-.32,.381,-.20,.34),sat(-.32,.381,.20,.34)],
- truck:[sat(1.02,.525,-.20,.40,true),sat(1.02,.525,.20,.40)],
- bus:[sat(1.12,.72,.24,.34,true),...[-.01,-.42,-.85,-1.28].flatMap(x=>[-.265,.265].map(z=>sat(x,.72,z,.34)))]
+ car:[sat(.08,.342,-.20,.40,true),sat(.08,.342,.20,.40),sat(-.32,.342,-.20,.40),sat(-.32,.342,.20,.40)],
+ van:[sat(.08,.381,-.20,.40,true),sat(.08,.381,.20,.40),sat(-.32,.381,-.20,.40),sat(-.32,.381,.20,.40)],
+ truck:[sat(1.02,.525,-.20,.46,true),sat(1.02,.525,.20,.46)],
+ bus:[sat(1.12,.72,.24,.43,true),...[-.01,-.42,-.85,-1.28].flatMap(x=>[-.265,.265].map(z=>sat(x,.72,z,.43)))]
 };
 const scaleFor=(p,s)=>s/(p.g.userData.malha?.scale.x||1);
 function size(p,s){p.g.scale.setScalar(scaleFor(p,s));}
@@ -32,10 +33,12 @@ export function tickVehicleCrew(crew,t,dt,reduce=false){if(!crew||dt<=0)return;f
 const lerp=(a,b,t)=>a+(b-a)*t;
 const clamp=n=>Math.max(0,Math.min(1,n));
 export const BUS_CAPACITY=8;
-const BUS_SIZE=.34, WALK=.92;
-const seatedWorld=(l,slot)=>{const [x,y,z]=seatRoot(VEHICLE_SEATS.bus[slot+1]);return [l.busX+x,y-.065,l.z+.48+z];};
+const BUS_SIZE=.43, WALK=1.05;
+const dockZ=l=>l.z+.48*TRAFFIC_SCALE;
+const busY=-.065;
+const seatedWorld=(l,slot)=>{const [x,y,z]=seatRoot(VEHICLE_SEATS.bus[slot+1]);return [l.busX+x*TRAFFIC_SCALE,busY+y*TRAFFIC_SCALE,dockZ(l)+z*TRAFFIC_SCALE];};
 function localPath(slot){const s=VEHICLE_SEATS.bus[slot+1];return [[.63,.29,-.40],[.63,.485,-.28],[.63,.647,-.135],[.63,.732,.015],[s.x-.027,.732,.015]];}
-function worldPath(l,slot){return [[l.stop,-.055,l.z-.25],[l.stop,-.02,l.z-.095],...localPath(slot).map(([x,y,z])=>[l.busX+x,y-.065,l.z+.48+z])];}
+function worldPath(l,slot){return [[l.stop,-.055,l.z-.25],[l.stop,-.02,l.z-.095],...localPath(slot).map(([x,y,z])=>[l.busX+x*TRAFFIC_SCALE,busY+y*TRAFFIC_SCALE,dockZ(l)+z*TRAFFIC_SCALE])];}
 export const busPassengerRoute=worldPath;
 function place(p,root,xyz,yaw){if(p.g.parent!==root)root.add(p.g);p.g.position.set(...xyz);p.g.rotation.set(0,yaw,0);}
 function walk(p,root,path,t,dt,reduce){
@@ -47,14 +50,14 @@ function walk(p,root,path,t,dt,reduce){
   if(Math.hypot(dx,dz)>.005)p.yaw=Math.atan2(dx,dz);
   budget-=d*f;if(f>=1)p.way++;else break;
  }
- place(p,root,p.xyz,p.yaw);size(p,BUS_SIZE);hideUmbrella(p);
+ place(p,root,p.xyz,p.yaw);size(p,BUS_SIZE*TRAFFIC_SCALE);hideUmbrella(p);
  pose(p,'andar',t,dt,reduce);return p.way>=path.length;
 }
 export function createBusTransit(gente,bus,root,l){
  const passengers=Array.from({length:5},(_,i)=>{
   const p=gente(40+i,l.stop, l.z-.24,{vehicle:true}),slot=i<3?i*2:null;
   Object.assign(p,{id:i,slot,state:slot==null?'waiting':'seated',way:0,yaw:0,trips:0});
-  if(slot==null){p.xyz=[l.stop+(i-2)*.30,-.055,l.z-.28];place(p,root,p.xyz,0);size(p,BUS_SIZE);pose(p,'parado',0,1);}
+  if(slot==null){p.xyz=[l.stop+(i-2)*.30,-.055,l.z-.28];place(p,root,p.xyz,0);size(p,BUS_SIZE*TRAFFIC_SCALE);pose(p,'parado',0,1);}
   else seatPassenger(p,bus.g,VEHICLE_SEATS.bus[slot+1]);
   return p;
  });
@@ -65,7 +68,7 @@ function startWalk(q,p,state,path){p.state=state;p.path=path;p.way=0;p.xyz=[...p
 function transfer(q,p,into,t,dt,reduce){
  const a=worldPath(q.l,p.slot).at(-1),b=seatedWorld(q.l,p.slot),f=clamp((p.transferTime=(p.transferTime||0)+dt)/.65),e=f*f*(3-2*f);
  p.xyz=(into?a:b).map((v,i)=>lerp(v,(into?b:a)[i],e));
- place(p,q.root,p.xyz,HALF);size(p,BUS_SIZE);hideUmbrella(p);pose(p,into?'passageiro':'parado',t,dt,reduce);
+ place(p,q.root,p.xyz,HALF);size(p,BUS_SIZE*TRAFFIC_SCALE);hideUmbrella(p);pose(p,into?'passageiro':'parado',t,dt,reduce);
  return f===1;
 }
 function sidewalk(q,p){return [q.l.stop+.30+(p.id%3)*.27,-.055,q.l.z-.27];}
@@ -77,7 +80,7 @@ export function tickBusTransit(q,dt,t,deliveryActive=false,reduce=false){
  for(const p of q.passengers){if(p.state==='seated')seatPassenger(p,bus.g,VEHICLE_SEATS.bus[p.slot+1],t,dt,reduce);else if(p!==q.active){if(p.state==='departed'){if(walk(p,q.root,p.path,t,dt,reduce)){p.state='waiting';p.queuePath=null;}}else queue(p,q,t,dt,reduce);}}
  if(bus.phase!=='boarding'){q.phase='travel';q.door=0;return;}
  if(deliveryActive)return;
- const curb=l.z+.48;
+ const curb=dockZ(l);
  if(q.phase==='travel')q.phase='dock';
  if(q.phase==='dock'){if(deliveryActive)return;bus.g.position.z=Math.max(curb,bus.g.position.z-dt*1.5);if(bus.g.position.z<=curb+.001){bus.g.position.z=curb;q.phase='open';q.visits++;}return;}
  if(q.phase==='open'){q.door=Math.min(1,q.door+dt*2.8);if(q.door===1)q.phase='exit';return;}
@@ -116,6 +119,6 @@ export function restoreBusTransit(q,s){
  const {bus,l}=q,dx=l.stop-s.stop,dz=l.z-s.z,shift=v=>v&&[v[0]+dx,v[1],v[2]+dz];
  Object.assign(q,{phase:s.phase,door:s.door,round:s.round,visits:s.visits,boarded:s.boarded,alighted:s.alighted});
  bus.x=Math.max(-l.lim+.05,Math.min(l.lim-.05,s.busX+dx));bus.g.position.x=bus.x;bus.g.position.z=s.busZ+dz;bus.v=s.v;bus.phase=s.busPhase;bus.dwell=s.dwell;bus.stop=bus.phase==='depart'?null:l.busX;
- for(const p of q.passengers){const old=s.passengers.find(v=>v.id===p.id);if(!old)continue;Object.assign(p,old,{xyz:shift(old.xyz),path:old.path?.map(shift),queuePath:old.queuePath?.map(shift)});if(p.state==='seated')seatPassenger(p,bus.g,VEHICLE_SEATS.bus[p.slot+1]);else {p.seat=null;place(p,q.root,p.xyz,p.yaw);size(p,BUS_SIZE);pose(p,p.state==='sitting'?'passageiro':'parado',0,1);}}
+ for(const p of q.passengers){const old=s.passengers.find(v=>v.id===p.id);if(!old)continue;Object.assign(p,old,{xyz:shift(old.xyz),path:old.path?.map(shift),queuePath:old.queuePath?.map(shift)});if(p.state==='seated')seatPassenger(p,bus.g,VEHICLE_SEATS.bus[p.slot+1]);else {p.seat=null;place(p,q.root,p.xyz,p.yaw);size(p,BUS_SIZE*TRAFFIC_SCALE);pose(p,p.state==='sitting'?'passageiro':'parado',0,1);}}
  q.active=q.passengers.find(p=>p.id===s.active)||null;
 }

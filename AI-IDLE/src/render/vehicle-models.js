@@ -3,6 +3,7 @@ import {Lote} from './lote.js';
 import {P,luz} from './models3d.js';
 import {CAMADA,ESCALA} from './texturas.js';
 
+export const TRAFFIC_SCALE=2;
 export const VEHICLE_AXLES={
  car:{r:.163,center:.164,z:.395,ax:[-.60,.60],y:-.09,depth:.096},
  van:{r:.163,center:.164,z:.395,ax:[-.60,.60],y:-.09,depth:.096},
@@ -72,8 +73,8 @@ export function rotateVehicleWheels(w,distance){if(!w||!Number.isFinite(distance
 export function carModel(k,color,van=false,{dynamic=false}={}){
  const id=van?'van':'car',m=paint(color),a=VEHICLE_AXLES[id],knots=van?[[-.968,.36,.405],[-.78,.425,.455],[-.40,.442,.465],[.30,.442,.463],[.69,.43,.415],[.92,.365,.345],[.970,.315,.324]]:[[-.968,.34,.355],[-.78,.42,.405],[-.38,.442,.418],[.30,.442,.423],[.68,.43,.386],[.90,.37,.338],[.970,.31,.32]];
  lowerShell(k,knots,m,a,{base:.165});
- const spec=van?{rear:-.78,front:.18,bottomRear:-.86,bottomFront:.53,yBottom:.462,yTop:.899,zBottom:.40,zTop:.354,pillar:.019}:{rear:-.43,front:.19,bottomRear:-.72,bottomFront:.53,yBottom:.423,yTop:.704,zBottom:.40,zTop:.327,pillar:.015};
- for(const x of [.08,-.32])for(const z of [-.20,.20])chairAt(k,x,spec.yBottom+.009,z,.23,van?.21:.13,.21);
+ const spec=van?{rear:-.78,front:.18,bottomRear:-.86,bottomFront:.53,yBottom:.462,yTop:1.04,zBottom:.40,zTop:.354,pillar:.019}:{rear:-.61,front:.27,bottomRear:-.72,bottomFront:.53,yBottom:.423,yTop:.842,zBottom:.40,zTop:.327,pillar:.015};
+ for(const x of [.08,-.32])for(const z of [-.20,.20])chairAt(k,x,spec.yBottom+.009,z,.23,van?.25:.23,.21);
  k.caixa(.17,.067,.68,black,.40,spec.yBottom+.003,0,{b:.014});const steeringX=van?.189:.139,steeringY=van?.670:.576;k.tubo([[.40,spec.yBottom+.035,-.20],[steeringX,steeringY,-.20]],.012,black,{n:3,seg:6,tensao:0});k.toro(van?.073:.049,van?.00135:.00085,black,steeringX,steeringY,-.20,{ry:Math.PI/2,s1:5,s2:14});cabin(k,spec,m);
  for(const s of [-1,1]){
   k.caixa(.105,.050,.07,m,.395,.495,s*.447,{b:.014});k.caixa(.011,.035,.055,glass,.347,.50,s*.446,{b:.003});
@@ -90,7 +91,7 @@ export function carModel(k,color,van=false,{dynamic=false}={}){
 export function busModel(k,{dynamic=false}={}){
  const m=paint(0x3484a3),a=VEHICLE_AXLES.bus,knots=[[-1.78,.35,.66],[-1.66,.43,.70],[-1.32,.46,.72],[1.22,.46,.72],[1.63,.43,.70],[1.784,.35,.65]];
  lowerShell(k,knots,m,a,{door:[.34,.92],base:.197});
- const spec={rear:-1.56,front:1.55,bottomRear:-1.70,bottomFront:1.71,yBottom:.72,yTop:1.305,zBottom:.422,zTop:.408,pillar:.019,sideFlat:true,intervals:[[0,.18],[.205,.36],[.385,.545],[.57,.62],[.63,.79],[.81,1]]};
+ const spec={rear:-1.56,front:1.55,bottomRear:-1.70,bottomFront:1.71,yBottom:.72,yTop:1.60,zBottom:.422,zTop:.408,pillar:.019,sideFlat:true,intervals:[[0,.18],[.205,.36],[.385,.545],[.57,.62],[.63,.79],[.81,1]]};
  k.caixa(1.98,.043,.74,black,-.65,.689,0,{b:.005});k.caixa(.72,.043,.74,black,1.28,.689,0,{b:.005});k.caixa(.58,.043,.33,black,.63,.689,.203,{b:.005});
  k.caixa(.18,.07,.68,m,-1.62,.655,0,{b:.012});k.caixa(.18,.07,.68,m,1.64,.655,0,{b:.012});k.caixa(.54,.055,.36,black,.63,.235,-.24,{b:.005});k.caixa(.54,.055,.22,chrome,.63,.43,-.28,{b:.006});k.caixa(.54,.052,.18,black,.63,.595,-.17,{b:.005});
  for(const x of [-1.28,-.85,-.42,-.01])for(const z of [-.265,.265])chairAt(k,x,.72,z,.225,.26,.26);
@@ -102,7 +103,7 @@ export function busModel(k,{dynamic=false}={}){
   k.caixa(.02,.065,.59,chrome,s*1.771,.23,0,{b:.006});
  }
  k.caixa(.025,.12,.63,black,1.782,.52,0,{b:.008});for(let i=0;i<4;i++)k.caixa(.020,.012,.59,chrome,1.79,.535+i*.025,0,{b:0});
- k.caixa(1.03,.072,.58,{...P.claro,l:'vehicleComposite'},-.44,1.306,0,{b:.023});for(let i=0;i<5;i++)k.caixa(.05,.009,.42,P.malha,-.84+i*.17,1.385,0,{b:0});
+ k.caixa(1.03,.072,.58,{...P.claro,l:'vehicleComposite'},-.44,1.601,0,{b:.023});for(let i=0;i<5;i++)k.caixa(.05,.009,.42,P.malha,-.84+i*.17,1.680,0,{b:0});
  if(!dynamic)staticWheels(k,'bus');
 }
 export function truckModel(k,color,{dynamic=false}={}){
@@ -110,7 +111,7 @@ export function truckModel(k,color,{dynamic=false}={}){
  lowerShell(k,[[.55,.34,.42],[.70,.43,.49],[1.15,.43,.53],[1.40,.36,.48]],m,{...a,ax:[1.05]},{base:.19});
  k.caixa(2.97,.10,.64,black,-.17,.13,0,{b:.013});
  for(const x of [-1.30,-.85])for(const s of [-1,1]){const r=.216,row=samples(0,Math.PI,14).map(t=>[x+Math.cos(t)*r,.19+Math.sin(t)*r,s*.449]);patch(k,row,row.map(([x,y,z])=>[x,y+.026,z-s*.06]),black,[0,1,s*.3],2);}
- const spec={rear:.67,front:1.19,bottomRear:.58,bottomFront:1.35,yBottom:.51,yTop:1.18,zBottom:.408,zTop:.36,pillar:.020};
+ const spec={rear:.67,front:1.19,bottomRear:.58,bottomFront:1.35,yBottom:.51,yTop:1.35,zBottom:.408,zTop:.36,pillar:.020};
  k.caixa(.76,.065,.79,m,.97,.455,0,{b:.015});for(const z of [-.20,.20])chairAt(k,1.02,.525,z,.245,.28,.22);k.caixa(.13,.085,.68,black,1.24,.53,0,{b:.015});k.tubo([[1.24,.60,-.20],[1.153,.751,-.20]],.014,black,{n:3,seg:6,tensao:0});k.toro(.084,.00155,black,1.153,.751,-.20,{ry:Math.PI/2,s1:5,s2:14});cabin(k,spec,m);
  const w=2.28,x=-.55,e=.92,h=1.115,y=.305;
  k.caixa(w,.045,e,black,x,y,0,{b:.006});k.caixa(w,.065,e,cargo,x,y+h-.065,0,{b:.011});k.caixa(.045,h-.11,e,cargo,x+w/2-.0225,y+.045,0,{b:.006});
@@ -131,9 +132,9 @@ export function busDoors(R,root){
  for(const s of [-1,1]){
   const k=new Lote(),g=new THREE.Group();
   k.caixa(.275,.39,.036,P.grafite,0,0,0,{b:.008});
-  k.caixa(.23,.50,.018,P.vidro,0,.41,-.004,{b:0});
-  for(const side of [-1,1])k.caixa(.024,.96,.038,P.grafite,side*.126,0,0,{b:.003});
-  k.caixa(.275,.035,.038,P.grafite,0,.925,0,{b:.003});
+  k.caixa(.23,.78,.018,P.vidro,0,.41,-.004,{b:0});
+  for(const side of [-1,1])k.caixa(.024,1.24,.038,P.grafite,side*.126,0,0,{b:.003});
+  k.caixa(.275,.035,.038,P.grafite,0,1.205,0,{b:.003});
   k.malhas(R,g,0,2);g.position.set(.63+s*.14,.31,-.475);root.add(g);doors.push({g,s});
  }
  return doors;
