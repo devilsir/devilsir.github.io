@@ -30,10 +30,10 @@ function volume(theta,phi,s,under){
  let height=base+(under?0:s.wave*(Math.sin(phi*s.flow+theta*5.1)+.42*Math.sin(phi*(s.flow+3)-theta*9))*Math.pow(Math.max(0,f),.55));
  if(!under&&s.id==='swept')height+=.021*Math.exp(-((wrap(phi-.48)/.82)**2)-((theta-.62)/.62)**2);
  if(!under&&s.id==='taper')height+=.010*Math.exp(-(((theta-.32)/.65)**2));
- if(!under&&s.id==='coily')height+=.007*Math.cos(phi*13+theta*19)*Math.cos(theta*12);
+ if(!under&&s.id==='coily')height+=.009*Math.cos(phi*9+theta*15)*Math.cos(theta*11)+.003*Math.sin(phi*6-theta*8)*f;
  if(!under&&s.id==='short-waves')height+=.004*Math.sin(theta*12+phi*4);
  if(!under&&['long-straight','bob','ponytail','bun'].includes(s.id))height+=.0024*Math.cos(phi*9+Math.sin(theta*3)*1.5)*Math.sin(theta)**1.3;
- if(!under&&s.id==='curly')height+=.005*Math.sin(theta*15-phi*9);
+ if(!under&&s.id==='curly')height+=.008*Math.sin(theta*12-phi*7)*Math.cos(theta*5)+.003*Math.cos(phi*5+theta*8)*f;
  if(!under&&['swept','long-straight','bob','bun','ponytail'].includes(s.id)){
   const part=s.id==='swept'?-.52:s.id==='bob'?.12:s.id==='long-straight'?-.24:.06;
   const p=wrap(phi-part-.10*Math.sin(theta*3)),amount=s.id==='swept'?.009:.0055;
@@ -52,7 +52,7 @@ function shell(k,mat,s,under){
  const n=24,rows=8,verts=[],uv=[],ix=[],stride=n+1;
  for(let j=0;j<=rows+1;j++)for(let i=0;i<=n;i++){
   const phi=i/n*TAU,theta=j===rows+1?thetaLimit(phi,s,under):.005+(thetaLimit(phi,s,under)-.005)*j/rows;
-  const a=j===0?scalpPoint(0,0,s,under):scalpPoint(theta,phi,s,under,j===rows+1?1:0);verts.push(...a.toArray());uv.push(phi/TAU*.125*7,theta*.14);
+  const a=j===0?scalpPoint(0,0,s,under):scalpPoint(theta,phi,s,under,j===rows+1?1:0);verts.push(...a.toArray());const curl=!under&&(s.id==='coily'||s.id==='curly')?Math.sin(theta)*.016*Math.sin(phi/2)**2*Math.sin(phi*7+theta*19):0;uv.push(phi/TAU*.125*7+curl,theta*.14+curl*.45);
  }
  for(let j=0;j<rows+1;j++)for(let i=0;i<n;i++){const a=j*stride+i;ix.push(a,a+stride,a+1,a+1,a+stride,a+stride+1);}
  // Surface parameter starts at crown and advances downwards. Correct the winding once.
@@ -99,8 +99,8 @@ export function buildHair(k,mat,index,under=false,accent={c:0x445b70,r:.8,l:'npc
    for(let i=0;i<3;i++){const x=-.055+i*.041;lock(k,{...mat,k:1.025+i*.016},[[x,1.448,.026],[x+.018+i*.005,1.477-i*.004,.051],[x+.039-i*.005,1.461-i*.004,.080],[x+.035-i*.006,1.423+i*.006,.099-i*.006]],.018-i*.0015,{steps:7,segments:6,twist:.35+i*.18,elliptic:.62+i*.045});}
   }
   if(s.id==='coily'||s.id==='curly'){
-   for(let i=0;i<9;i++){const a=.4+i*TAU/9,theta=i%2?.69:.91,p=scalpPoint(theta,a,s,false),r=s.id==='coily'?.024:.029;knot(k,{...mat,k:.99+(i%3)*.021},p.x*.94,p.y-.018,p.z*.94,r,8,5);}
-   knot(k,mat,0,1.478,-.009,s.id==='coily'?.032:.035,10,5);
+   for(let i=0;i<9;i++){const a=.4+i*TAU/9+.095*Math.sin(i*2.41),theta=(i%2?.69:.91)+.055*Math.cos(i*1.97),p=scalpPoint(theta,a,s,false),r=(s.id==='coily'?.024:.029)*(.88+.18*(.5+.5*Math.cos(i*1.73)));knot(k,{...mat,k:.99+(i%3)*.021},p.x*.92,p.y-.018,p.z*.92,r,8,5);}
+   knot(k,mat,.012,1.474,-.014,s.id==='coily'?.032:.035,10,5);
 
   }
   if(s.id==='bun'){knot(k,mat,0,1.466,-.134,.067,16,8,true);k.toro(.037,.005,accent,0,1.434,-.119,{rx:Math.PI/2,s1:5,s2:14});}

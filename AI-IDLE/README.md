@@ -425,3 +425,8 @@ A copa e os sofás existentes, inclusive sofás no pátio, podem ser usados. For
 - `src/render/models3d.js`: luminária de mesa com cúpula aberta de parede dupla, lâmpada interna e microscópio com estágio contínuo vazado, condensador e presilhas de lâmina. Mantém assentos, luzes e animação de varredura.
 - `src/render/hair-details.js`: rabo de cavalo com percurso curvo assimétrico, espessura variável e torção longitudinal, sem mudança de resolução.
 - `tests/continuous-refinement-r7.mjs`: verifica abertura física do estágio e cúpula, quatro rotações, posição das presilhas, ancoragens e silhueta capilar.
+
+### Rodada contínua 8
+- `src/render/models3d.js`: saída do ar-condicionado com moldura contínua, cavidades reais recuadas e aletas montadas; isoladores de porcelana dos transformadores e subestações com saias contínuas em torno do núcleo, sem discos sobrepostos. Âncoras de ventiladores intactas.
+- `src/render/hair-details.js`: distribuição e diâmetros variados dos cachos e crespos, preservando a resolução e a continuidade da base.
+- `tests/continuous-refinement-r8.mjs`: quatro rotações, raycast das cavidades, saias, limites e geometria capilar.
