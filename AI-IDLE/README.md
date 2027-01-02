@@ -455,3 +455,8 @@ A copa e os sofás existentes, inclusive sofás no pátio, podem ser usados. For
 - `src/render/models3d.js`: poltronas de leitura com quatro pés de madeira cônicos e sapatas, sustentando as extremidades dianteiras e traseiras em vez de apenas dois pés centrais; caixa de fibra com prensa-cabos metálicos torneados, conectando o topo aos cabos existentes.
 - `src/render/hair-details.js`: cabelo longo liso com mechas contínuas de relevo direcional, caimento assimétrico e pontas irregulares, mantendo UVs contínuos nas camadas e a resolução original.
 - `tests/continuous-refinement-r13.mjs`: raycast dos quatro pés e conexões dos cabos em todas as rotações, âncoras de assento e limites do cabelo.
+
+### Rodada contínua 14
+- `src/render/models3d.js`: apoios de pés dos bancos da copa com anel metálico de seção retangular e travessas ligadas à coluna; suporte dos globos decorativos na estante alcança a esfera. As sapatas das poltronas não duplicam mais a face inferior dos pés.
+- `src/render/hair-details.js`: tranças com raízes integradas à superfície do couro cabeludo, comprimento, espessura e curvatura variados entre mechas sem aumentar a tesselação.
+- `tests/continuous-refinement-r14.mjs`: raycasts dos apoios de pés em quatro rotações, assentos e limites do cabelo.
