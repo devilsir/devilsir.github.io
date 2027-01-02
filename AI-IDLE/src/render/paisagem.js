@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Lote } from './lote.js';
 import { P, tinta, luz } from './models3d.js';
 import { U } from './materiais.js';
+import {truckModel} from './vehicle-models.js';
 import {CAMADA,ESCALA} from './texturas.js';
 import { tufo, CEL } from './flora.js';
 
@@ -61,7 +62,8 @@ export function linhaAlta(k, xs, z, h = 7.4) {
 export function guarita(k, x, z, cor) { k.caixa(1.3, 1.5, 1.1, P.branco, x, -.05, z, { b: .03 }); k.caixa(1.32, .6, 1.12, { c: 0x16222e, r: .08 }, x, .62, z, { b: .02 }); k.caixa(1.6, .1, 1.4, { c: cor, r: .5 }, x, 1.45, z); k.cil(.07, .08, .8, P.grafite, x + 1, -.05, z + .2, 10); for (let i = 0; i < 8; i++) k.caixa(.34, .07, .05, i % 2 ? P.branco : P.vermelho, x + 1.2 + i * .34, .68, z + .2, { b: 0 }); }
 
 /** Caminhão de entrega com contêiner na cor da marca */
-export function caminhao(k, cor) { const v = { c: 0x0c1118, m: .3, r: .06 }; k.caixa(3.1, .16, .9, P.grafite, -.2, .1, 0, { b: .02 }); k.caixa(2.3, 1.15, .93, { c: cor, r: .55, l: 'canelado' }, -.55, .28, 0, { b: .02 }); k.caixa(.72, .98, .94, P.branco, 1.05, .14, 0, { b: .07 }); k.caixa(.06, .36, .8, v, 1.4, .62, 0, { b: .01 }); k.caixa(.4, .32, .96, v, 1.08, .64, 0, { b: .02 });for(const s of [-1,1]){k.caixa(.028,.28,.024,P.grafite,1.02,.63,s*.468,{b:0});k.caixa(.115,.033,.021,P.aco,1.12,.52,s*.469,{b:.005});k.caixa(2.18,.045,.022,{...P.aco,l:'brushedTrim'},-.55,.34,s*.469,{b:0});k.caixa(.02,.8,.022,P.aco,-1.62,.42,s*.468,{b:0});k.caixa(.095,.04,.085,P.aco,1.01,.25,s*.407,{b:0});}k.caixa(.018,.11,.61,P.grafite,1.416,.42,0,{b:0});for(let i=0;i<4;i++)k.caixa(.02,.013,.59,P.aco,1.419,.435+i*.022,0,{b:0}); for (const a of [-1.3, -.85, 1.05]) for (const s of [-1, 1]) { k.cil(.19, .19, .13, {...P.borracha,l:'rubberTread'}, a, .005 + .045, s * .4, 14, { rx: Math.PI / 2 }); k.cil(.1, .1, .14, P.cromo, a, .045, s * .405, 9, { rx: Math.PI / 2 }); } for (const s of [-1, 1]) { k.caixa(.03, .08, .18, luz(0xfff0d0, 3.5), 1.415, .3, s * .32, { b: 0 }); k.caixa(.03, .07, .16, luz(0xff2a20, 2.2), -1.72, .24, s * .36, { b: 0 }); } }
+export function caminhao(k,cor,opts={}){truckModel(k,cor,opts);}
+
 
 // ---------- tempo: chuva em traços, neve em pontos, ambos animados no shader
 export function criarClima() {

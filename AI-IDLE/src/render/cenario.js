@@ -1,3 +1,4 @@
+import {carModel} from './vehicle-models.js';
 import { frameOpening,wallLight } from './architecture.js';
 import {createUrbanClearance,appendLote} from './city-clearance.js';
 import {BRAND_SYMBOLS,cleanBrand,brandAccent} from '../data/branding.js';
@@ -22,18 +23,8 @@ const BIOMA = { // flor = florada típica: ipê, jacarandá, flamboyant, cerejei
 };
 export const MARGEM = 16;
 
-export function carro(k, x, z, ry, cor, van) {
-  const c = { c: cor, m: .35, r: .22 }, v = { c: 0x0c1118, m: .3, r: .06 }; k.em(x, -.09, z, ry, 0, 0, k => {
-    k.caixa(1.92, .3, .86, c, 0, .17, 0, { b: .07 }); if (van) { k.caixa(1.5, .5, .82, c, -.16, .42, 0, { b: .07 }); k.caixa(1.3, .22, .835, v, -.1, .6, 0, { b: .02 }); k.caixa(.03, .24, .68, v, .59, .58, 0, { b: .01 }); } else { k.caixa(1.02, .27, .76, v, -.1, .43, 0, { b: .1 }); k.caixa(.72, .035, .7, c, -.12, .69, 0, { b: .015 }); }
-    const chrome=tinta(0xb4bec7,.23,.6),trim=tinta(0x35444b,.42,.2);
-    for(const side of [-1,1]){k.caixa(1.45,.018,.024,chrome,-.03,.39,side*.433,{b:0});k.caixa(.13,.024,.027,chrome,-.09,.44,side*.43,{b:.004});k.caixa(.036,.17,.016,trim,-.24,.47,side*.382,{b:0});}
-    k.caixa(.028,.11,.50,trim,.958,.18,0,{b:0});for(let i=0;i<5;i++)k.caixa(.033,.012,.44,chrome,.976,.19+i*.017,0,{b:0});
-    k.caixa(.023,.07,.20,P.branco,-.977,.25,0,{b:0});
-    k.caixa(1.96, .07, .84, {...P.preto,l:'brushedTrim'}, 0, .13, 0, { b: .02 }); for (const a of [-.6, .6]) for (const s of [-1, 1]) { k.cil(.16, .16, .1, {...P.borracha,l:'rubberTread'}, a, .11, s * .39, 16, { rx: Math.PI / 2 }); k.cil(.09, .09, .11, {...P.cromo,l:'brushedTrim'}, a, .105, s * .395, 10, { rx: Math.PI / 2 });for(let j=0;j<5;j++){const f=j*Math.PI*2/5;k.cil(.012,.012,.013,P.grafite,a+Math.cos(f)*.059,.15+Math.sin(f)*.059,s*.451,6,{rx:Math.PI/2,b:0});} }
-    for (const s of [-1, 1]) { k.caixa(.03, .07, .17, luz(0xfff0d0, 3.5), .955, .29, s * .29, { b: .008 }); k.caixa(.03, .06, .17, luz(0xff2a20, 2.2), -.955, .32, s * .3, { b: .008 }); k.caixa(.06, .05, .08, c, .32, .47, s * .46, { b: .015 });k.caixa(.008,.032,.054,v,.286,.48,s*.46,{b:.002});
-      k.caixa(.48,.016,.018,trim,-.32,.435,s*.425,{b:0});k.caixa(.026,.235,.012,trim,-.18,.185,s*.435,{b:0}); }
-  });
-}
+export function carro(k,x,z,ry,cor,van,opts={}){k.em(x,-.09,z,ry,0,0,k=>carModel(k,cor,van,opts));}
+
 function poste(k, x, z, dx, dz) { k.cil(.07, .09, .14, P.grafite, x, -.1, z, 10); k.cil(.028, .04, 3.1, P.grafite, x, 0, z, 8); k.tubo([[x, 3.05, z], [x + dx * .25, 3.26, z + dz * .25], [x + dx * .75, 3.3, z + dz * .75]], .024, P.grafite); k.caixa(dx ? .4 : .14, .045, dz ? .4 : .14, P.grafite, x + dx * .85, 3.27, z + dz * .85); k.caixa(dx ? .34 : .1, .012, dz ? .34 : .1, luz(0xffd49a, 9), x + dx * .85, 3.258, z + dz * .85, { b: 0 }); }
 const canteiro = (k, d, x, z, w, B, ry = 0) => k.em(x, 0, z, ry, 0, 0, k => { const m={c:0xb9b3a8,r:.92,l:'envConcrete'};k.caixa(w,.055,.56,m,0,-.05,0,{b:.009});for(const s of [-1,1]){k.caixa(.05,.305,.56,m,s*(w-.05)/2,.005,0,{b:.005});k.caixa(w-.1,.305,.05,m,0,.005,s*.255,{b:.005});}k.caixa(w-.11,.013,.45,{...P.terra,l:'envSoil'},0,.265,0,{b:0}); const n = Math.round(w / .42); for (let i = 0; i < n; i++) { const px = -w / 2 + (i + .5) * w / n; moita(k, d, px, .27, (d.r() - .5) * .1, .22 + d.r() * .05, B.folha, { n: 11, neve: B.neve }); if (!B.neve) tufo(k, d, CEL.flores, px + .15, .3, .16, .3, .34, 0xffffff, 1.1); } });
 function parada(k, x, z) { // ponto de ônibus com painel aceso

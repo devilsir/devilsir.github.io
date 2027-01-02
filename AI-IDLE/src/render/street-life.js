@@ -4,6 +4,7 @@ import { P,luz,tinta } from './models3d.js';
 import { streetLayout,shopRoute,lightPhase,vehicleStep,clearCrosswalk,movePoint } from './street-layout.js';
 import { streetShop,streetBus,streetDog,streetProp } from './street-models.js';
 import { animar } from './pessoas.js';
+import {vehicleWheels,rotateVehicleWheels,busDoors,setBusDoor} from './vehicle-models.js';
 import {bikeLane,bikeModel,tickBike} from './urban-activity.js';
 
 function sign(text,color,w=2.3,h=.32){
@@ -47,7 +48,7 @@ export function createStreetLife(R,cen,st,gente){
  const signs=[],openSigns=[],people=[],shoppers=[],shopDoors=[];
  for(const [i,shop] of l.shop.entries()){
   const k=new Lote(),g=new THREE.Group();streetShop(k,shop.type,shop);k.malhas(R,g,0,2);g.position.set(shop.x,-.05,shop.z);root.add(g);
-  const label=sign(shop.name,'#'+shop.color.toString(16).padStart(6,'0'));label.rotation.y=Math.PI;label.position.set(0,2.1,-1.09);g.add(label);signs.push(label);
+  const label=sign(shop.name,'#'+shop.color.toString(16).padStart(6,'0'),2.30,.235);label.rotation.y=Math.PI;label.position.set(0,1.948,-1.125);g.add(label);signs.push(label);
   const opened=sign('ABERTO','#387b62',.58,.15),closed=sign('FECHADO','#975655',.58,.15);
   for(const status of [opened,closed]){status.rotation.y=Math.PI;status.position.set(-.83,1.49,-1.105);g.add(status);}closed.visible=false;openSigns.push({opened,closed});
   if(shop.type==='market'){
@@ -68,10 +69,10 @@ export function createStreetLife(R,cen,st,gente){
  const indicator=sign('PEDESTRES','#424d55',.66,.22);indicator.position.set(l.cross-1.55,1.38,l.z-.21);indicator.rotation.y=Math.PI/2;root.add(indicator);
  const pedestrianLight=new THREE.Mesh(new THREE.BoxGeometry(.14,.14,.14),new THREE.MeshBasicMaterial({color:0xdd4947,toneMapped:false}));pedestrianLight.material.userData.solto=1;pedestrianLight.position.set(l.cross-1.55,1.54,l.z-.21);root.add(pedestrianLight);
  const cross=actor(gente(20,l.cross,l.z-.23,{}),[l.cross,l.z-.23]);cross.angle=0;
- const busK=new Lote(),busG=new THREE.Group();streetBus(busK);busK.malhas(R,busG,0,2);root.add(busG);
+ const busK=new Lote(),busG=new THREE.Group();streetBus(busK,{dynamic:true});busK.malhas(R,busG,0,2);const wheels=vehicleWheels(R,busG,'bus');root.add(busG);
  const busSign=sign('ÔNIBUS 01','#29475a',.68,.14);busSign.position.set(-.45,1.11,-.48);busSign.rotation.y=Math.PI;busG.add(busSign);const bs2=sign('ÔNIBUS 01','#29475a',.68,.14);bs2.position.set(-.45,1.11,.48);busG.add(bs2);
- const doors=[];for(const s of [-1,1]){const k=new Lote(),g=new THREE.Group();k.caixa(.275,.96,.036,P.grafite,0,0,0,{b:.008});k.caixa(.22,.43,.041,tinta(0x597a91,.18,.12),0,.45,-.004,{b:.008});k.malhas(R,g,0,2);g.position.set(.63+s*.14,.31,-.475);busG.add(g);doors.push({g,s});}
- const x=l.busX-14,bus={g:busG,x,dir:1,half:1.79,vel:4.4,v:3,stop:l.busX,phase:'approach',dwell:0,doors};busG.position.set(x,-.065,l.busZ);
+ const doors=busDoors(R,busG);
+ const x=l.busX-14,bus={g:busG,x,dir:1,half:1.79,vel:4.4,v:3,stop:l.busX,phase:'approach',dwell:0,doors,wheels};busG.position.set(x,-.065,l.busZ);
  const waiting=actor(gente(21,l.stop-.03,l.z-.24,{}),[l.stop-.03,l.z-.24]);waiting.angle=0;
  const alight=actor(gente(22,l.stop+.63,l.z-.25,{}),[l.stop+.63,l.z-.25]);alight.g.visible=false;
  const lane=bikeLane(l),bike=bikeModel(R,gente(28,lane.x0,lane.z,{}),lane);root.add(bike.g);
@@ -87,7 +88,7 @@ export function tickStreetLife(life,cars,dt,t,weather,daylight,sombra,quality=1,
  for(const p of [...L.chats,L.walker,L.cross,L.waiting,L.alight])if(p.gc)p.gc.visible=umbrella;
  for(const s of L.shoppers)if(s.p.gc)s.p.gc.visible=umbrella&&!['enter','pay','leave'].includes(s.phase);
  for(const p of L.people)if(p.gc)p.gc.visible=false;
- for(const d of L.shopDoors){const current=L.shopOwner.get(d.shop.index),target=open&&current&&['enter','leave','pay'].includes(current.phase)?1:0;d.amount+=Math.sign(target-d.amount)*Math.min(Math.abs(target-d.amount),dt*4);for(const o of d.doors)o.g.position.x=.78+o.side*(.22+.40*d.amount);}
+ for(const d of L.shopDoors){const current=L.shopOwner.get(d.shop.index),target=open&&current&&['enter','leave','pay'].includes(current.phase)?1:0;d.amount+=Math.sign(target-d.amount)*Math.min(Math.abs(target-d.amount),dt*4);for(const o of d.doors)o.g.position.x=.78+o.side*(.22+(o.side>0?.275:.40)*d.amount);}
 for(const v of L.openSigns){v.opened.visible=open;v.closed.visible=!open;}
  let light=lightPhase(L.clock);
  if(L.crossing)light={...light,color:'red'};
@@ -100,17 +101,17 @@ for(const v of L.openSigns){v.opened.visible=open;v.closed.visible=!open;}
  const weatherSlow=Math.max(weather.cheia||0,(weather.neve||0)*.6,(weather.areia||0)*.5);
  for(const c of traffic.slice().sort((a,b)=>a.dir===b.dir?(b.x-a.x)*a.dir:a.dir-b.dir)){
   if(c.fora)continue;
-  const wrapped=vehicleStep(c,traffic,l,light,dt,weatherSlow);
+  const xBefore=c.x,wrapped=vehicleStep(c,traffic,l,light,dt,weatherSlow);
   if(wrapped){
    const neighbors=traffic.filter(o=>o!==c&&o.dir===c.dir&&Math.abs(o.x-c.x)<4);
    if(neighbors.length)c.x=Math.min(c.x*c.dir,...neighbors.map(o=>o.x*c.dir-(o.half||.98)-c.half-.5))*c.dir;
    if(c===bus){bus.phase='approach';bus.stop=l.busX;bus.dwell=0;L.waiting.pos=[l.stop-.03,l.z-.24];L.waiting.g.visible=true;L.alight.g.visible=false;}
   }
   if(c===bus&&bus.phase==='approach'&&Math.abs(bus.x-l.busX)<.055){bus.x=l.busX;bus.v=0;bus.phase='boarding';bus.dwell=0;L.alight.pos=[l.stop,l.busZ-.5];L.alight.g.visible=!deliveryActive;}
-  c.g.position.x=c.x;if(c!==bus)c.g.position.y=Math.sin(t*11+c.vel)*.003;
+  rotateVehicleWheels(c.wheels,wrapped?Math.abs(c.v*dt):Math.abs(c.x-xBefore));c.g.position.x=c.x;if(c!==bus)c.g.position.y=Math.sin(t*11+c.vel)*.003;
  }
  const doorOpen=bus.phase==='boarding'?Math.min(1,bus.dwell*2.5,Math.max(0,(7-bus.dwell)*2.5)):0;
- for(const o of bus.doors)o.g.position.x=.63+o.s*(.14+.28*doorOpen);
+ setBusDoor(bus.doors,doorOpen);
  if(bus.phase==='boarding'&&!deliveryActive){
   if(bus.dwell<.15&&!L.alight.g.visible)L.alight.g.visible=true;
   if(bus.dwell<2.4)act(L.alight,[l.stop+.52,l.z-.28],'parado',t,dt,1.1);

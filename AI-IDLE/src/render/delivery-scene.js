@@ -63,14 +63,14 @@ export function updateDeliveryProps(props, count, incomingCount, truck, reduced,
     if(!active&&props.unloading>0)props.unloading=0;
   }
   if (truck.fora || (props.unloading>=3.8)) props.inFlight=0;
-  const delivering=!reduced && active && props.unloading<3.8 && count>0;
+  const delivering=!reduced&&active&&props.unloading>=.28&&props.unloading<3.8&&count>0;
   props.moving.visible=delivering;
   if (props.cart) props.cart.visible=delivering;
   if(delivering) {
-    const p=truck.g.position, sec=props.unloading;
-    const from=[p.x-1.7,.65,p.z-.42], cartStart=[from[0],.44,from[2]-.48], end=[props.x+.48,.34,props.z];
+    const p=truck.g.position,sec=(props.unloading-.28)*3.8/(3.8-.28);
+    const from=[p.x-1.43,.68,p.z],rear=[p.x-1.96,.68,p.z],cartStart=[rear[0],.44,rear[2]-.62],end=[props.x+.48,.34,props.z];
     let cargo, trolley;
-    if(sec<.65) { cargo=parcelPose(sec/.65,from,cartStart); trolley=cartStart; }
+    if(sec<.31){cargo=parcelPose(sec/.31,from,rear);trolley=cartStart;}else if(sec<.65){cargo=parcelPose((sec-.31)/.34,rear,cartStart);trolley=cartStart;}
     else if(sec<3.25) { trolley=parcelPose((sec-.65)/2.6,[cartStart[0],.44,cartStart[2]],[end[0],.44,end[2]+.44]); trolley[1]=.44; cargo=trolley; }
     else { trolley=[end[0],.44,end[2]+.44]; cargo=parcelPose((sec-3.25)/.55,trolley,end); }
     if(props.cart) props.cart.position.set(trolley[0],-.045,trolley[2]);

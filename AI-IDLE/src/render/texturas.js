@@ -7,6 +7,7 @@ import {URBAN_SURFACES} from './urban-materials.js';
 import {NPC_SURFACES} from './npc-materials.js';
 import {FURNITURE_SURFACES} from './furniture-materials.js';
 import {ENVIRONMENT_SURFACES} from './environment-materials.js';
+import {VEHICLE_SURFACES} from './vehicle-materials.js';
 
 const TAB = (() => { let s = 1234567; const t = new Float32Array(4096); for (let i = 0; i < 4096; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; t[i] = s / 0x7fffffff; } return t; })();
 export const rnd2 = (x, y, s = 0) => TAB[((x * 73 + y * 179 + s * 911) & 0x7fffffff) & 4095];
@@ -90,7 +91,7 @@ const DEF = {
     o[0] = k; o[1] = k * .98; o[2] = k * .94; o[3] = r; o[4] = h; o[5] = e; } },
   telha: { esc: 1.6, f: 4, g(u, v, o) { const a = (u * 8) % 1, b = (v * 5) % 1, t = rnd2(Math.floor(u * 8), Math.floor(v * 5), 81), s = Math.sin(a * Math.PI); const k = .52 + s * .3 + t * .2 - (b < .12 ? .25 : 0); o[0] = k; o[1] = k * .97; o[2] = k * .95; o[3] = 1; o[4] = s * .8 + (1 - b) * .6; } },
 };
-Object.assign(DEF,URBAN_SURFACES,NPC_SURFACES,FURNITURE_SURFACES,ENVIRONMENT_SURFACES);
+Object.assign(DEF,URBAN_SURFACES,NPC_SURFACES,FURNITURE_SURFACES,ENVIRONMENT_SURFACES,VEHICLE_SURFACES);
 export const NOMES = Object.keys(DEF), CAMADA = Object.fromEntries(NOMES.map((n, i) => [n, i])), ESCALA = NOMES.map(n => DEF[n].esc), EMISSIVA = CAMADA.srv;
 
 export function criarTexturas(tam = 256, aniso = 4) {
