@@ -28,7 +28,7 @@ export const kindName = k => KINDS[k] || k;
 function fire(S, e, extra = {}) {
   const ev = { id: e.id + (extra.sfx || ''), t: extra.t || e.t, kind: e.kind || 'ficcao', d0: day(S),cal0:calendarDay(S), dur: e.dur || 60, ramp: e.ramp || 1, fx: e.fx, reg: e.reg, trend: e.trend, mor: e.mor, clima: e.clima, tempo: e.tempo, region: extra.region ??= e.region, int: extra.int ?? 1, apiDown: e.apiDown, vendor: extra.vendor, cf: extra.cf };
   S.events.push(ev); S.fired[ev.id] = S.hour;
-  const n = { h: S.hour, id: ev.id, t: ev.t, kind: ev.kind, f: e.f || e.c, c: e.c, areas: e.areas || [], src: e.src, chk: e.chk, dur: ev.dur, int: ev.int, date: e.date, human: e.human, fx: e.fx, region: extra.region, reg: e.reg, mor: e.mor, cf: extra.cf, ethics:e.ethics };
+  const n = { h: S.hour, id: ev.id, t: ev.t, kind: ev.kind, f: e.f || e.c, c: e.c, areas: e.areas || [], src: e.src, chk: e.chk, dur: ev.dur, int: ev.int, date: e.date, human: e.human, fx: e.fx, region: extra.region, reg: e.reg, mor: e.mor, cf: extra.cf, ethics:e.ethics, social:e.soc?Object.fromEntries(Object.entries(e.soc).map(([k,v])=>[k,v*(extra.region?1:.6)])):null };
   S.news.unshift(n); if (S.news.length > 120) S.news.length = 120;
   if (e.soc) for (const r of Object.keys(REGIONS)) if (!extra.region || r === extra.region) for (const g in e.soc) S.society[r].groups[g].tmp += e.soc[g] * (extra.region ? 1 : .6);
   if (e.cheia) for (const r in S.society) if (!extra.region || r === extra.region) S.society[r].res = Math.min(100, (S.society[r].res ?? 75) + e.cheia);

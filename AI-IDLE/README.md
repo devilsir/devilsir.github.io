@@ -315,3 +315,7 @@ A copa e os sofás existentes, inclusive sofás no pátio, podem ser usados. For
 - `src/render/globe-map.js`: seleção de textura, orçamento de pixels por dispositivo, filtragem mipmap, fallback assíncrono com descarte de texturas obsoletas, projeção na esfera, rotas com raio constante, visibilidade e colisão das etiquetas.
 - `src/render/globe.js` e `world.js`: globo detalhado com luz solar, nuvens suavizadas, cidades e El Niño/La Niña preservados, marcador selecionável, qualidade de tela ajustada para o globo independentemente da cena local.
 - `tests/globe-hd.mjs`: dimensões e leitura de pixels reais, coordenadas terra/água, polos e dateline, correspondência UV, rotas, etiquetas, limites de memória/resolução, falhas e trocas de textura; exercita createGlobe/OrbitControls com renderer de teste.
+
+## Contexto editorial do telejornal
+
+`src/ui/news-context.js` mantém narrativas e fontes primárias por evento, com fatos verificados, projeções identificadas e contexto econômico/social separado dos efeitos de jogo. `src/ui/tv-context-art.js` desenha onze temas animados de apoio, sem dependências externas. Notícias com contexto ganham três páginas (manchete, contexto, impacto); as demais mantêm o fluxo original. O histórico usa a mesma narrativa. `tests/tv-context.mjs` verifica cobertura, animação, pausas, efeitos e fontes, com exportação opcional dos SVGs reais em TV_RENDER_DIR.

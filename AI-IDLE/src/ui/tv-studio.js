@@ -1,3 +1,4 @@
+import {contextArt} from './tv-context-art.js';
 import {effectGroups,shotAt,effectScale,topicMotion,smooth} from './tv-graphics.js';
 const NS='http://www.w3.org/2000/svg';
 const svg=(tag,attrs={},...children)=>{const e=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));for(const c of children)e.appendChild(typeof c==='string'?document.createTextNode(c):c);return e;};
@@ -35,7 +36,7 @@ export function mouthShapes(text){
 }
 const mouths={closed:'M169 96Q178 98 187 96Q178 100 169 96Z',small:'M171 96Q178 93 185 96Q178 101 171 96Z',wide:'M169 95Q178 91 187 95Q184 107 178 107Q172 107 169 95Z',round:'M173 95Q178 91 183 95Q185 104 178 105Q171 104 173 95Z',smile:'M167 95Q178 92 189 95Q181 103 167 95Z'};
 export function presenter(){
- const icons=makeIcons();
+ const icons=makeIcons(),broll=contextArt();
  const node=document.createElement('div');node.className='tv-screen';node.setAttribute('aria-hidden','true');
  const mouth=path(mouths.closed,'#753f44',{class:'tv-mouth',stroke:'#874d4d','stroke-width':'.6'});
  const eyes=group('tv-eyes',ellipse(165,77,5.3,3.5,'#f5ded0'),ellipse(191,77,5.3,3.5,'#f5ded0'),ellipse(165,77,2.5,3,ink),ellipse(191,77,2.5,3,ink),ellipse(164.2,76.1,.8,.8,'white'),ellipse(190.2,76.1,.8,.8,'white'));
@@ -111,18 +112,19 @@ export function presenter(){
    rect(0,0,384,208,'url(#tv-back)'),grid,path('M0 15L384 0V15L0 35ZM0 128L384 145V161L0 145Z','#294b5f'),line('M0 35L384 15M0 145l384 16','#6fbdcc',1.1),
    sideWall,
    group('tv-wall-monitor',rect(255,37,109,91,'#122e40',5,{stroke:'#508190'}),topic,line('M270 104h72','#4c778b',1),signal,topicText),
-   anchor,board,
+   anchor,board,broll.node,
    rect(0,181,384,27,'#112438'),rect(0,181,384,2,'#61c9c8'),lower,effect,
    rect(12,10,76,18,'#bd4450',3),ellipse(21,19,3,3,'#ffe7d9',{class:'tv-live-dot'}),txt(29,22,'BOLETIM',8.4,'#fff',{'font-weight':'800','letter-spacing':'1.1'}),
    txt(371,21,'AI / NEWS',11,'#a4dce2',{'text-anchor':'end','font-weight':'800','letter-spacing':'1.3'}),sweep,bumper);
  node.appendChild(studio);
- let frames=['closed'],elapsed=0,duration=1,page=0,wasReduced=false,topicId='chip',groups=[[]],effectList=[],currentGroup=-1;
+ let frames=['closed'],elapsed=0,duration=1,page=0,pageKind='headline',wasReduced=false,topicId='chip',groups=[[]],effectList=[],currentGroup=-1;
  function pose(t,reduced=false){
   const shot=shotAt(t,duration,groups.length,reduced),intro=shot.intro;
   const anchorMove=page?intro:0;
   anchor.setAttribute('transform','translate('+(-31*anchorMove).toFixed(2)+' '+(49*anchorMove).toFixed(2)+') scale('+(1-.32*anchorMove).toFixed(3)+')');
   sideWall.setAttribute('opacity',String(1-.94*anchorMove));
-  board.setAttribute('opacity',String(page?intro:0));
+  board.setAttribute('opacity',String(pageKind==='impact'?intro:0));
+  broll.pose(t,reduced,pageKind==='context');
   board.setAttribute('transform','translate('+((1-intro)*18).toFixed(2)+' 0)');
   if(shot.index!==currentGroup){currentGroup=shot.index;const list=groups[shot.index];boardPage.textContent=(shot.index+1)+'/'+groups.length;empty.setAttribute('opacity',list.length?'0':'1');bars.forEach(({row,label,val},i)=>{const e=list[i];row.setAttribute('opacity',e?'1':'0');label.textContent=e?.label||'';val.textContent=e?.rendered||'';});}
   bars.forEach(({bar},i)=>{const e=groups[shot.index]?.[i];const w=e?Math.abs(e.delta)/effectScale(effectList,e.unit)*103*shot.reveal:0;bar.setAttribute('width',w.toFixed(2));bar.setAttribute('x',String(e?.delta<0?260-w:260));bar.setAttribute('fill',e?.delta<0?'#86acd9':'#75d6c5');});
@@ -155,5 +157,5 @@ export function presenter(){
   sweep.setAttribute('opacity',String(reduced||t>=.6?0:.65*(1-t/.6)));
   sweep.setAttribute('transform','translate(0 '+Math.min(208,t/.6*208).toFixed(1)+')');
  }
- return {node,story(n,s,p,text,total){page=p;elapsed=0;duration=total;frames=mouthShapes(text);const [label,icon]=topicFor(n);topicId=icon;mapArt.replaceChildren(...miniArt[icon]());miniLabel.textContent={chip:'CONECTIVIDADE',energy:'REDE DE ENERGIA',cargo:'ROTAS COMERCIAIS',weather:'CLIMA REGIONAL',people:'REDE SOCIAL',chart:'INDICADORES'}[icon];effectList=s.effects;groups=effectGroups(effectList);currentGroup=-1;topic.replaceChildren(...icons[icon].map(x=>x.cloneNode(true)));topicText.textContent=label;lower.textContent=p?'EFEITOS NO JOGO':'MANCHETE';effect.textContent=p?'DADOS DO BOLETIM':label;pose(0);},update(dt,paused,reduced){if(reduced){if(!wasReduced)pose(0,true);wasReduced=true;return;}wasReduced=false;if(!paused){elapsed=Math.min(duration,elapsed+Math.max(0,dt));pose(elapsed);}},get elapsed(){return elapsed;}};
+ return {node,story(n,s,p,text,total,kind){page=p;pageKind=kind||(p?'impact':'headline');broll.set(s.topic);elapsed=0;duration=total;frames=mouthShapes(text);const [oldLabel,icon]=topicFor(n),label=({trade:'LOGÍSTICA',water:'ENERGIA E ÁGUA',chip:'TECNOLOGIA',civil:'CIDADANIA',science:'CIÊNCIA',medicine:'SAÚDE',math:'MATEMÁTICA',privacy:'PRIVACIDADE',law:'REGULAÇÃO',media:'MÍDIA',people:'TRABALHO'})[s.topic]||oldLabel;topicId=icon;mapArt.replaceChildren(...miniArt[icon]());miniLabel.textContent={chip:'CONECTIVIDADE',energy:'REDE DE ENERGIA',cargo:'ROTAS COMERCIAIS',weather:'CLIMA REGIONAL',people:'REDE SOCIAL',chart:'INDICADORES'}[icon];effectList=s.effects;groups=effectGroups(effectList);currentGroup=-1;topic.replaceChildren(...icons[icon].map(x=>x.cloneNode(true)));topicText.textContent=label;lower.textContent=pageKind==='context'?'ENTENDA O CONTEXTO':pageKind==='impact'?'EFEITOS NO JOGO':'MANCHETE';effect.textContent=pageKind==='impact'?'DADOS DO BOLETIM':label;pose(0);},update(dt,paused,reduced){if(reduced){if(!wasReduced)pose(0,true);wasReduced=true;return;}wasReduced=false;if(!paused){elapsed=Math.min(duration,elapsed+Math.max(0,dt));pose(elapsed);}},get elapsed(){return elapsed;}};
 }
