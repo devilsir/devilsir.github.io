@@ -33,6 +33,18 @@ export class Lote {
   /** Tronco de cone com bordas chanfradas: r1 = raio do topo, r2 = raio da base (ordem do Three.js) */
   cil(r1, r2, h, m, x = 0, y = 0, z = 0, seg = 14, o = {}) {
     const B = this.buf[m.q || 'op'], b = o.b ?? Math.min(.014, h * .2, Math.max(r1, r2) * .25), es = ESCALA[CAMADA[m.l || 'liso']], t = Math.hypot(h, r2 - r1), ny = (r2 - r1) / t, nr = h / t, H = h / 2; this._pre(x, y + H, z, o);
+    if(m.l?.startsWith('furniture')){
+      const bevel=Math.max(0,Math.min(b,h*.45,Math.min(r1,r2)*.85)),rows=bevel>1e-8?[[r2-bevel,-H],[r2,-H+bevel],[r1,H-bevel],[r1-bevel,H]]:[[r2,-H],[r1,H]],arc=Math.max(r1,r2),ids=[];
+      const slopes=rows.slice(1).map(([r,y],i)=>new THREE.Vector2(y-rows[i][1],rows[i][0]-r).normalize());
+      for(let j=0;j<rows.length;j++){const [r,yy]=rows[j],before=slopes[Math.max(0,j-1)],after=slopes[Math.min(slopes.length-1,j)],n=before.clone().add(after).normalize(),q=[];
+        for(let i=0;i<=seg;i++){const a=i/seg*Math.PI*2,c=Math.cos(a),s=Math.sin(a);q.push(this._v(B,m,c*r,yy,s*r,c*n.x,n.y,s*n.x,a*arc/es,yy/es));}ids.push(q);
+      }
+      for(let j=0;j<ids.length-1;j++)for(let i=0;i<seg;i++)B.i.push(ids[j][i],ids[j+1][i],ids[j+1][i+1],ids[j][i],ids[j+1][i+1],ids[j][i+1]);
+      for(const [j,sign] of [[0,-1],[rows.length-1,1]]){const [r,yy]=rows[j],center=this._v(B,m,0,yy,0,0,sign,0,0,0),ring=[];
+        for(let i=0;i<=seg;i++){const a=i/seg*Math.PI*2,x=Math.cos(a)*r,z=Math.sin(a)*r;ring.push(this._v(B,m,x,yy,z,0,sign,0,x/es,z/es));}
+        for(let i=0;i<seg;i++)sign>0?B.i.push(center,ring[i+1],ring[i]):B.i.push(center,ring[i],ring[i+1]);
+      }return this;
+    }
     const A = [[Math.max(0, r2 - b), -H, 0, -1], [r2, -H + b, nr, ny], [r1, H - b, nr, ny], [Math.max(0, r1 - b), H, 0, 1]], id = [];
     for (const [r, yy, n, k] of A) { const l = []; for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); l.push(this._v(B, m, c * r, yy, s * r, c * n, k, s * n, n ? a * Math.max(r1, r2) / es : c * r / es, n ? yy / es : s * r / es)); } id.push(l); }
     for (let j = 0; j < 3; j++) for (let i = 0; i < seg; i++) B.i.push(id[j][i], id[j + 1][i], id[j + 1][i + 1], id[j][i], id[j + 1][i + 1], id[j][i + 1]);

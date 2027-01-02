@@ -18,14 +18,14 @@ export function sculptedSolid(k,profiles,m,x=0,y=0,z=0,o={}){
   for(let j=0;j<=n;j++){
    const i=j%n,pr=p[(i+n-1)%n],nx=p[(i+1)%n];if(j)u+=vec(p[i]).distanceTo(vec(p[(i+n-1)%n]));
    const tangent=vec(nx).sub(vec(pr)),vertical=vec(rings[Math.min(a+1,rings.length-1)][i]).sub(vec(rings[Math.max(a-1,0)][i])),normal=vertical.cross(tangent).normalize();if(normal.lengthSq()<.1)normal.set(p[i][0],0,p[i][2]).normalize();
-   row.push(k._v(B,m,...p[i],...normal.toArray(),u/es,p[i][1]/es));
+   row.push(k._v(B,m,...p[i],...normal.toArray(),(m.gira?p[i][1]:u)/es,(m.gira?u:p[i][1])/es));
   }
   ids.push(row);
  }
  for(let a=0;a<rings.length-1;a++)for(let j=0;j<n;j++)B.i.push(ids[a][j],ids[a+1][j],ids[a+1][j+1],ids[a][j],ids[a+1][j+1],ids[a][j+1]);
  for(const [idx,sign] of [[0,-1],[rings.length-1,1]]){
-  const p=rings[idx],q=p.reduce((a,v)=>a.map((x,i)=>x+v[i]/n),[0,0,0]),center=k._v(B,m,...q,0,sign,0,q[0]/es,q[2]/es);
-  const r=p.map(v=>k._v(B,m,...v,0,sign,0,v[0]/es,v[2]/es));
+  const p=rings[idx],q=p.reduce((a,v)=>a.map((x,i)=>x+v[i]/n),[0,0,0]),center=k._v(B,m,...q,0,sign,0,(m.gira?q[2]:q[0])/es,(m.gira?q[0]:q[2])/es);
+  const r=p.map(v=>k._v(B,m,...v,0,sign,0,(m.gira?v[2]:v[0])/es,(m.gira?v[0]:v[2])/es));
   for(let i=0;i<n;i++)sign>0?B.i.push(center,r[(i+1)%n],r[i]):B.i.push(center,r[i],r[(i+1)%n]);
  }
  return k;

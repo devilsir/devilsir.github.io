@@ -10,12 +10,18 @@ const styles=[
 ];
 export const HAIR_STYLES=styles.map(x=>x.id);
 function addMesh(k,material,verts,uv,indices,flip=false){
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));if(flip)for(let i=0;i<indices.length;i+=3)[indices[i+1],indices[i+2]]=[indices[i+2],indices[i+1]];g.setIndex(indices);g.computeVertexNormals();const n=g.attributes.normal;for(let i=0;i<n.count;i++){const a=V(n.getX(i),n.getY(i),n.getZ(i));if(a.lengthSq()<1e-10)n.setXYZ(i,0,1,0);else if(Math.abs(a.length()-1)>.001)n.setXYZ(i,...a.normalize().toArray());}k.geo(g,material,0,0,0,{uv:1});
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));if(flip)for(let i=0;i<indices.length;i+=3)[indices[i+1],indices[i+2]]=[indices[i+2],indices[i+1]];g.setIndex(indices);g.computeVertexNormals();const n=g.attributes.normal,duplicates=new Map();
+ for(let i=0;i<n.count;i++){const key=verts.slice(i*3,i*3+3).map(x=>Math.round(x*1e7)).join(',');let entry=duplicates.get(key);if(!entry){entry={sum:V(0,0,0),ids:[]};duplicates.set(key,entry);}entry.ids.push(i);entry.sum.add(V(n.getX(i),n.getY(i),n.getZ(i)));}
+ for(const {sum,ids} of duplicates.values()){if(sum.lengthSq()<1e-10)sum.set(0,1,0);else sum.normalize();for(const i of ids)n.setXYZ(i,...sum.toArray());}
+ k.geo(g,material,0,0,0,{uv:1});
 }
 function thetaLimit(phi,s,under){
  const a=Math.cos(phi),side=Math.abs(Math.sin(phi));
  const front=under?1.08:s.id==='swept'?1.16:1.10;
- return a>=0?front+(1.48-front)*Math.pow(1-a,.75):1.48+.48*Math.pow(-a,.83)+(s.id==='coily'?.07:0);
+ const base=a>=0?front+(1.48-front)*Math.pow(1-a,.75):1.48+.48*Math.pow(-a,.83)+(s.id==='coily'?.07:0);
+ if(under)return base;
+ const fringe=a>=0?(.026*Math.sin(phi*7)+.018*Math.sin(phi*13))*a+.022*Math.sin(phi*3)*(1-a):.017*Math.sin(phi*9);
+ return base+fringe;
 }
 function volume(theta,phi,s,under){
  const f=Math.sin(theta),ca=Math.cos(phi),base=under?.0036:s.thick;
@@ -24,7 +30,9 @@ function volume(theta,phi,s,under){
  if(!under&&s.id==='taper')height+=.010*Math.exp(-(((theta-.32)/.65)**2));
  if(!under&&s.id==='coily')height+=.007*Math.cos(phi*13+theta*19)*Math.cos(theta*12);
  if(!under&&s.id==='short-waves')height+=.004*Math.sin(theta*12+phi*4);
+ if(!under&&['long-straight','bob','ponytail','bun'].includes(s.id))height+=.0024*Math.cos(phi*9+Math.sin(theta*3)*1.5)*Math.sin(theta)**1.3;
  if(!under&&s.id==='curly')height+=.005*Math.sin(theta*15-phi*9);
+ if(!under&&s.id==='taper')height*=.35+.65*(1-smooth((theta-.65)/.85));
  return Math.max(.0025,height);
 }
 function scalpPoint(theta,phi,s,under,edge=0){
@@ -36,7 +44,7 @@ function shell(k,mat,s,under){
  const n=24,rows=8,verts=[],uv=[],ix=[],stride=n+1;
  for(let j=0;j<=rows+1;j++)for(let i=0;i<=n;i++){
   const phi=i/n*TAU,theta=j===rows+1?thetaLimit(phi,s,under):.005+(thetaLimit(phi,s,under)-.005)*j/rows;
-  const a=scalpPoint(theta,phi,s,under,j===rows+1?1:0);verts.push(...a.toArray());uv.push(phi*.135,theta*.14);
+  const a=scalpPoint(theta,phi,s,under,j===rows+1?1:0);verts.push(...a.toArray());uv.push(phi/TAU*.125*7,theta*.14);
  }
  for(let j=0;j<rows+1;j++)for(let i=0;i<n;i++){const a=j*stride+i;ix.push(a,a+stride,a+1,a+1,a+stride,a+stride+1);}
  // Surface parameter starts at crown and advances downwards. Correct the winding once.
@@ -62,7 +70,7 @@ function lock(k,mat,points,radius,{steps=9,segments=7,twist=0,elliptic=.76,braid
  const curve=new THREE.CatmullRomCurve3(points.map(p=>V(...p)),false,'catmullrom',.25),frames=curve.computeFrenetFrames(steps,false),verts=[],uv=[],ix=[],stride=segments+1,length=curve.getLength();
  for(let j=0;j<=steps;j++){
   const t=j/steps,center=curve.getPointAt(t),r=radius*(.86+.18*Math.sin(t*Math.PI))*Math.pow(Math.max(.014,1-t),.31);
-  for(let i=0;i<=segments;i++){const a=i/segments*TAU+twist*t,bump=braid?1+.17*Math.cos(a*3+t*18):1+.08*Math.cos(a*3+t*5);const q=center.clone().addScaledVector(frames.normals[j],r*Math.cos(a)*bump).addScaledVector(frames.binormals[j],r*Math.sin(a)*elliptic*bump);verts.push(...q.toArray());uv.push(i/segments*TAU*radius,t*length);}
+  for(let i=0;i<=segments;i++){const a=i/segments*TAU+twist*t,bump=braid?1+.17*Math.cos(a*3+t*18):1+.08*Math.cos(a*3+t*5);const q=center.clone().addScaledVector(frames.normals[j],r*Math.cos(a)*bump).addScaledVector(frames.binormals[j],r*Math.sin(a)*elliptic*bump);verts.push(...q.toArray());uv.push(i/segments*.125*Math.max(1,Math.round(TAU*radius/.125)),t*length);}
  }
  for(let j=0;j<steps;j++)for(let i=0;i<segments;i++){const a=j*stride+i;ix.push(a,a+stride,a+1,a+1,a+stride,a+stride+1);}
  const v=i=>V(...verts.slice(i*3,i*3+3)),a=2*stride+1,normal=v(a+stride).sub(v(a)).cross(v(a+1).sub(v(a))),center=v(a).sub(curve.getPointAt(2/steps));
@@ -70,7 +78,7 @@ function lock(k,mat,points,radius,{steps=9,segments=7,twist=0,elliptic=.76,braid
 }
 function knot(k,mat,x,y,z,r,n=16,rows=8){
  const verts=[],uv=[],ix=[],stride=n+1;
- for(let j=0;j<=rows;j++)for(let i=0;i<=n;i++){const phi=i/n*TAU,theta=.002+(Math.PI-.004)*j/rows,w=.96+.07*Math.cos(phi*5+theta*7);verts.push(x+Math.sin(theta)*Math.sin(phi)*r*w,y+Math.cos(theta)*r*.87,z+Math.sin(theta)*Math.cos(phi)*r*w);uv.push(phi*r,theta*r);}
+ for(let j=0;j<=rows;j++)for(let i=0;i<=n;i++){const phi=i/n*TAU,theta=.002+(Math.PI-.004)*j/rows,w=.96+.07*Math.cos(phi*5+theta*7);verts.push(x+Math.sin(theta)*Math.sin(phi)*r*w,y+Math.cos(theta)*r*.87,z+Math.sin(theta)*Math.cos(phi)*r*w);uv.push(phi/TAU*.125*Math.max(1,Math.round(TAU*r/.125)),theta*r);}
  for(let j=0;j<rows;j++)for(let i=0;i<n;i++){const a=j*stride+i;ix.push(a,a+stride,a+1,a+1,a+stride,a+stride+1);}
  const v=i=>V(...verts.slice(i*3,i*3+3)),a=4*stride+3,normal=v(a+stride).sub(v(a)).cross(v(a+1).sub(v(a))),center=v(a).sub(V(x,y,z));addMesh(k,mat,verts,uv,ix,normal.dot(center)<0);
 }
@@ -83,8 +91,8 @@ export function buildHair(k,mat,index,under=false,accent={c:0x445b70,r:.8,l:'npc
    for(let i=0;i<3;i++){const x=-.055+i*.041;lock(k,{...mat,k:1.04},[[x,1.448,.033],[x+.021,1.481,.053],[x+.045,1.465,.082],[x+.038,1.425,.10]],.017,{steps:7,segments:6,elliptic:.65});}
   }
   if(s.id==='coily'||s.id==='curly'){
-   for(let i=0;i<9;i++){const a=.4+i*TAU/9,theta=i%2?.61:.78,p=scalpPoint(theta,a,s,false),r=s.id==='coily'?.025:.030;knot(k,{...mat,k:.98+(i%3)*.035},p.x,p.y-.009,p.z,r,8,5);}
-   knot(k,mat,0,1.488,-.009,s.id==='coily'?.034:.037,10,5);
+   for(let i=0;i<9;i++){const a=.4+i*TAU/9,theta=i%2?.69:.91,p=scalpPoint(theta,a,s,false),r=s.id==='coily'?.024:.029;knot(k,{...mat,k:.99+(i%3)*.021},p.x*.94,p.y-.018,p.z*.94,r,8,5);}
+   knot(k,mat,0,1.478,-.009,s.id==='coily'?.032:.035,10,5);
 
   }
   if(s.id==='bun'){knot(k,mat,0,1.466,-.095,.067);k.toro(.037,.005,accent,0,1.434,-.091,{rx:Math.PI/2,s1:5,s2:14});}
