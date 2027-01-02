@@ -59,11 +59,36 @@ export function moveMod(S, st, id, x, y, r, f = 0) {
   const imp = impedido(m.t, f); if (imp) return no(imp); if (!fits(st, m.t, x, y, r, id, f)) return no('Não cabe aqui.');
   if (f) m.f = f; else delete m.f; delete m.legacyExterior; m.x = x; m.y = y; m.r = r; st._l = null; emit('site', st.id); return yes('Reposicionado.');
 }
+const overlapArea=(a,b)=>Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
+function accessZones(st,f){
+ const zones=[];
+ if(f===0){const q=Math.max(2,Math.round(st.w/2.4)),x=(Math.floor(q/2)+.5)*st.w/q;zones.push({x:x-.85,y:st.h-.8,w:1.7,h:.8,n:'porta principal'});if(st.patio)zones.push({x:st.w-.8,y:st.h*.675-.6,w:.8,h:1.2,n:'porta do pátio'});}
+ if(f==='p')zones.push({x:0,y:st.h*.675-.6,w:.8,h:1.2,n:'acesso ao pátio'});
+ if(typeof f==='number'&&(st.up||st.sub))zones.push({x:st.w-1.7,y:0,w:1.4,h:.9,n:'acesso ao elevador'});
+ return zones;
+}
+export function rotationInfo(st,id){
+ const m=st.mods.find(q=>q.id===id);if(!m||!MODULES[m.t])return no('Módulo não encontrado.');
+ if(st.building)return no('A instalação está em obras.');
+ const f=nivelDe(m),r=((Number(m.r)||0)+1)%4,[cx,cy]=center(m),[w,h]=dims(m.t,r),[ow,oh]=dims(m.t,m.r),x=cx-w/2,y=cy-h/2,T=tamanho(st,f),imp=impedido(m.t,f);
+ if(imp)return no(imp);
+ if(!T||x<0||y<0||x+w>T[0]||y+h>T[1])return no('Não há espaço para girar sem sair da área. Use Mover para reposicionar.');
+ if(!fits(st,m.t,x,y,r,id,f))return no('Outro móvel ou equipamento cobre parte da posição após o giro. Use Mover para liberar espaço.');
+ for(const z of accessZones(st,f))if(overlapArea({x,y,w,h},z)>overlapArea({x:m.x,y:m.y,w:ow,h:oh},z)+1e-8)return no('Girar bloquearia '+z.n+'. Use Mover.');
+ return yes('Giro disponível.',{x,y,r,f});
+}
+export function rotateMod(S,st,id){
+ const info=rotationInfo(st,id);if(!info.ok)return info;
+ const m=st.mods.find(q=>q.id===id);
+ Object.assign(m,{x:info.x,y:info.y,r:info.r});st._l=null;emit('site',st.id);
+ return yes('Girado 90°.');
+}
+export const resaleModule=m=>Math.round(MODULES[m.t].price*.4);
 export function removeMod(S, st, id) {
   const i = st.mods.findIndex(q => q.id === id); if (i < 0) return no('Módulo não encontrado.');
-  if (st.servers.some(v => v.mod === id)) return no('Retire os servidores antes de remover.');
-  const m = st.mods[i], back = Math.round(MODULES[m.t].price * .4); st.mods.splice(i, 1); st._l = null; post(S, 'revenda', back); emit('site', st.id);
-  return yes(`Removido. Revenda: US$ ${back}.`);
+  if (st.servers.some(v => v.mod === id)) return no('Retire os servidores antes de vender.');
+  const m = st.mods[i], back = resaleModule(m); st.mods.splice(i, 1); st._l = null; post(S, 'revenda', back); emit('site', st.id);
+  return yes(`Vendido. Revenda: US$ ${back}.`);
 }
 export function obrasAtivas(st) {
   st.obras ||= {};

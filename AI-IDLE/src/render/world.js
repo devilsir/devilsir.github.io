@@ -136,7 +136,7 @@ export function createWorld(el, getS, opts) {
     mist = particles(0xdcebfa, 260, 1.1, .16); smoke = particles(0x6b7078, 90, .8, .3); root.add(mist.pts, smoke.pts);
     const lz = assarLuz(W, H, dc, [...caixas, ...cen.sombras], luzes, cen.longas); U.tLuz.value.dispose(); U.tLuz.value = lz.t; U.uLuz.value.set(lz.x0, lz.z0, lz.w, lz.h); pintarMapa(st);
     nav.folga();
-    syncActors();animarTelas(S,0); for (const [id, p] of antes) { const w = walkers.get(id); if (!w||w.kind==='p') continue; w.g.position.copy(p); if (w.kind !== 'a' && nav.custo(p.x, p.z) > 6 && ![...assentos.desk, ...assentos.rest, ...assentos.meet].some(a => a.p.distanceTo(p) < .3)) { const q = nav.perto(p.x, p.z); w.g.position.set(q[0], 0, q[1]); } } if (build) setBuild(build.t, build.move); renderer.shadowMap.needsUpdate = true;
+    syncActors();animarTelas(S,0); for (const [id, p] of antes) { const w = walkers.get(id); if (!w||w.kind==='p'||w.kind==='a') continue; w.g.position.copy(p); if (w.kind !== 'a' && nav.custo(p.x, p.z) > 6 && ![...assentos.desk, ...assentos.rest, ...assentos.meet].some(a => a.p.distanceTo(p) < .3)) { const q = nav.perto(p.x, p.z); w.g.position.set(q[0], 0, q[1]); } } if (build) setBuild(build.t, build.move); renderer.shadowMap.needsUpdate = true;
     if (havia) for (const [id, g] of modG) if (!havia.has(id)) assentar(g);
   }
   /** Andares abaixo ou o prédio inteiro, e o subsolo; refeito só quando o nível ou a planta mudam */

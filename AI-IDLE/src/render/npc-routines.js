@@ -48,17 +48,19 @@ export function portalPoint(st,map,avoid=()=>false){
 const signature=st=>[st.w,st.h,st.up,st.sub,st.patio,...st.mods.map(m=>[m.id,m.t,m.x,m.y,m.r,m.f||0,+(m.wait>0)].join(':'))].join('|');
 export function createRoutineEngine(){
  let current=null,cache=new Map(),plans=new Map(),pending=0;
- function refresh(st){const sig=signature(st),site=cache.get(st.id);if(!site||site.sig!==sig)cache.set(st.id,{sig,maps:new Map()});}
+ function refresh(st){const sig=signature(st),site=cache.get(st.id);if(!site||site.sig!==sig){cache.set(st.id,{sig,maps:new Map()});return site;}return null;}
  function map(st,f){if(!cache.has(st.id))refresh(st);const site=cache.get(st.id);if(!site.maps.has(f))site.maps.set(f,floorNavigation(st,f));return site.maps.get(f);}
  function valid(S,r){const st=S.sites.find(s=>s.id===r?.site);return st&&!st.building&&andares(st).includes(r.floor);}
  function prepare(S){
   if(current!==S){current=S;normalizeVisualRoutines(S);cache=new Map();pending=0;}
-  plans=staffRoutinePlan(S);for(const st of S.sites)refresh(st);const records=S.visualRoutines;
+  plans=staffRoutinePlan(S);const previous=new Map();for(const st of S.sites){const old=refresh(st);if(old)previous.set(st.id,old);}const records=S.visualRoutines;
   for(const id of Object.keys(records))if(!plans.has(id))delete records[id];
   for(const [id,target] of plans){
    const st=S.sites.find(s=>s.id===target.site);if(!st)continue;let r=records[id];
    if(!valid(S,r)||r.site!==target.site){const f=target.floor,m=map(st,f),h=hash(id),seed=[(h%5)*.35-.7,st.h/2-.5],p=m.nav.perto(...(f===0?seed:portalPoint(st,m)||seed),(x,z)=>Object.values(records).some(q=>q.site===st.id&&q.floor===f&&dist(q.pos,[x,z])<.48));r=records[id]={site:st.id,floor:f,pos:p.slice(),angle:Math.PI,phase:'stand',timer:0,path:[],target:null,seat:null,pose:'parado',step:0};}
-   const m=map(st,r.floor),seat=m.seats.get(r.seat);
+   const m=map(st,r.floor),seat=m.seats.get(r.seat),oldSeat=previous.get(st.id)?.maps.get(r.floor)?.seats.get(r.seat);
+   const changedSeat=oldSeat&&(!seat||Math.hypot(seat.p.x-oldSeat.p.x,seat.p.z-oldSeat.p.z)>.02||Math.abs(Math.sin(seat.ry-oldSeat.ry))>.02||Math.cos(seat.ry-oldSeat.ry)<.99);
+   if(changedSeat&&['walk','sit','rise','seated'].includes(r.phase)){r.seat=null;r.phase='stand';r.path=[];r.target=null;r.timer=0;r.pose='parado';}
    if(r.phase==='seated'&&(!seat||dist(r.pos,[seat.p.x,seat.p.z])>.08)){r.seat=null;r.phase='stand';r.path=[];r.target=null;}
    if(r.phase==='walk'&&r.path.some((p,i)=>!m.nav.passoLivre(i?r.path[i-1]:r.pos,p))){r.path=[];r.phase='stand';r.target=null;}
    if(!['seated','sit','rise','transfer'].includes(r.phase)&&m.nav.custo(...r.pos)>=90){r.pos=snap(m.nav,r.pos);r.path=[];r.phase='stand';r.target=null;}

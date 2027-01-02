@@ -1,3 +1,4 @@
+import {moduleActions} from './ui/module-actions.js';
 import {sandboxOptions} from './ui/sandbox-options.js';
 import {normalizeSandbox} from './sim/sandbox.js';
 import {SPEEDS,calendarClock,calendarElapsedDay,calendarDuration,CLOCK_EXPLANATION} from './sim/calendar.js';
@@ -158,7 +159,9 @@ function setView(v) { if (v === G.view) return; G.view = v; const pal = document
 function setSpeed(i) { if(S)S.clockPaused=i===0;if (i === speed) return; if (i && !speed) acc = 0; speed = i; if (i) lastSpeed = i; refreshHUD(); }
 
 // ---------- inspetor
-function inspect(p) {
+let inspected=null;
+function inspect(p,keepFocus=false) {
+  inspected=p;
   world.selecionar(p); if (!p || p.kind === 'floor') { inspEl.hidden = true; refreshHUD(); return; }
   const st = S.sites.find(s => s.id === world.site); let body = null;
   if (p.kind === 'mod') { const m = st.mods.find(x => x.id === p.id); if (!m) return; const M = MODULES[m.t], L = I.layout(S, st), slot = L.byMod[m.id], sv = st.servers.filter(v => v.mod === m.id), up=I.upgradeInfo(S,st,m);
@@ -166,13 +169,13 @@ function inspect(p) {
       slot ? h('div.row', tag(slot.net ? (slot.fast ? 'rede rápida' : 'rede conectada') : 'sem rede', slot.net ? 'g' : 'b'), M.liquid ? tag(slot.cdu ? 'CDU conectado' : 'sem CDU', slot.cdu ? 'g' : 'b') : null, tag(`${sv.length}/${M.slots} servidores`)) : null,
       sv.map(v => h('div.row', { style: { fontSize: '12.5px' } }, h('b', v.name), tag(v.state === 'falha' ? 'falha' : v.on ? `${pct(v.util)} uso` : 'desligado', v.state === 'falha' ? 'b' : ''), tag(`${num(v.temp, 0)} °C`, v.temp > 75 ? 'b' : ''), tag(v.role === 'inf' ? getModel(S, v.model)?.n || 'sem modelo' : v.role))),
       slot && sv.length < M.slots && S.stock.length ? h('div.row', btn(`Instalar ${S.stock[0].name} aqui`, () => { RES(I.install(S, S.stock[0].id, st.id, m.id)); world.rebuild(); inspect(p); }, { cls: 'sm pri' })) : null,
-      h('div.row', { style: { marginTop: '6px' } }, btn('Mover', () => { const t = m.t; world.setBuild(t, m.id); G._move = m.id; buildEl.hidden = false; fill(buildEl, h('b', `Mover ${M.n}`), btn('Girar (R)', () => world.rotateBuild(), { cls: 'sm' }), btn('Cancelar', () => { world.setBuild(null); G._move = null; buildEl.hidden = true; }, { cls: 'sm' })); inspect(null); }, { cls: 'sm' }), btn('Remover', () => { RES(I.removeMod(S, st, m.id)); world.rebuild(); inspect(null); }, { cls: 'sm dng' }))]; }
+      moduleActions(st,m,{move:()=>{const t=m.t;world.setBuild(t,m.id);G._move=m.id;buildEl.hidden=false;fill(buildEl,h('b',`Mover ${M.n}`),btn('Girar (R)',()=>world.rotateBuild(),{cls:'sm'}),btn('Cancelar',()=>{world.setBuild(null);G._move=null;buildEl.hidden=true;},{cls:'sm'}));inspect(null);},rotate:()=>{const r=I.rotateMod(S,st,m.id);RES(r);if(r.ok)inspect(p,true);},sell:()=>{const r=I.removeMod(S,st,m.id);RES(r);if(r.ok)inspect(null);}})]; }
   if (p.kind === 'person') { const x = S.staff.find(q => q.id === p.id); if (!x) return; const t = S.tasks.find(q => q.id === x.task); body = [h('h4', x.n, h('button.iconbtn.x', { type: 'button', onclick: () => inspect(null), 'aria-label': 'Fechar' }, icone('fechar', 16))), h('div.row', tag(ROLES[x.role].n, 'v'), tag(x.dept)), h('p.muted', t ? `Trabalhando em: ${t.t}` : x.off ? 'De folga.' : S.strike?'Em greve.':x.energy < 35 ? 'Cansado(a), procurando descanso.' : departmentActivity(S,x)?.label||'Disponível, aguardando demanda.'), h('div.grid2.need-grid', liveReadout(()=>meter('Energia', pct(x.energy / 100), x.energy / 100)), liveReadout(()=>meter('Satisfação', pct(x.mood / 100), x.mood / 100))), h('div.row', Object.entries(x.sk).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => tag(`${SK[k]} ${Math.round(v)}`))), btn('Abrir em Pessoas', () => go('pessoas', 'Equipe'), { cls: 'sm' })]; }
   if (p.kind === 'agent') { const a = S.agents.find(q => q.id === p.id); if (!a) return; const t = S.tasks.find(q => q.id === a.task); body = [h('h4', a.n, h('button.iconbtn.x', { type: 'button', onclick: () => inspect(null), 'aria-label': 'Fechar' }, icone('fechar', 16))), h('div.row', tag(AGENT_ROLES[a.role].n, 'v'), tag(getModel(S, a.ref)?.n || '—', 'i'), tag(a.st, a.st === 'trabalhando' ? 'g' : a.st === 'sem modelo' ? 'b' : '')), h('p.muted', t ? `Tarefa: ${t.t} · etapa ${['planejar', 'implementar', 'testar', 'revisar'][t.st]}` : 'Sem tarefa.'), h('p', `Acertos ${a.ok}/${a.ok + a.bad} · custo ${usd(a.cost, 2)} · ${a.ok ? usd(a.cost / a.ok, 3) + ' por acerto' : ''}`), btn('Configurar', () => { G.form.agSel = a.id; go('trabalho', 'Agentes'); }, { cls: 'sm' })]; }
   if (p.kind === 'mailbox') { G.form['mail.site'] = p.id; inspEl.hidden = true; go('hardware', 'Entregas'); return; }
   if (p.kind === 'region') { G.form['w.r'] = p.id; go('mundo', 'Regiões'); return; }
   if (p.kind === 'site') { setView('site'); world.show(p.id); return; }
-  if (!body) return; fill(inspEl, ...body); inspEl.hidden = true; void inspEl.offsetWidth; inspEl.hidden = false; alertsEl.hidden = true; A.sfx('click');
+  if (!body) return; fill(inspEl, ...body); if(!keepFocus){inspEl.hidden=true;void inspEl.offsetWidth;} inspEl.hidden=false;alertsEl.hidden=true;if(keepFocus)inspEl.querySelector('[aria-label="Girar 90 graus no lugar"]')?.focus({preventScroll:true});else A.sfx('click');
 }
 
 // ---------- entrada no canvas
@@ -187,9 +190,9 @@ cv.addEventListener('pointerup', e => {
 cv.addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keydown', e => {
   if (!S || /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) return;
-  if (e.code === 'Space') { e.preventDefault(); setSpeed(speed ? 0 : lastSpeed); }
+  if (e.code === 'Space') { if(inspEl.contains(document.activeElement)&&document.activeElement?.tagName==='BUTTON')return; e.preventDefault(); setSpeed(speed ? 0 : lastSpeed); }
   else if (/^Digit[1-4]$/.test(e.code)) setSpeed(+e.code.slice(5));
-  else if (e.key === 'r' || e.key === 'R') world.rotateBuild();
+  else if (e.key === 'r' || e.key === 'R') { if(e.repeat)return; if(world.build)world.rotateBuild(); else if(!inspEl.hidden&&inspected?.kind==='mod')inspEl.querySelector('[aria-label="Girar 90 graus no lugar"]')?.click(); }
   else if (e.key === 'g' || e.key === 'G') setView(G.view === 'site' ? 'globe' : 'site');
   else if (e.key === 'Escape') { if (notificationsUI?.opened) { notificationsUI.close(); } else if (tvNews?.active && !tvNews.panel.hidden) { tvNews.dismiss(); } else if (world.build) { world.setBuild(null); G._move = null; buildEl.hidden = true; renderPanel(true); } else if (!inspEl.hidden) inspect(null); else closePanel(); }
   else if (/^F[1-5]$/.test(e.key)) { e.preventDefault(); toggleGrupo(TRILHO[+e.key.slice(1) - 1]); }

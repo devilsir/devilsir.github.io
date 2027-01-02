@@ -319,3 +319,7 @@ A copa e os sofás existentes, inclusive sofás no pátio, podem ser usados. For
 ## Contexto editorial do telejornal
 
 `src/ui/news-context.js` mantém narrativas e fontes primárias por evento, com fatos verificados, projeções identificadas e contexto econômico/social separado dos efeitos de jogo. `src/ui/tv-context-art.js` desenha onze temas animados de apoio, sem dependências externas. Notícias com contexto ganham três páginas (manchete, contexto, impacto); as demais mantêm o fluxo original. O histórico usa a mesma narrativa. `tests/tv-context.mjs` verifica cobertura, animação, pausas, efeitos e fontes, com exportação opcional dos SVGs reais em TV_RENDER_DIR.
+
+## Ações de móveis e equipamentos
+
+`src/sim/infra.js` valida e gira módulos em torno do centro, mantendo ID, estado e nível. Móveis retangulares podem ter origem em meia célula para preservar o pivô; a ocupação continua sendo calculada pelo retângulo real. A ação não muda a posição central nem débitos. `src/ui/module-actions.js` reúne Mover, Girar (R) e Vender com valor de revenda e confirmação; equipamentos com servidores instalados permanecem protegidos. A malha e o mapa de navegação são reconstruídos, e assentos afetados invalidam trajetos antigos. `tests/furniture-turn.mjs` valida o centro, quatro rotações, colisões, pavimentos, cercamento, economia, navegação e controles.
