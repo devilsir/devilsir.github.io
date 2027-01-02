@@ -331,3 +331,7 @@ A copa e os sofás existentes, inclusive sofás no pátio, podem ser usados. For
 ## Expansão histórica de notícias
 
 `src/data/news-expansion.js` mantém 24 acontecimentos históricos adicionais (2023–2026), com data, fonte primária, tipo de marco, contexto e efeito de jogo moderado. Todos são integrados ao calendário existente sem repetir lançamentos de catálogo. A marca de expansão evita inundar saves antigos com fatos já vencidos. As fontes e datas são exibidas no telejornal e o histórico compartilha a mesma narrativa. `src/ui/tv-illustrations.js` ilustra onze temas distintos com gráficos SVG originais, animados conforme o relógio da apresentação, respeitando pausa e movimento reduzido. `tests/tv-more-news.mjs` valida cada gatilho histórico, a aplicação dos efeitos reais do jogo, navegação, fontes, reprodução, saves e movimento.
+
+## Materiais e geometria de NPCs
+
+`src/render/npc-materials.js` define onze superfícies procedurais e periódicas de pele, lábios, cabelo, tecidos, couro, sola, nylon e plástico, com albedo, rugosidade e normal tangente no atlas compartilhado. `src/render/person-anatomy.js` cria uma superfície contínua de cabeça/mandíbula, UVs métricos nas pálpebras e boca e normais dos alvos de expressão. `src/render/pessoas.js` aplica os novos acabamentos, revisa sapatos, capuz aberto, mochila, mechas e acessórios. A geometria em cache, 12 ossos, atribuições e estados permanecem os mesmos; nenhum atlas por personagem é criado. `tests/npc-materials.mjs` valida as camadas reais, coordenadas UV, normais e expressões, compartilhamento e poses.

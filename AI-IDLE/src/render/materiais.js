@@ -128,7 +128,7 @@ float raj = .6 + .4 * sin(uTempo * 1.7 - position.x * .22 + position.z * .1); tr
         vec2 cel = floor(vU * vec2(24., 12.)); float h = sorte(cel + floor(vL.z + .5)), pisca = .3 + .7 * step(.38, fract(h * 9. + uTempo * (.8 + h * 5.)));
         totalEmissiveRadiance += vColor.rgb * tN.b * pisca * 3.4;
         #elif !defined(COPA)
-        totalEmissiveRadiance += (cam >= ${EMISSIVA}. ? vec3(1., .66, .34) * tN.b : vColor.rgb) * vS.w * acesa;
+        totalEmissiveRadiance += (cam >= ${EMISSIVA}. && cam <= ${CAMADA.telha}. ? vec3(1., .66, .34) * tN.b : vColor.rgb) * vS.w * acesa;
         #endif
         vec2 localUV = (vW.xz - uPiso.xy) * uPiso.zw;
         float inside = step(0.,localUV.x)*step(localUV.x,1.)*step(0.,localUV.y)*step(localUV.y,1.)*(1.-uRoof)*step(vW.y,3.05);

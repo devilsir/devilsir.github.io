@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { Lote } from './lote.js';
 import { P } from './models3d.js';
-import {faceSurface,eyePatch,mouthPatch,handMesh,applyJointWeights,morphDeltas,blinkEnvelope} from './person-anatomy.js';
+import {faceSurface,headSurface,eyePatch,mouthPatch,handMesh,applyJointWeights,morphDeltas,morphNormals,blinkEnvelope} from './person-anatomy.js';
 
 const PELE = [0xf0c3a0, 0xd8a078, 0xb27850, 0x8a5638, 0x643c26, 0xe6b490], CABELO = [0x1a1412, 0x4a2e1e, 0x8a5828, 0xd0aa62, 0x8f9094, 0x2c1a36], CALCA = [0x2c3a58, 0x35363b, 0x5a4a38, 0x2c4648, 0x1f2028];
 // ossos: pai e posição de repouso (metros; pessoa com ~1,5 m, frente = +z)
@@ -14,38 +14,42 @@ const ROUPA = { pesquisador: 'jaleco', cientista: 'jaleco', tecnico: 'colete', e
 const geos = new Map();
 function geometria(cor, look, papel, x) {
   const ch = [cor, ...look, papel, x.cartaz, x.capacete, x.v, x.roupa, x.frio, x.shorts, x.mochila].join(), v = x.v || 0; if (geos.has(ch)) return geos.get(ch);
-  const k = new Lote(), pele = { c: PELE[look[0] % 6], r: .62 }, cab = { c: CABELO[look[1] % 6], r: .6, l: 'cabelo' }, cal = { c: CALCA[look[2] % 5], r: .92, l: 'roupa' }, tipo = x.roupa || ROUPA[papel] || 'camiseta', c0 = new THREE.Color(cor), top = { c: cor, r: .88, l: 'roupa' };
-  const peca = tipo === 'jaleco' ? { c: 0xeceff2, r: .8, l: 'roupa' } : tipo === 'social' ? { c: [0x2b3346, 0x3b3d44, 0x4a3b34][look[2] % 3], r: .8, l: 'roupa' } : tipo === 'blazer' ? { c: 0x2d3344, r: .75, l: 'roupa' } : tipo === 'colete' ? { c: 0x35465e, r: .9, l: 'roupa' } : tipo === 'jaqueta' ? { c: [0x4a3a2c, 0x2f3f4f, 0x5a5f3a, 0x6a2f34][v % 4], r: .75, l: 'roupa' } : top, camisa = tipo === 'jaqueta' ? { c: [0xe9e4d8, cor][v % 2], r: .8, l: 'roupa' } : tipo === 'social' || tipo === 'colarinho' ? { c: [0xe9ecf0, 0xcfdcec, 0xeadfe2][v % 3], r: .7, l: 'roupa' } : top, gr = [.93, 1, 1.09][v % 3], largo = l => l.map(([y, a, b, ...r]) => [y, a * gr, b * gr, ...r]), curta = tipo === 'camiseta' || tipo === 'fone' || tipo === 'listrada', manga = curta ? pele : peca, osso = i => { k.osso = i; };
+  const k = new Lote(), pele = { c: PELE[look[0] % 6], r: .70, l:'npcSkin' }, cab = { c: CABELO[look[1] % 6], r: .57, l: 'npcHair' }, cal = { c: CALCA[look[2] % 5], r: .92, l: 'npcDenim' }, tipo = x.roupa || ROUPA[papel] || 'camiseta', c0 = new THREE.Color(cor), top = { c: cor, r: .88, l: 'npcCotton' };
+  const peca = tipo === 'jaleco' ? { c: 0xeceff2, r: .8, l: 'npcTwill' } : tipo === 'social' ? { c: [0x2b3346, 0x3b3d44, 0x4a3b34][look[2] % 3], r: .8, l: 'npcTwill' } : tipo === 'blazer' ? { c: 0x2d3344, r: .75, l: 'npcTwill' } : tipo === 'colete' ? { c: 0x35465e, r: .9, l: 'npcNylon' } : tipo === 'jaqueta' ? { c: [0x4a3a2c, 0x2f3f4f, 0x5a5f3a, 0x6a2f34][v % 4], r: .75, l: 'npcTwill' } : tipo==='moletom'?{...top,l:'npcKnit'}:top, camisa = tipo === 'jaqueta' ? { c: [0xe9e4d8, cor][v % 2], r: .8, l: 'npcTwill' } : tipo === 'social' || tipo === 'colarinho' ? { c: [0xe9ecf0, 0xcfdcec, 0xeadfe2][v % 3], r: .7, l: 'npcCotton' } : top, gr = [.93, 1, 1.09][v % 3], largo = l => l.map(([y, a, b, ...r]) => [y, a * gr, b * gr, ...r]), curta = tipo === 'camiseta' || tipo === 'fone' || tipo === 'listrada', manga = curta ? pele : peca, osso = i => { k.osso = i; };
   // pernas e sapatos
   for (const [s, coxa, can] of [[1, O.coxaE, O.canelaE], [-1, O.coxaD, O.canelaD]]) {
     osso(coxa); if (x.shorts) { k.loft([[.35, .04, .044], [.5, .05, .055]], pele, s * .077, 0, 0, 9); k.loft([[.45, .066, .073], [.55, .066, .074], [.7, .069, .078], [.74, .055, .06]], cal, s * .077, 0, 0, 9); } else k.loft([[.35, .046, .05], [.42, .052, .057], [.55, .06, .068], [.7, .066, .076], [.74, .055, .06]], cal, s * .077, 0, 0, 9);
     osso(can); if (x.shorts) { k.loft([[.07, .028, .031], [.2, .037, .042, 0, -.006], [.33, .038, .041], [.41, .036, .04]], pele, s * .08, 0, 0, 9); k.loft([[.07, .034, .037], [.13, .036, .039]], P.branco, s * .08, 0, 0, 9); } else k.loft([[.075, .043, .05], [.13, .041, .046], [.27, .047, .054, 0, -.006], [.37, .048, .052], [.41, .04, .044]], cal, s * .08, 0, 0, 9);
-    const sp = [{ c: 0xe4e4e2, r: .6 }, { c: 0x24201e, r: .4 }, { c: 0x6a4028, r: .4 }, { c: 0xb5392f, r: .6 }, { c: 0x2f4a7a, r: .6 }][tipo === 'social' || tipo === 'blazer' ? 1 + v % 2 : (look[2] + v) % 5]; if (v % 2 && !x.shorts) k.loft([[.07, .047, .054], [.1, .047, .053]], { ...cal, k: .8 }, s * .08, 0, 0, 9); k.caixa(.078, .018, .168, (look[2] + v) % 3 ? P.borracha : P.branco, s * .08, .001, .032, { b: .008 }); k.esf(.05, sp, s * .08, .042, .07, { sx: .86, sy: .82, sz: 1.35, seg: 9 }); k.esf(.048,sp,s*.08,.052,-.012,{sx:.88,sy:1,sz:1.05,seg:8});
-    for(let j=0;j<3;j++)k.caixa(.040,.003,.007,tipo==='social'?P.escuro:P.claro,s*.08,.086-j*.002,.055+j*.012,{b:0});
+    const sp = [{ c: 0xe4e4e2, r: .6 }, { c: 0x24201e, r: .4 }, { c: 0x6a4028, r: .4 }, { c: 0xb5392f, r: .6 }, { c: 0x2f4a7a, r: .6 }][tipo === 'social' || tipo === 'blazer' ? 1 + v % 2 : (look[2] + v) % 5]; if (v % 2 && !x.shorts) k.loft([[.07, .047, .054], [.1, .047, .053]], { ...cal, k: .8 }, s * .08, 0, 0, 9); const formal=tipo==='social'||tipo==='blazer',shoe={...sp,l:formal?'npcLeather':'npcNylon'},sole={...((look[2]+v)%3?P.borracha:P.branco),l:'npcSole'};
+    k.loft([[.003,.039,.080,0,.031],[.011,.045,.086,0,.031],[.022,.045,.085,0,.031],[.027,.039,.079,0,.031]],sole,s*.08,0,0,12);
+    k.loft([[.023,.041,.080,0,.031],[.044,.045,.084,0,.027],[.066,.041,.074,0,.018],[.083,.036,.050,0,-.005],[.094,.032,.036,0,-.012]],shoe,s*.08,0,0,12);
+    const cuff={...shoe,k:.85};k.loft([[.084,.037,.045,0,-.01],[.097,.036,.042,0,-.01]],cuff,s*.08,0,0,12,{tampa:false});
+    if(!formal){for(let j=0;j<3;j++)k.tubo([[s*.08-.023,.077-j*.004,.048+j*.014],[s*.08,.081-j*.004,.050+j*.014],[s*.08+.023,.077-j*.004,.048+j*.014]],.0023,{...P.papel,l:'npcCotton'},{n:3,seg:4});}
+    else{k.caixa(.057,.007,.016,{...shoe,k:.76},s*.08,.067,.047,{b:.004});}
   }
   // quadril e tronco
   osso(O.quadril); k.loft(largo([[.63, .085, .075], [.67, .135, .095], [.74, .14, .098], [.785, .128, .09]]), cal, 0, 0, 0, 14); 
   osso(O.tronco); if (tipo === 'jaleco') k.loft([[.625,.166,.125],[.68,.157,.119],[.76,.142,.106]], peca, 0, 0, -.004, 14, { tampa: false });
-  const torso = [[.715, .15, .11], [.76, .149, .11], [.82, .142, .104], [.9, .147, .105], [1, .16, .108], [1.08, .165, .1], [1.13, .135, .083], [1.165, .062, .058]]; k.loft(largo(torso.slice(0, 5)).concat(torso.slice(5)), peca, 0, 0, 0, 16);
+  const torso = [[.715, .15, .11], [.76, .149, .11], [.82, .142, .104], [.86,.141,.103], [.9, .147, .105], [1, .16, .108], [1.055,.165,.103], [1.08, .165, .1], [1.13, .135, .083], [1.165, .062, .058]]; k.loft(torso.map((p)=>p[0]<1.02?largo([p])[0]:p), peca, 0, 0, 0, 16);
   if (tipo === 'social' || tipo === 'colarinho') { k.loft(largo([[.712, .152, .112], [.742, .152, .112]]), { c: 0x2a1d14, r: .5 }, 0, 0, 0, 16, { tampa: false }); k.caixa(.04, .032, .012, P.latao, 0, .711, .114 * gr, { b: .003 }); }
-  if (tipo === 'listrada') for (let i = 0; i < 5; i++) { const y = .76 + i * .068, a = [.15, .144, .147, .155, .163][i] * (i < 4 ? gr : 1) + .002, b = [.111, .105, .106, .109, .105][i] * (i < 4 ? gr : 1) + .002; k.loft([[y, a, b], [y + .026, a + .001, b + .0005]], { c: 0xf0ece2, r: .9, l: 'roupa' }, 0, 0, 0, 16, { tampa: false }); }
-  if (tipo === 'camiseta' && v % 3 === 1) { k.caixa(.11, .1, .008, { c: 0xf0ece2, r: .9, l: 'roupa' }, 0, .95, .107, { b: .002 }); k.esf(.03, { ...top, k: .6 }, 0, 1, .11, { sz: .2, seg: 8 }); }
-  if (x.mochila) { const mo = { c: [0x3a5f4a, 0x7a3f2f, 0x2f3f66, 0xb58a3a][v % 4], r: .9, l: 'tecido' }; k.caixa(.25, .32, .13, mo, 0, .8, -.165, { b: .04 }); k.caixa(.18, .13, .05, { ...mo, k: .8 }, 0, .83, -.245, { b: .02 }); for (const s of [-1, 1]) k.tubo([[s * .09, 1.1, -.1], [s * .1, 1.155, .02], [s * .105, 1.04, .112], [s * .12, .9, .1], [s * .13, .84, -.06]], .014, { ...mo, k: .75 }); }
-  if (x.frio) { k.toro(.075, .034, { c: [0xb5392f, 0xe0b23a, 0x3f6f8a, 0x4f7a4a][v % 4], r: 1, l: 'tecido' }, 0, 1.17, .008, { rx: Math.PI / 2, s1: 8, s2: 16 }); k.caixa(.06, .24, .022, { c: [0xb5392f, 0xe0b23a, 0x3f6f8a, 0x4f7a4a][v % 4], r: 1, l: 'tecido' }, .05, .93, .122, { b: .008, rz: .08 }); }
+  if (tipo === 'listrada') for (let i = 0; i < 5; i++) { const y = .76 + i * .068, a = [.15, .144, .147, .155, .163][i] * (i < 4 ? gr : 1) + .002, b = [.111, .105, .106, .109, .105][i] * (i < 4 ? gr : 1) + .002; k.loft([[y, a, b], [y + .026, a + .001, b + .0005]], { c: 0xf0ece2, r: .9, l: 'npcNylon' }, 0, 0, 0, 16, { tampa: false }); }
+  if (tipo === 'camiseta' && v % 3 === 1) { k.caixa(.11, .1, .008, { c: 0xf0ece2, r: .9, l: 'npcNylon' }, 0, .95, .107, { b: .002 }); k.esf(.03, { ...top, k: .6 }, 0, 1, .11, { sz: .2, seg: 8 }); }
+  if (x.mochila) { const mo = { c: [0x3a5f4a, 0x7a3f2f, 0x2f3f66, 0xb58a3a][v % 4], r: .9, l: 'npcNylon' }; k.loft([[.80,.105,.064,0,-.162],[.84,.125,.067,0,-.164],[1.05,.117,.064,0,-.165],[1.12,.096,.049,0,-.158]],mo,0,0,0,14); k.caixa(.18,.13,.05,{...mo,k:.82},0,.83,-.245,{b:.018});k.tubo([[-.082,.956,-.266],[0,.965,-.271],[.08,.956,-.266]],.0027,{...P.aco,l:'brushedTrim'},{n:5,seg:5}); for (const s of [-1, 1]) k.tubo([[s * .09, 1.1, -.1], [s * .1, 1.155, .02], [s * .105, 1.04, .112], [s * .12, .9, .1], [s * .13, .84, -.06]], .014, { ...mo, k: .75 }); }
+  if (x.frio) { k.toro(.075, .034, { c: [0xb5392f, 0xe0b23a, 0x3f6f8a, 0x4f7a4a][v % 4], r: 1, l: 'npcKnit' }, 0, 1.17, .008, { rx: Math.PI / 2, s1: 8, s2: 16 }); k.caixa(.06, .24, .022, { c: [0xb5392f, 0xe0b23a, 0x3f6f8a, 0x4f7a4a][v % 4], r: 1, l: 'npcKnit' }, .05, .93, .122, { b: .008, rz: .08 }); }
   if (!['moletom', 'camiseta', 'fone', 'listrada'].includes(tipo)) { // abertura frontal: camisa, lapelas e gravata
     const AN = [[.745, .111], [.82, .104], [.9, .105], [1, .108], [1.08, .1], [1.125, .085]], zT = y => { let i = 1; while (i < AN.length - 1 && AN[i][0] < y) i++; const [a, b] = [AN[i - 1], AN[i]], u = Math.max(0, Math.min(1, (y - a[0]) / (b[0] - a[0]))); return (a[1] + (b[1] - a[1]) * u) * (y < 1 ? gr : 1); }, aberta = tipo === 'jaqueta', baixo = aberta ? .735 : .84, n = 15;
     for (let i = 0; i < n; i++) { const y = baixo + (i + .5) * (1.115 - baixo) / n, u = i / n, w = aberta ? .075 + u * .02 : tipo === 'colarinho' ? .03 : .02 + u * .085; k.caixa(w, (1.115 - baixo) / n + .004, .008, camisa, 0, y - .01, zT(y) - .001, { b: 0, rx: y > 1 ? -.28 : 0 }); for (const s of [-1, 1]) if (tipo !== 'colarinho') k.caixa(.016, (1.115 - baixo) / n + .006, .013, { ...peca, k: .8 }, s * (w / 2 + .005), y - .011, zT(y) - .001, { b: 0, rx: y > 1 ? -.28 : 0 }); }
     if (tipo !== 'jaqueta') for (const s of [-1, 1]) k.caixa(.052, .03, .014, { ...camisa, k: .95 }, s * .034, 1.118, .07, { rz: s * .5, rx: -.5, b: .004 }); if (tipo === 'colarinho') for (let i = 0; i < 4; i++) k.esf(.006, P.branco, 0, .88 + i * .06, zT(.88 + i * .06) + .006, { seg: 5 });
     if (tipo === 'social') { k.caixa(.026, .15, .01, top, 0, .92, .115, { b: .003, rx: -.04 }); k.caixa(.032, .028, .018, top, 0, 1.075, .098, { b: .005 }); }
   }
-  if (tipo === 'moletom') { k.loft([[1.07, .1, .075, 0, -.05], [1.13, .125, .085, 0, -.045], [1.18, .1, .062, 0, -.05]], { ...peca, k: .82 }, 0, 0, 0, 12); k.caixa(.17, .075, .014, { ...peca, k: .82 }, 0, .81, .101, { b: .006 }); for (const s of [-1, 1]) k.cil(.004, .004, .085, P.branco, s * .028, 1.025, .108, 5, { b: 0 }); }
-  if (tipo === 'colete') { const v = { c: 0xff7a1a, r: .7, l: 'roupa', e: .12 }, f = { c: 0xf2f4d0, r: .25, e: .5 }; k.loft([[.74, .157, .117], [.82, .151, .112], [.9, .153, .112], [1, .167, .115], [1.09, .162, .106], [1.13, .125, .084]], v, 0, 0, 0, 16, { tampa: false }); for (const y of [.83, .95]) k.loft([[y, y > .9 ? .1615 : .1535, .1155], [y + .032, y > .9 ? .1665 : .1545, .1175]], f, 0, 0, 0, 16, { tampa: false }); }
+  if (tipo === 'moletom') { k.loft([[1.07,.10,.075,0,-.05],[1.13,.125,.085,0,-.045],[1.18,.10,.062,0,-.05]],{...peca,k:.88},0,0,0,14,{tampa:false});k.loft([[1.18,.091,.054,0,-.05],[1.13,.115,.075,0,-.045],[1.075,.091,.064,0,-.05]],{...peca,k:.57},0,0,0,14,{tampa:false});k.loft([[1.178,.101,.063,0,-.05],[1.182,.092,.055,0,-.05]],{...peca,k:.76},0,0,0,14,{tampa:false}); k.caixa(.17, .075, .014, { ...peca, k: .82 }, 0, .81, .101, { b: .006 }); for (const s of [-1, 1]) k.cil(.004, .004, .085, P.branco, s * .028, 1.025, .108, 5, { b: 0 }); }
+  if (tipo === 'colete') { const v = { c: 0xff7a1a, r: .7, l: 'npcCotton', e: .12 }, f = { c: 0xf2f4d0, r: .25, e: .5 }; k.loft([[.74, .157, .117], [.82, .151, .112], [.9, .153, .112], [1, .167, .115], [1.09, .162, .106], [1.13, .125, .084]], v, 0, 0, 0, 16, { tampa: false }); for (const y of [.83, .95]) k.loft([[y, y > .9 ? .1615 : .1535, .1155], [y + .032, y > .9 ? .1665 : .1545, .1175]], f, 0, 0, 0, 16, { tampa: false }); }
   if (tipo === 'fone' || tipo === 'colete' || tipo === 'jaleco') { k.caixa(.05, .066, .006, P.branco, .065, .915, .118, { b: .002 }); k.quad(.036, .022, top, .065, .955, .1225); }
   k.loft([[1.126,.054,.052],[1.17,.047,.048],[1.225,.049,.05]],pele, 0, 0, 0, 10);
   // braços e mãos
   const gripPatches=[];
   for (const [s, br, an] of [[1, O.bracoE, O.antE], [-1, O.bracoD, O.antD]]) {
-    osso(br); k.esf(.05, tipo === 'colete' ? { c: 0xff7a1a, r: .7, l: 'roupa', e: .12 } : peca, s * .16, 1.095, 0, { sy: .95, seg: 11 }); k.loft([[curta ? .985 : .84, .04, .043], [1.03, .044, .049], [1.11, .043, .047]], peca, s * .176, 0, 0, 9); if (curta) k.loft([[.84, .034, .036], [.93, .037, .04], [.99, .038, .041]], pele, s * .18, 0, 0, 8);
+    osso(br); k.esf(.05, tipo === 'colete' ? { c: 0xff7a1a, r: .7, l: 'npcCotton', e: .12 } : peca, s * .16, 1.095, 0, { sy: .95, seg: 11 }); k.loft([[curta ? .985 : .84, .04, .043], [1.03, .044, .049], [1.11, .043, .047]], peca, s * .176, 0, 0, 9); if (curta) k.loft([[.84, .034, .036], [.93, .037, .04], [.99, .038, .041]], pele, s * .18, 0, 0, 8);
     osso(an); k.loft([[.685, .029, .031], [.72, manga === pele ? .028 : .036, .032], [.81, .037, .04], [.875, .038, .042]], manga, s * .186, 0, 0, 8); gripPatches.push(handMesh(k,pele,s));
     if(!curta)k.loft([[.687,.032,.033],[.706,.034,.035]],{...peca,k:.82},s*.186,0,0,8);
     k.esf(.024,{...manga,k:.97},s*.184,.858,0,{sx:1.05,sy:.94,sz:1.1,seg:8});
@@ -53,8 +57,7 @@ function geometria(cor, look, papel, x) {
   }
   // cabeça
   osso(O.cabeca);
-  k.esf(.132,pele,0,1.325,0,{sx:.92,sy:1.06,sz:.97,seg:18,pil:13});
-  k.esf(.075,pele,0,1.245,.036,{sx:1.02,sy:.66,sz:.92,seg:12});
+  headSurface(k,pele);
   k.esf(.017,{...pele,k:.98},0,1.312,.126,{sy:1.35,sz:1.05,seg:10});
   k.esf(.010,{...pele,k:.94},0,1.300,.137,{sx:1.35,sy:.68,sz:.68,seg:8});
   const blinkPatches=[];
@@ -74,20 +77,21 @@ function geometria(cor, look, papel, x) {
   else if (estilo === 11) { calota(.47, .1455); for (let i = 0; i < 9; i++) k.esf(.045, cab, Math.sin(i * 2.4) * .075, 1.455 + (i % 3) * .012, .03 - (i / 9) * .11 + Math.cos(i * 2.4) * .03, { ruido: .12, seg: 8 }); } // cacheado curto
   else calota(.4, .1375, { ruido: 0 });
   if(!x.capacete&&!x.frio&&[0,1,2,11].includes(estilo)){
-    for(let i=0;i<3;i++){const ux=-.055+i*.05;k.esf(.027,cab,ux,1.432,.083,{sx:1.10,sy:.73,sz:.68,seg:7,rx:-.2});}
+    for(let i=0;i<3;i++){const ux=-.052+i*.045;k.loft([[1.406,.008,.011,ux,.105],[1.426,.025,.019,ux+.004,.101],[1.447,.020,.022,ux+.012,.081],[1.456,.011,.012,ux+.019,.057]],cab,0,0,0,10);}
   }
-  if (x.frio && !x.capacete) { const go = { c: [0x2f4a6a, 0x8a2f2a, 0xe0d8c4, 0x3f5f4a][(v + 1) % 4], r: 1, l: 'tecido' }; k.esf(.153, go, 0, 1.352, -.012, { sx: .96, sy: 1.02, t1:.47,rx:0,seg:16 }); k.loft([[1.36,.15,.156,0,-.012],[1.407,.151,.157,0,-.012]], { ...go, k: .8 }, 0, 0, 0, 16, { tampa: false }); k.esf(.036, { c: 0xf0ece2, r: 1, l: 'tecido' }, 0, 1.52, -.05, { ruido: .15, seg: 8 }); }
+  if (x.frio && !x.capacete) { const go = { c: [0x2f4a6a, 0x8a2f2a, 0xe0d8c4, 0x3f5f4a][(v + 1) % 4], r: 1, l: 'npcKnit' }; k.esf(.153, go, 0, 1.352, -.012, { sx: .96, sy: 1.02, t1:.47,rx:0,seg:16 }); k.loft([[1.36,.15,.156,0,-.012],[1.407,.151,.157,0,-.012]], { ...go, k: .8 }, 0, 0, 0, 16, { tampa: false }); k.esf(.036, { c: 0xf0ece2, r: 1, l: 'npcKnit' }, 0, 1.52, -.05, { ruido: .15, seg: 8 }); }
   else if (v === 7 && !x.capacete && !ROUPA[papel]) { k.esf(.15, top, 0, 1.35, -.008, { sx: .97, sy: .98, t1: .46, seg: 16 }); k.caixa(.17, .014, .13, { ...top, k: .8 }, 0, 1.402, .154, { b: .005, rx: .12 }); } // boné
   if(look[0]%3===1&&[0,6,1,11].includes(estilo)){
     if(v%3===2)for(const sign of [-1,1]){const points=[];for(let i=0;i<4;i++){const x=sign*(.007+i*.009),y=1.272-i*.0014;points.push([x,y,faceSurface(x,y)+.0015]);}k.tubo(points,.005,cab,{n:5,seg:6});}
     else for(const sign of [-1,1])for(let i=0;i<5;i++){const x=sign*(.015+i*.011),y=1.224+i*.009;const z=faceSurface(x,y);if(Number.isFinite(z))k.esf(.011,cab,x,y,z-.002,{sx:1.2,sy:1.5,sz:.42,seg:7});}
   }
-  if ((look[0] + look[1]) % 3 === 0 || papel === 'professor') { for (const s of [-1, 1]) { k.toro(.029, .0038, P.preto, s*.046,1.336,.136, { s1: 5, s2: 14 }); k.caixa(.004, .005, .136,P.preto,s*.110,1.338,.069, { ry: s * .22, b: 0 }); } k.caixa(.03, .005, .004, P.preto, 0,1.339,.138, { b: 0 }); }
-  if (tipo === 'fone') { k.toro(.148, .0085, P.preto, 0, 1.335, -.005, { arco: Math.PI, s1: 6, s2: 16 }); for (const s of [-1, 1]) k.cil(.036, .036, .03, P.escuro, s * .138, 1.31, -.005, 12, { rz: Math.PI / 2 }); k.tubo([[.142, 1.3, .01], [.125, 1.25, .1], [.05, 1.245, .135]], .005, P.preto); }
-  if (x.capacete) { const m = { c: 0xf2f2ee, r: .3 }; k.esf(.16, m, 0, 1.372, -.005, { t1: .5, sy: .92, sz: 1.06, seg: 18 }); k.cil(.172, .175, .013, m, 0,1.398,.012,20); k.caixa(.03, .02, .3, m, 0, 1.5, -.005, { b: .008 }); k.quad(.05, .03, top, 0, 1.43, .162, { rx: -.35 }); }
+  if ((look[0] + look[1]) % 3 === 0 || papel === 'professor') { for (const s of [-1, 1]) { k.toro(.029, .0038, {...P.preto,l:'npcPlastic'}, s*.046,1.336,.136, { s1: 5, s2: 14 }); k.caixa(.004, .005, .136,P.preto,s*.110,1.338,.069, { ry: s * .22, b: 0 }); } k.caixa(.03, .005, .004, P.preto, 0,1.339,.138, { b: 0 }); }
+  if (tipo === 'fone') { k.toro(.148, .0085, {...P.preto,l:'npcPlastic'}, 0, 1.335, -.005, { arco: Math.PI, s1: 6, s2: 16 }); for (const s of [-1, 1]) k.cil(.036, .036, .03, {...P.escuro,l:'npcLeather'}, s * .138, 1.31, -.005, 12, { rz: Math.PI / 2 }); k.tubo([[.142, 1.3, .01], [.125, 1.25, .1], [.05, 1.245, .135]], .005, P.preto); }
+  if (x.capacete) { const m = { c: 0xf2f2ee, r: .3,l:'npcPlastic' }; k.esf(.16, m, 0, 1.372, -.005, { t1: .5, sy: .92, sz: 1.06, seg: 18 }); k.cil(.172, .175, .013, m, 0,1.398,.012,20); k.caixa(.03, .02, .3, m, 0, 1.5, -.005, { b: .008 }); k.quad(.05, .03, top, 0, 1.43, .162, { rx: -.35 }); }
   if (x.cartaz) { osso(O.antD); k.caixa(.02, .95, .02, P.madeira, -.187, .1, .03, { b: .003 }); k.caixa(.56, .36, .016, { c: 0xf4eeda, r: .9 }, -.187, -.14, .045, { b: .004 }); for (let i = 0; i < 3; i++) for (const [z, ry] of [[.055, 0], [.035, Math.PI]]) k.quad(.4 - i * .06, .04, { c: [0xb3342b, 0x2b3350, 0x2b3350][i], r: .9 }, -.187, .14 - i * .1, z, { ry }); }
   const g=k.geometria('op');applyJointWeights(g);
   g.morphAttributes.position=[morphDeltas(g.attributes.position.count,mouthPatches),morphDeltas(g.attributes.position.count,blinkPatches),morphDeltas(g.attributes.position.count,gripPatches)];
+  g.morphAttributes.normal=[morphNormals(g.attributes.position.count,mouthPatches),morphNormals(g.attributes.position.count,blinkPatches),morphNormals(g.attributes.position.count,gripPatches)];
   g.morphTargetsRelative=true;g.userData.keep=1;geos.set(ch,g);return g;
 }
 
@@ -101,7 +105,7 @@ export function pessoa(R, cor, look = [0, 0, 0], papel = '', x = {}) {
     const make=(name,bone,draw,pos)=>{const l=new Lote(),q=new THREE.Group();draw(l);l.malhas(R,q,0,2);q.position.set(...pos);bone.add(q);q.visible=false;props[name]=q;};
     make('book',ossos[4],l=>{l.caixa(.21,.025,.16,P.nogueira,0,-.012,0,{b:.004});l.caixa(.19,.012,.15,P.papel,0,.014,0,{b:.002});l.caixa(.009,.008,.145,P.grafite,0,.024,0,{b:0});},[0,-.19,.065]);
     make('notes',ossos[4],l=>{l.caixa(.14,.015,.20,P.carvalho,0,0,0,{b:.004});l.caixa(.12,.004,.17,P.papel,0,.016,0,{b:0});l.caixa(.055,.01,.025,P.aco,0,.022,-.073,{b:.002});},[0,-.19,.065]);
-    make('cup',ossos[6],l=>{l.cil(.032,.026,.07,P.ceramica,0,-.01,0,10);l.cil(.026,.026,.003,P.nogueira,0,.059,0,10,{b:0});l.toro(.02,.005,P.ceramica,.035,.025,0,{s1:5,s2:10});},[0,-.17,.045]);
+    make('cup',ossos[6],l=>{l.loft([[-.01,.026,.026],[.05,.032,.032],[.06,.032,.032]],{...P.ceramica,l:'ceramic'},0,0,0,12,{tampa:false});l.loft([[.06,.028,.028],[.05,.028,.028],[-.006,.022,.022]],{...P.ceramica,l:'ceramic',k:.8},0,0,0,12,{tampa:false});l.cil(.025,.025,.005,P.ceramica,0,-.01,0,12,{b:0});l.cil(.027,.027,.002,P.nogueira,0,.048,0,12,{b:0});l.toro(.02,.005,P.ceramica,.035,.025,0,{s1:5,s2:10});},[0,-.17,.045]);
   }
   g.userData = { props,ossos, malha:m, j: new Float32Array(20), a: new Float32Array(20), fase: 0, h: look[0] * 1.7 + look[1] * .9 + look[2] * 2.3 }; g.userData.a[0] = g.userData.j[0] = .7; return g;
 }
