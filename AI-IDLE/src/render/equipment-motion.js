@@ -6,7 +6,7 @@ import {desktopAnimationRate} from './desktop-screen.js';
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,Number.isFinite(n)?n:0));
 const seed=id=>[...String(id)].reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,7)%1009/1009;
 const TAU=Math.PI*2;
-export function fanBlades(k){for(let i=0;i<7;i++){const a=i/7*TAU;k.caixa(.58,.19,.02,{c:0x4a525e,m:.3,r:.4},Math.cos(a)*.48,Math.sin(a)*.48-.095,0,{rz:a+.2,rx:.35,b:.006});}}
+export {fanBlades} from './fan-geometry.js';
 export const motionDelta=(dt,speed=1,paused=false,reduce=false)=>paused||reduce?0:Math.max(0,Math.min(.25,dt))*desktopAnimationRate(speed);
 export function equipmentContext(S,st,L,servers,gates=[]){
   const q=st.live||{},cool=new Map([...L.air,...L.liq].map(c=>[c.m.id,clamp(c.use)])),net=new Map(),activeLabs=new Set(),gate=new Map(gates.map(g=>[g.g.userData.mod.id,g.open]));

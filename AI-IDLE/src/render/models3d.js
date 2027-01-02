@@ -2,6 +2,7 @@
 // posicionado no centro do módulo (frente = +z), e anota em "d" o que a cena anima ou consulta:
 //   assentos [x, z, rotY, alturaQuadril, pose] · slots [x, y, z, w, h, d, camada] (frentes com LED)
 //   ventos (hélices) · luzes [x, z, raio, cor, força] · brilho, nevoa, fumaca, holo, gira
+import {fanHousing,fanBlades} from './fan-geometry.js';
 import { CAMADA } from './texturas.js';
 import { FENCE_PATHS } from '../data/fence-shapes.js';
 import { copa, CEL } from './flora.js';
@@ -84,7 +85,13 @@ export function cameraHead(k){
   k.caixa(.22,.025,.33,P.grafite,0,.08,0,{b:.006});
   k.caixa(.045,.015,.06,P.aco,0,-.075,0,{b:.004});
 }
-const ventilador = (k, d, x, y, z, r, vert) => { k.em(x, y, z, 0, vert ? 0 : -Math.PI / 2, 0, k => { k.toro(r, r * .09, P.grafite, 0, 0, 0, { s2: 26 }); k.cil(r * .96, r * .96, .01, P.preto, 0, -.005, -.035, 20, { rx: Math.PI / 2, b: 0 }); k.cil(r * .2, r * .2, .05, P.grafite, 0, -.025, .015, 12, { rx: Math.PI / 2 }); for (let i = 1; i < 3; i++) k.toro(r * i / 3 + r * .06, r * .018, P.aco, 0, 0, .035, { s1: 4, s2: 24 }); for (let i = 0; i < 3; i++) k.caixa(r * 1.95, .012, .012, P.aco, 0, -.006, .035, { rz: i * 1.047, b: 0 }); }); d.ventos.push([x, y, z, r, !!vert]); };
+const ventilador=(k,d,x,y,z,r,vert)=>{
+  k.em(x,y,z,0,vert?0:-Math.PI/2,0,k=>{
+    fanHousing(k,r);
+    if(!d.dynamicMotion)k.em(0,0,0,0,0,0,fanBlades,r);
+  });
+  d.ventos.push([x,y,z,r,!!vert]);
+};
 const etiqueta = (k, x, y, z, w = .12) => { k.quad(w, w * .5, P.papel, x, y, z); k.quad(w * .8, w * .08, P.preto, x, y + w * .1, z + .002); };
 const raio = (k, x, y, z) => { k.quad(.16, .16, P.amarelo, x, y, z, { rz: Math.PI / 4 }); k.quad(.03, .09, P.preto, x, y + .012, z + .002, { rz: -.35 }); };
 const aletas = (k, w, h, d, m, x, y, z, n, vert) => { for (let i = 0; i < n; i++) vert ? k.caixa(.018, h, d, m, x - w / 2 + (i + .5) * w / n, y, z, { b: .004 }) : k.caixa(w, .018, d, m, x, y + (i + .5) * h / n, z, { b: .004, rx: .45 }); };
@@ -266,18 +273,18 @@ export const BUILD = {
   ups(k, d) { k.caixa(.8, .06, .8, P.preto); k.caixa(.84,1.7,.82,P.claro,0,.06,0,{b:.02});equipTrim(k,.84,.82,1.76); k.caixa(.72, .74, .015, P.branco, 0, .12, .412); aletas(k, .6, .4, .02, P.cinza, 0, .3, .42, 9); d.slots.push([0, 1.36, .19, .44, .22, .46, 'visor']); k.caixa(.72, .56, .015, P.branco, 0, .76, .412, { b: .005 }); etiqueta(k, -.2, 1.2, .422); k.caixa(.02, .3, .03, P.escuro, .3, .9, .425); k.caixa(.6, .03, .5, P.grafite, 0, 1.76, 0); aletas(k, .5, .03, .4, P.preto, 0, 1.785, 0, 9, true); },
   gerador(k, d) {
     const c = { c: 0x3a6a8f, m: .15, r: .42 }; k.caixa(1.86, .1, .86, P.preto); k.caixa(1.8, .98, .8, c, 0, .1, 0, { b: .035 }); aletas(k, .42, .62, .02, P.preto, -.62, .28, .405, 11); for (const x of [-.05, .5]) { k.caixa(.5, .74, .012, { ...c, k: 1.12 }, x, .2, .402, { b: .006 }); k.caixa(.03, .1, .025, P.escuro, x + .18, .52, .415); } raio(k, .5, .72, .412); d.slots.push([-.05, .62, .18, .24, .15, .46, 'visor']);
-    k.cil(.055, .055, .42, P.aco, .6, 1.08, -.12, 12); k.cil(.09, .09, .34, P.grafite, .3, 1.1, -.12, 14, { rz: Math.PI / 2 }); k.caixa(.09, .012, .11, P.aco, .63, 1.5, -.12, { rz: .5 }); for (const x of [-.7, .7]) k.toro(.05, .012, P.amarelo, x, 1.1, .2, { ry: Math.PI / 2, s1: 6, s2: 12 }); ventilador(k, d, -.55, 1.095, 0, .24); k.caixa(1.82, .05, .82, P.amarelo, 0, .1, 0, { b: .02 }); d.fumaca = [.6, 1.6, -.12];
+    k.cil(.055, .055, .42, P.aco, .6, 1.08, -.12, 12); k.cil(.09, .09, .34, P.grafite, .3, 1.1, -.12, 14, { rz: Math.PI / 2 }); k.caixa(.09, .012, .11, P.aco, .63, 1.5, -.12, { rz: .5 }); for (const x of [-.7, .7]) k.toro(.05, .012, P.amarelo, x, 1.1, .2, { ry: Math.PI / 2, s1: 6, s2: 12 }); ventilador(k,d,-.55,1.126,0,.24); k.caixa(1.82, .05, .82, P.amarelo, 0, .1, 0, { b: .02 }); d.fumaca = [.6, 1.6, -.12];
   },
   bateria(k, d) { k.caixa(1.84, .08, .82, P.preto); k.caixa(1.82, 1.2, .8, P.branco, 0, .08, 0, { b: .025 }); for (let i = 0; i < 6; i++) { k.caixa(.27, .96, .014, P.claro, -.735 + i * .294, .18, .402, { b: .006 }); k.caixa(.04,.55,.014,P.grafite,-.735+i*.294,.42,.412,{b:.004});d.motion.push({kind:'battery',x:-.735+i*.294,y:.42,z:.424,w:.028,h:.54,index:i}); k.caixa(.1, .016, .02, P.grafite, -.735 + i * .294, .28, .414); } aletas(k, 1.5, .03, .5, P.grafite, 0, 1.28, 0, 16, true); etiqueta(k, .7, 1.2, .402, .14); d.luzes.push([0, .6, 1, 0x59d39a, .35]); },
   solar(k, d) { for (let i = -1; i <= 1; i++) for (let j = 0; j < 2; j++) { const x = i * .96, z = -.42 + j * .92; k.em(x, .5, z, 0, .5, 0, k => { k.caixa(.9, .025, .84, P.solar, 0, 0, 0, { b: .004 }); for (const s of [-1, 1]) { k.caixa(.92, .035, .022, P.aco, 0, -.005, s * .42, { b: .004 }); k.caixa(.022, .035, .84, P.aco, s * .45, -.005, 0, { b: .004 }); } }); k.cil(.02, .02, .7, P.aco, x, 0, z - .28, 7); k.cil(.02, .02, .28, P.aco, x, 0, z + .28, 7); k.caixa(.5, .05, .12, P.concreto, x, 0, z - .28); k.caixa(.5, .05, .12, P.concreto, x, 0, z + .28); } k.caixa(.28, .34, .12, P.claro, 1.3, .1, .02); },
-  ac(k, d) { k.caixa(.86, .62, .5, P.branco, 0, .1, -.05, { b: .03 }); for (const x of [-.3, .3]) k.caixa(.08, .1, .46, P.grafite, x, 0, -.05); ventilador(k, d, -.12, .41, .215, .22, true); aletas(k, .2, .46, .015, P.cinza, .3, .18, .202, 9); k.tubo([[.36, .3, -.28], [.4, .3, -.4], [.4, .05, -.42]], .02, P.cobre); etiqueta(k, .3, .66, .206); },
-  crac(k, d) { k.caixa(1.84, .08, .8, P.preto); k.caixa(1.84, 1.78, .8, P.claro, 0, .08, 0, { b: .025 }); for (const x of [-.6, 0, .6]) { k.caixa(.56, 1.6, .012, P.branco, x, .18, .402, { b: .006 }); aletas(k, .46, .8, .018, P.cinza, x, .26, .41, 15); k.caixa(.025, .16, .025, P.escuro, x + .22, 1.2, .415); } d.slots.push([0, 1.44, .18, .32, .18, .46, 'visor']); for (const x of [-.45, .45]) ventilador(k, d, x, 1.9, 0, .32); k.cil(.05, .05, .5, P.azul, .82, 1.84, -.3, 10); k.cil(.05, .05, .5, P.vermelho, .68, 1.84, -.3, 10); d.luzes.push([0, .7, 1.2, 0x9fd0ff, .3]); },
+  ac(k, d) { k.caixa(.86, .62, .5, P.branco, 0, .1, -.05, { b: .03 }); for (const x of [-.3, .3]) k.caixa(.08, .1, .46, P.grafite, x, 0, -.05); ventilador(k,d,-.12,.41,.242,.22,true); aletas(k, .2, .46, .015, P.cinza, .3, .18, .202, 9); k.tubo([[.36, .3, -.28], [.4, .3, -.4], [.4, .05, -.42]], .02, P.cobre); etiqueta(k, .3, .66, .206); },
+  crac(k, d) { k.caixa(1.84, .08, .8, P.preto); k.caixa(1.84, 1.78, .8, P.claro, 0, .08, 0, { b: .025 }); for (const x of [-.6, 0, .6]) { k.caixa(.56, 1.6, .012, P.branco, x, .18, .402, { b: .006 }); aletas(k, .46, .8, .018, P.cinza, x, .26, .41, 15); k.caixa(.025, .16, .025, P.escuro, x + .22, 1.2, .415); } d.slots.push([0, 1.44, .18, .32, .18, .46, 'visor']); for (const x of [-.45, .45]) ventilador(k,d,x,1.915,0,.32); k.cil(.05, .05, .5, P.azul, .82, 1.84, -.3, 10); k.cil(.05, .05, .5, P.vermelho, .68, 1.84, -.3, 10); d.luzes.push([0, .7, 1.2, 0x9fd0ff, .3]); },
   torre(k, d) {
     k.cil(.98, 1, .16, P.concreto, 0, 0, 0, 28); k.cil(.86, .86, .1, { c: 0x3a6f8a, r: .08 }, 0, .1, 0, 28, { b: 0 }); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + .2; k.caixa(.05, .34, .05, P.aco, Math.cos(a) * .82, .14, Math.sin(a) * .82, { ry: -a }); }
     k.loft([[.44, .9, .9], [.46, .92, .92], [.7, .86, .86], [1.1, .76, .76], [1.5, .71, .71], [1.72, .74, .74], [1.95, .8, .8], [1.98, .8, .8], [1.98, .74, .74], [1.7, .68, .68]], { c: 0xc9d2da, m: .15, r: .5, l: 'canelado' }, 0, 0, 0, 32, { tampa: false }); k.cil(.7, .7, .02, P.preto, 0, 1.68, 0, 24, { b: 0 }); for (const y of [.62, 1.2, 1.9]) k.toro(y < 1 ? .885 : y < 1.5 ? .755 : .81, .014, P.aco, 0, y, 0, { rx: Math.PI / 2, s2: 32, s1: 5 });
     ventilador(k, d, 0, 1.93, 0, .7); for (const s of [-.1, .1]) k.caixa(.02, 1.6, .02, P.amarelo, s, .4, .93, { rx: -.08 }); for (let i = 0; i < 7; i++) k.caixa(.2, .015, .015, P.amarelo, 0, .5 + i * .22, .925 - i * .018, { b: 0 }); k.cil(.07, .07, .7, P.azul, .9, .02, -.5, 12); d.nevoa = [0, 2.1, 0];
   },
-  freecool(k, d) { for (const x of [-1.25, 0, 1.25]) for (const z of [-.3, .3]) k.caixa(.08, .36, .08, P.aco, x, 0, z); k.caixa(2.84, .52, .82, P.claro, 0, .34, 0, { b: .025 }); for (const s of [-1, 1]) k.caixa(2.7, .4, .012, { ...P.chapa, gira: 0 }, 0, .4, s * .412, { b: 0 }); for (const x of [-.92, 0, .92]) ventilador(k, d, x, .9, 0, .35); k.cil(.05, .05, .5, P.azul, 1.44, .5, -.2, 10, { rz: Math.PI / 2 }); k.cil(.05, .05, .5, P.vermelho, 1.44, .5, .15, 10, { rz: Math.PI / 2 }); },
+  freecool(k, d) { for (const x of [-1.25, 0, 1.25]) for (const z of [-.3, .3]) k.caixa(.08, .36, .08, P.aco, x, 0, z); k.caixa(2.84, .52, .82, P.claro, 0, .34, 0, { b: .025 }); for (const s of [-1, 1]) k.caixa(2.7, .4, .012, { ...P.chapa, gira: 0 }, 0, .4, s * .412, { b: 0 }); for (const x of [-.92, 0, .92]) ventilador(k,d,x,.918,0,.35); k.cil(.05, .05, .5, P.azul, 1.44, .5, -.2, 10, { rz: Math.PI / 2 }); k.cil(.05, .05, .5, P.vermelho, 1.44, .5, .15, 10, { rz: Math.PI / 2 }); },
   cdu(k, d) { k.caixa(.84, .07, .78, P.preto); k.caixa(.84,1.62,.78,P.claro,0,.07,0,{b:.025});equipTrim(k,.84,.78,1.69); k.caixa(.72, .82, .012, P.vidro, 0, .16, .4, { b: 0 }); k.caixa(.7, .8, .01, P.preto, 0, .17, .388, { b: 0 }); for (const [x, m] of [[-.18, P.azul], [.18, P.vermelho]]) { k.cil(.045, .045, .74, m, x, .2, .39, 12); k.cil(.09, .09, .16, P.grafite, x, .42, .39, 14); k.cil(.07, .07, .56, m, x, 1.69, 0, 12); k.cil(.095, .095, .05, P.aco, x, 1.72, 0, 14); k.toro(.075, .012, P.amarelo, x, 1.98, .1, { s1: 6, s2: 14 }); } d.slots.push([0, 1.2, .17, .4, .24, .46, 'visor']); d.luzes.push([0, .6, .9, 0x54b8ff, .3]); },
   calor(k, d) { k.caixa(1.84, .1, .72, P.preto); k.caixa(1.8, .62, .68, P.claro, 0, .1, 0, { b: .025 }); for (let i = 0; i < 6; i++) k.cil(.042, .042, 1.5, P.cobre, 0, .82 + (i % 2) * .13 - .75, -.24 + i * .095, 12, { rz: Math.PI / 2 }); for (const s of [-1, 1]) k.caixa(.05, .32, .62, P.grafite, s * .76, .72, 0); k.quad(.5, .05, luz(0xff8a40, 2), 0, .5, .345); aletas(k, 1.2, .24, .015, P.cinza, 0, .18, .342, 6); k.cil(.06, .06, .5, P.vermelho, .84, .3, -.2, 12, { rz: Math.PI / 2 }); d.luzes.push([0, .4, 1.1, 0xff8a40, .4]); },
   avalia(k, d) {
@@ -298,6 +305,7 @@ export const BUILD = {
   simulador(k,d) {
     k.caixa(2.68,.09,.8,P.grafite,0,.7,-.42);
     for(const x of [-1.16,1.16]){k.caixa(.22,.7,.75,P.claro,x,0,-.42,{b:.025});k.caixa(.25,.035,.73,P.grafite,x,.02,-.42,{b:.007});}edge(k,2.68,.8,0,.685,-.42,P.aco);
+    d.experimentScreens=true;
     for(const x of [-.9,0,.9])monitor(k,x,.79,-.61,'perda',.75,.42,x*.13);
     teclado(k,-.88,.79,-.15);teclado(k,.88,.79,-.15);
     for(const x of [-.88,.88]){cadeira(k,x,.43,Math.PI,0x57518a);d.assentos.push([x,.43,Math.PI,.47,'digita']);}

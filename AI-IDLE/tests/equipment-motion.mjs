@@ -3,6 +3,7 @@ import {registerHooks} from 'node:module';
 import {mkdirSync,writeFileSync} from 'node:fs';
 registerHooks({resolve(s,c,n){if(s==='three')return {url:new URL('../vendor/three/three.module.js',import.meta.url).href,shortCircuit:true};return n(s,c);}});
 const THREE=await import('three');
+const {fanBaseMatrix,fanRotorMatrix}=await import('../src/render/fan-geometry.js');
 const {BUILD,dados}=await import('../src/render/models3d.js');
 const {Lote}=await import('../src/render/lote.js');
 const {createEquipmentBatch,equipmentContext,equipmentPose,fanRate,motionDelta,motorFrame,fanBlades}=await import('../src/render/equipment-motion.js');
@@ -64,7 +65,7 @@ if(dir){
    const local=new THREE.Group(),batch=createEquipmentBatch(rec,local,R,state);ctx.activeLabs.add(m.id);ctx.net.set(m.id,{ports:23,activity:5});ctx.cool.set(m.id,.85);ctx.gen=50;batch.update(ctx,frame===0?0:.18);
    const meshes=[];for(const name of ['op','vd','tl']){const g=k.geometria(name);if(g)meshes.push(toBuf(g,new THREE.Matrix4()));}
    for(const b of batch.batches)for(let i=0;i<b.count;i++){b.getMatrixAt(i,mat);if(Math.abs(mat.determinant())<1e-9)continue;const color=b.instanceColor?new THREE.Color().fromBufferAttribute(b.instanceColor,i):null;meshes.push(toBuf(b.geometry,mat,color));}
-   for(const [x,y,z,r,vert] of d.ventos){const a=motorFrame(state,m.id+':preview:'+x,.18,fanRate(ctx,m,r)),f=new THREE.Matrix4().makeRotationX(vert?0:-Math.PI/2).setPosition(x,y,z).multiply(new THREE.Matrix4().makeRotationZ(a)).scale(new THREE.Vector3(r,r,1));meshes.push(toBuf(blade.geometria('op'),f));}
+   for(const [x,y,z,r,vert] of d.ventos){const a=motorFrame(state,m.id+':preview:'+x,.18,fanRate(ctx,m,r)),f=fanRotorMatrix(new THREE.Matrix4(),fanBaseMatrix(x,y,z,vert),r,a);meshes.push(toBuf(blade.geometria('op'),f));}
    panels.push({id:m.t,label:MODULES[m.t].n,meshes});
   }
   writeFileSync(dir+'/frame'+String(frame).padStart(2,'0')+'.json',JSON.stringify(panels));
