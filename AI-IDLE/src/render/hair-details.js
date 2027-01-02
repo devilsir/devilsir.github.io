@@ -84,9 +84,9 @@ function lock(k,mat,points,radius,{steps=9,segments=7,twist=0,elliptic=.76,braid
  const v=i=>V(...verts.slice(i*3,i*3+3)),a=2*stride+1,normal=v(a+stride).sub(v(a)).cross(v(a+1).sub(v(a))),center=v(a).sub(curve.getPointAt(2/steps));
  addMesh(k,mat,verts,uv,ix,normal.dot(center)<0);
 }
-function knot(k,mat,x,y,z,r,n=16,rows=8){
+function knot(k,mat,x,y,z,r,n=16,rows=8,coil=false){
  const verts=[],uv=[],ix=[],stride=n+1;
- for(let j=0;j<=rows;j++)for(let i=0;i<=n;i++){const phi=i/n*TAU,theta=Math.PI*j/rows,w=.96+.07*Math.cos(phi*5+theta*7);verts.push(x+Math.sin(theta)*Math.sin(phi)*r*w,y+Math.cos(theta)*r*.87,z+Math.sin(theta)*Math.cos(phi)*r*w);uv.push(phi/TAU*.125*Math.max(1,Math.round(TAU*r/.125)),theta*r);}
+ for(let j=0;j<=rows;j++)for(let i=0;i<=n;i++){const phi=i/n*TAU,theta=Math.PI*j/rows,w=coil?(.94+.13*Math.sin(theta)**1.3*Math.cos(phi*5-theta*8)+.035*Math.sin(theta*11)): .96+.07*Math.cos(phi*5+theta*7);verts.push(x+Math.sin(theta)*Math.sin(phi)*r*w,y+Math.cos(theta)*r*(coil?.74:.87),z+Math.sin(theta)*Math.cos(phi)*r*w*(coil?1.10:1));uv.push(phi/TAU*.125*Math.max(1,Math.round(TAU*r/.125)),theta*r);}
  for(let j=0;j<rows;j++)for(let i=0;i<n;i++){const a=j*stride+i;ix.push(a,a+stride,a+1,a+1,a+stride,a+stride+1);}
  const v=i=>V(...verts.slice(i*3,i*3+3)),a=4*stride+3,normal=v(a+stride).sub(v(a)).cross(v(a+1).sub(v(a))),center=v(a).sub(V(x,y,z));addMesh(k,mat,verts,uv,ix,normal.dot(center)<0);
 }
@@ -103,7 +103,7 @@ export function buildHair(k,mat,index,under=false,accent={c:0x445b70,r:.8,l:'npc
    knot(k,mat,0,1.478,-.009,s.id==='coily'?.032:.035,10,5);
 
   }
-  if(s.id==='bun'){knot(k,mat,0,1.466,-.095,.067);k.toro(.037,.005,accent,0,1.434,-.091,{rx:Math.PI/2,s1:5,s2:14});}
+  if(s.id==='bun'){knot(k,mat,0,1.466,-.134,.067,16,8,true);k.toro(.037,.005,accent,0,1.434,-.119,{rx:Math.PI/2,s1:5,s2:14});}
   if(s.id==='ponytail'){lock(k,mat,[[0,1.405,-.12],[.004,1.397,-.16],[.014,1.32,-.185],[.018,1.20,-.18],[.010,1.105,-.15]],.046,{steps:12,segments:9,twist:.5,elliptic:.81});k.toro(.033,.005,accent,0,1.401,-.144,{ry:.08,s1:5,s2:14});}
   if(s.id==='braids'){for(let i=0;i<6;i++){const a=1.39+i*(TAU-2*1.39)/5,x=.124*Math.sin(a),z=.126*Math.cos(a)-.025;lock(k,mat,[[x*.93,1.392,z*.90],[x,1.33,z-.008],[x*.99,1.22,z-.014],[x*.90,1.115+(i%2)*.015,z-.025]],.0128,{steps:8,segments:7,twist:3.9,elliptic:.83,braid:true});}}
   if(s.id==='bob'){for(const sign of [-1,1])lock(k,mat,[[sign*.105,1.407,-.025],[sign*.14,1.332,-.04],[sign*.137,1.245,-.051],[sign*.108,1.197,-.058]],.024,{steps:8,segments:7,elliptic:.68});}

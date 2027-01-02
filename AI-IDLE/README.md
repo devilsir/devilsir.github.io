@@ -410,3 +410,8 @@ A copa e os sofás existentes, inclusive sofás no pátio, podem ser usados. For
 - `src/render/models3d.js`: cúpulas espessas e abertas, com passagem axial real para a iluminação; detalhes de alavanca, mangueira e bocal dos extintores. Mantém os limites físicos existentes.
 - `src/render/hair-details.js`: mechas de cabelo comprido com pontas variadas e relevo longitudinal, tranças com sulcos helicoidais distintos.
 - `tests/continuous-refinement-r4.mjs`: quatro orientações, abertura/casca das luminárias e validação dos cabelos longos e trançados.
+
+### Rodada contínua 5
+- `src/render/models3d.js`: rodízios duplos com suporte central nas cadeiras; conexões dos manifolds líquidos com colares físicos e mangueiras curvas conectadas para dentro do rack. Mantém assentos e posições de encaixe.
+- `src/render/hair-details.js`: coque com silhueta mais achatada e sulcos helicoidais esculpidos, preservando o elástico e as demais variações.
+- `tests/continuous-refinement-r5.mjs`: quatro rotações, dimensões do coque, rodízios, posições de equipamentos e continuidade dos testes anteriores.

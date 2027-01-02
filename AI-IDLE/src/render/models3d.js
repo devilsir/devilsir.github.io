@@ -36,7 +36,7 @@ export function cadeira(k,x,z,ry=0,cor=0x33425f){
   k.cil(.047,.068,.115,frame,0,.052,0,10,{b:.004});k.cil(.024,.028,.177,P.cromo,0,.166,0,10);
   k.caixa(.15,.018,.12,frame,0,.32,0,{b:.006});
   // compact star base and wheels attached to the ends, not floating.
-  for(let i=0;i<5;i++){const a=i/5*6.283+.3,X=Math.cos(a),Z=Math.sin(a);k.caixa(.137,.029,.035,frame,X*.1215,.058,Z*.1215,{ry:-a,b:0});k.em(X*.18,.025,Z*.18,-a,0,0,k=>{k.cil(.023,.023,.024,P.borracha,0,-.012,0,8,{rx:Math.PI/2,b:.002});k.caixa(.026,.025,.031,frame,0,.012,0,{b:0});});}
+  for(let i=0;i<5;i++){const a=i/5*6.283+.3,X=Math.cos(a),Z=Math.sin(a);k.caixa(.137,.029,.035,frame,X*.1215,.058,Z*.1215,{ry:-a,b:0});k.em(X*.18,.025,Z*.18,-a,0,0,k=>{for(const side of [-1,1])k.cil(.022,.022,.009,P.borracha,0,-.003,side*.010,8,{rx:Math.PI/2,b:0});k.caixa(.022,.038,.010,frame,0,-.003,0,{b:0});});}
   for(const q of [-1,1]){
    k.caixa(.023,.116,.025,frame,q*.210,.42,-.022,{b:0,rz:-q*.16});k.caixa(.028,.025,.036,frame,q*.221,.518,-.006,{b:0});k.caixa(.035,.025,.20,accent,q*.221,.535,.02,{b:.010});
   }
@@ -244,7 +244,7 @@ export const BUILD = {
     for(const x of [-.32,.32]){k.caixa(.036,.075,.62,P.aco,x,.014,0,{b:.007});
       k.caixa(.028,.88,.02,P.grafite,x,.70,-.462,{b:.004});k.caixa(.026,.08,.025,P.aco,x,.68,-.466,{b:.004});}
     k.caixa(.66,.018,.35,P.malha,0,H+.05,.11,{b:.005});k.caixa(.34,.05,.2,P.escuro,0,H+.05,-.25); for (const x of [-.12, 0, .12]) k.cil(.03, .03, .02, P.borracha, x, H + .1, -.25, 8); d.brilho = [0, H + .12, 0];
-    if (liq) { k.cil(.028, .028, H - .1, P.azul, -.33, .08, -.49, 9); k.cil(.028, .028, H - .1, P.vermelho, .33, .08, -.49, 9); for (let i = 0; i < 6; i++) { k.cil(.012, .012, .12, P.borracha, -.27, .24 + i * .3, -.49, 6, { rz: Math.PI / 2 }); k.cil(.012, .012, .12, P.borracha, .27, .24 + i * .3, -.49, 6, { rz: Math.PI / 2 }); } } d.luzes.push([0, .7, .9, liq ? 0x54b8ff : 0x58e0c0, .3]);
+    if (liq) { k.cil(.028, .028, H - .1, P.azul, -.33, .08, -.49, 9); k.cil(.028, .028, H - .1, P.vermelho, .33, .08, -.49, 9); for (let i = 0; i < 6; i++) { for(const side of [-1,1]){const y=.24+i*.3,x=side*.33;k.cil(.033,.033,.022,P.aco,x,y-.011,-.49,6,{b:0});k.tubo([[x,y,-.49],[side*.27,y,-.49],[side*.254,y,-.422]],.012,P.borracha,{n:3,seg:5,tensao:.05});} } } d.luzes.push([0, .7, .9, liq ? 0x54b8ff : 0x58e0c0, .3]);
   },
   /** Seis racks em corredor confinado, com teto e portas de vidro */
   salao(k, d, liq) {
