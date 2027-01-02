@@ -28,8 +28,9 @@ export function carro(k, x, z, ry, cor, van) {
     for(const side of [-1,1]){k.caixa(1.45,.018,.024,chrome,-.03,.39,side*.433,{b:0});k.caixa(.13,.024,.027,chrome,-.09,.44,side*.43,{b:.004});k.caixa(.036,.17,.016,trim,-.24,.47,side*.382,{b:0});}
     k.caixa(.028,.11,.50,trim,.958,.18,0,{b:0});for(let i=0;i<5;i++)k.caixa(.033,.012,.44,chrome,.976,.19+i*.017,0,{b:0});
     k.caixa(.023,.07,.20,P.branco,-.977,.25,0,{b:0});
-    k.caixa(1.96, .07, .84, P.preto, 0, .13, 0, { b: .02 }); for (const a of [-.6, .6]) for (const s of [-1, 1]) { k.cil(.16, .16, .1, P.borracha, a, .11, s * .39, 16, { rx: Math.PI / 2 }); k.cil(.09, .09, .11, P.cromo, a, .105, s * .395, 10, { rx: Math.PI / 2 }); }
-    for (const s of [-1, 1]) { k.caixa(.03, .07, .17, luz(0xfff0d0, 3.5), .955, .29, s * .29, { b: .008 }); k.caixa(.03, .06, .17, luz(0xff2a20, 2.2), -.955, .32, s * .3, { b: .008 }); k.caixa(.06, .05, .08, c, .32, .47, s * .46, { b: .015 }); }
+    k.caixa(1.96, .07, .84, {...P.preto,l:'brushedTrim'}, 0, .13, 0, { b: .02 }); for (const a of [-.6, .6]) for (const s of [-1, 1]) { k.cil(.16, .16, .1, {...P.borracha,l:'rubberTread'}, a, .11, s * .39, 16, { rx: Math.PI / 2 }); k.cil(.09, .09, .11, {...P.cromo,l:'brushedTrim'}, a, .105, s * .395, 10, { rx: Math.PI / 2 });for(let j=0;j<5;j++){const f=j*Math.PI*2/5;k.cil(.012,.012,.013,P.grafite,a+Math.cos(f)*.059,.15+Math.sin(f)*.059,s*.451,6,{rx:Math.PI/2,b:0});} }
+    for (const s of [-1, 1]) { k.caixa(.03, .07, .17, luz(0xfff0d0, 3.5), .955, .29, s * .29, { b: .008 }); k.caixa(.03, .06, .17, luz(0xff2a20, 2.2), -.955, .32, s * .3, { b: .008 }); k.caixa(.06, .05, .08, c, .32, .47, s * .46, { b: .015 });k.caixa(.008,.032,.054,v,.286,.48,s*.46,{b:.002});
+      k.caixa(.48,.016,.018,trim,-.32,.435,s*.425,{b:0});k.caixa(.026,.235,.012,trim,-.18,.185,s*.435,{b:0}); }
   });
 }
 function poste(k, x, z, dx, dz) { k.cil(.07, .09, .14, P.grafite, x, -.1, z, 10); k.cil(.028, .04, 3.1, P.grafite, x, 0, z, 8); k.tubo([[x, 3.05, z], [x + dx * .25, 3.26, z + dz * .25], [x + dx * .75, 3.3, z + dz * .75]], .024, P.grafite); k.caixa(dx ? .4 : .14, .045, dz ? .4 : .14, P.grafite, x + dx * .85, 3.27, z + dz * .85); k.caixa(dx ? .34 : .1, .012, dz ? .34 : .1, luz(0xffd49a, 9), x + dx * .85, 3.258, z + dz * .85, { b: 0 }); }

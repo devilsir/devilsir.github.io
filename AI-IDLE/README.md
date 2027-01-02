@@ -323,3 +323,7 @@ A copa e os sofás existentes, inclusive sofás no pátio, podem ser usados. For
 ## Ações de móveis e equipamentos
 
 `src/sim/infra.js` valida e gira módulos em torno do centro, mantendo ID, estado e nível. Móveis retangulares podem ter origem em meia célula para preservar o pivô; a ocupação continua sendo calculada pelo retângulo real. A ação não muda a posição central nem débitos. `src/ui/module-actions.js` reúne Mover, Girar (R) e Vender com valor de revenda e confirmação; equipamentos com servidores instalados permanecem protegidos. A malha e o mapa de navegação são reconstruídos, e assentos afetados invalidam trajetos antigos. `tests/furniture-turn.mjs` valida o centro, quatro rotações, colisões, pavimentos, cercamento, economia, navegação e controles.
+
+## Materiais e detalhe urbano
+
+`src/render/urban-materials.js` define sete superfícies periódicas para a textura compartilhada (albedo, rugosidade e normal tangente RG). `src/render/urban-products.js` desenha prateleiras e embalagens com silhuetas e materiais diferenciados, etiquetas curvas sem sobreposição e frutas em bandejas. As lojas, veículos, galpões e fachadas reutilizam o mesmo lote de geometria e atlas existente; as dimensões dos veículos e quiosques permanecem dentro dos limites anteriores. O UV das faces inclinadas do telhado usa projeção métrica no plano da face. `tests/city-materials.mjs` verifica periodicidade, normais, UVs, dimensões e orçamento de triângulos; `tests/city-clearance.mjs` valida os cenários e acessos reais.

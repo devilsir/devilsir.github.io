@@ -10,7 +10,7 @@ const LADOS = (W, H) => [[0, -H / 2, Math.PI, W], [-W / 2, 0, -Math.PI / 2, H], 
 
 /** n andares fechados a partir de y0. teto = cobertura com equipamentos (vista do prédio inteiro) */
 export function corpo(R, S, st, y0, n, teto) {
-  const k = new Lote(), W = st.w, H = st.h, dc = st.type === 'datacenter', I = AMBIENTE[st.region] || AMBIENTE.br, cor = S.company.color, g = new THREE.Group(), par = dc ? { c: new THREE.Color(0x8f98a6).lerp(new THREE.Color(I.q), .3).getHex(), m: .2, r: .6, l: 'canelado' } : { c: I.p, r: .9, l: 'reboco' };
+  const k = new Lote(), W = st.w, H = st.h, dc = st.type === 'datacenter', I = AMBIENTE[st.region] || AMBIENTE.br, cor = S.company.color, g = new THREE.Group(), par = dc ? { c: new THREE.Color(0x8f98a6).lerp(new THREE.Color(I.q), .3).getHex(), m: .2, r: .6, l: 'roofpanel' } : { c: I.p, r: .9, l: 'reboco' };
   k.caixa(W + .3, n * ALT - .02, H + .3, par, 0, y0, 0, { b: 0 });
   for (let i = 0; i < n; i++) {
     const y = y0 + i * ALT; k.caixa(W + .5, .16, H + .5, P.grafite, 0, y + ALT - .17, 0, { b: .02 }); k.caixa(W + .52, .03, H + .52, { c: cor, e: 1.1 }, 0, y + ALT - .24, 0, { b: 0 });
@@ -24,7 +24,7 @@ export function corpo(R, S, st, y0, n, teto) {
   }
   if (teto) {
     const y=y0+n*ALT;
-    k.caixa(W+.1,.03,H+.1,{c:0x70747b,r:1,l:'asfalto'},0,y,0,{b:0});
+    k.caixa(W+.1,.03,H+.1,{c:0x70747b,r:1,l:'roofpanel'},0,y,0,{b:0});
     for(const [x,z,ry,L] of LADOS(W+.5,H+.5))k.caixa(ry%Math.PI?.18:L+.2,.42,ry%Math.PI?L+.2:.18,par,x,y,z);
   }
   k.malhas(R, g, 1, 2, true); return g;
@@ -32,7 +32,7 @@ export function corpo(R, S, st, y0, n, teto) {
 
 export function laje(R,st){
   const k=new Lote(),g=new THREE.Group();
-  k.chao(-st.w/2,-st.h/2,st.w/2,st.h/2,.036,{c:0x858d96,r:.92,l:'reboco'});
+  k.chao(-st.w/2,-st.h/2,st.w/2,st.h/2,.036,{c:0x858d96,r:.92,l:'ceramic'});
   const piso=new THREE.Mesh(k.geometria('op'),R.piso);piso.receiveShadow=true;piso.renderOrder=1;g.add(piso);return {g,piso};
 }
 

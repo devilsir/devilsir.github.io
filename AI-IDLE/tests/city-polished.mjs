@@ -30,7 +30,7 @@ for(const region of regions)for(const [w,h,ext] of [[8,8,0],[20,12,0],[38,25,13]
   for(let i=1;i<path.length;i++)assert.ok(nav.passoLivre(path[i-1],path[i]),region+' '+w+' '+s.type+' geometry obstacle '+JSON.stringify([path[i-1],path[i]]));
   routes++;
  }
- assert.ok(k.buf.op.i.length/3<9000,'trim and shops triangle budget');
+ assert.ok(k.buf.op.i.length/3<14000,'detailed trim and two shops triangle budget');
  assert.ok(k.buf.op.p.every(Number.isFinite));
  total+=k.buf.op.i.length/3;
 }
